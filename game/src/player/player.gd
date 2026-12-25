@@ -1,53 +1,77 @@
 extends CharacterBody2D
-## Smooth 8-direction top-down controller for Neon Bosphorus.
-## Supports Stardew-style exploration, interaction prompts, and Camera Mode toggle.
+## Smooth 8-direction top-down controller with InputMode isolation, subtle walk bobbing,
+## crisp interaction prompts, and clean Camera Mode toggle.
 
-@export var move_speed: float = 84.0
+@export var move_speed: float = 128.0
 
-var camera_mode: bool = false
 var nearby_interactables: Array[Node] = []
+var walk_phase: float = 0.0
+var base_sprite_offset: Vector2 = Vector2(0, -18)
 
 @onready var sprite: Sprite2D = $Sprite2D
 @onready var interact_area: Area2D = $InteractArea
-@onready var prompt_label: Label = $PromptLabel
+@onready var prompt_panel: PanelContainer = $PromptPanel
+@onready var prompt_label: Label = $PromptPanel/PromptLabel
 
 
 func _ready() -> void:
+	base_sprite_offset = sprite.offset
 	interact_area.area_entered.connect(_on_area_entered)
 	interact_area.area_exited.connect(_on_area_exited)
-	EventBus.camera_mode_toggled.connect(_on_camera_mode_toggled)
-	prompt_label.visible = false
+	EventBus.input_mode_changed.connect(_on_input_mode_changed)
+	prompt_panel.visible = false
 
 
-func _physics_process(_delta: float) -> void:
+func _physics_process(delta: float) -> void:
+	var mode: int = GameState.input_mode
+	var can_move: bool = (mode == GameState.InputMode.EXPLORE or mode == GameState.InputMode.CAMERA)
+	if not can_move:
+		velocity = Vector2.ZERO
+		sprite.offset = base_sprite_offset
+		sprite.rotation = 0.0
+		prompt_panel.visible = false
+		return
+
 	var direction: Vector2 = Input.get_vector("move_left", "move_right", "move_up", "move_down")
-	var current_speed: float = move_speed * (0.55 if camera_mode else 1.0)
-	velocity = direction * current_speed
+	var speed_mult: float = 0.6 if mode == GameState.InputMode.CAMERA else 1.0
+	velocity = direction * move_speed * speed_mult
 	move_and_slide()
 
-	if direction.x != 0.0:
-		sprite.flip_h = direction.x < 0.0
+	if direction.length() > 0.05:
+		if direction.x != 0.0:
+			sprite.flip_h = direction.x < 0.0
+		walk_phase += delta * 12.0
+		sprite.offset = base_sprite_offset + Vector2(0, -absf(sin(walk_phase)) * 3.0)
+		sprite.rotation = sin(walk_phase) * 0.035
+	else:
+		walk_phase = 0.0
+		sprite.offset = base_sprite_offset
+		sprite.rotation = 0.0
 
 	_update_prompt()
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	var mode: int = GameState.input_mode
 	if event.is_action_pressed("camera_toggle"):
-		camera_mode = not camera_mode
-		EventBus.camera_mode_toggled.emit(camera_mode)
-		get_viewport().set_input_as_handled()
-	elif event.is_action_pressed("interact") and not camera_mode:
+		if mode == GameState.InputMode.EXPLORE:
+			EventBus.camera_mode_toggled.emit(true)
+			get_viewport().set_input_as_handled()
+		elif mode == GameState.InputMode.CAMERA:
+			EventBus.camera_mode_toggled.emit(false)
+			get_viewport().set_input_as_handled()
+	elif event.is_action_pressed("interact") and mode == GameState.InputMode.EXPLORE:
 		var target: Node = _get_nearest_interactable()
 		if target != null and target.has_method("interact"):
 			target.interact(self)
 			get_viewport().set_input_as_handled()
-	elif event.is_action_pressed("quick_save"):
+	elif event.is_action_pressed("quick_save") and mode == GameState.InputMode.EXPLORE:
 		GameState.save_game()
 		get_viewport().set_input_as_handled()
 
 
-func _on_camera_mode_toggled(active: bool) -> void:
-	camera_mode = active
+func _on_input_mode_changed(_new_mode: int) -> void:
+	_update_prompt()
 
 
 func _on_area_entered(area: Area2D) -> void:
@@ -75,12 +99,15 @@ func _get_nearest_interactable() -> Node:
 
 
 func _update_prompt() -> void:
+	if GameState.input_mode != GameState.InputMode.EXPLORE:
+		prompt_panel.visible = false
+		return
 	var target: Node = _get_nearest_interactable()
-	if target != null and not camera_mode:
-		prompt_label.visible = true
+	if target != null:
+		prompt_panel.visible = true
 		var label_text: String = "[E] Interact"
 		if target.has_method("get_prompt_text"):
 			label_text = String(target.get_prompt_text())
 		prompt_label.text = label_text
 	else:
-		prompt_label.visible = false
+		prompt_panel.visible = false

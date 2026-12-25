@@ -26,6 +26,7 @@ func _assert_true(cond: bool, msg: String) -> void:
 
 func _run_all() -> void:
 	_test_resources_load()
+	_test_input_mode_state_machine()
 	_test_economy_and_activities()
 	_test_coding_sprint_bonus()
 	_test_photo_quest_loop()
@@ -42,14 +43,31 @@ func _test_resources_load() -> void:
 	var mvp_gig := load("res://data/activities/ai_prototype_gig.tres") as ActivityRes
 	var quest := load("res://data/quests/ferry_cat_photo.tres") as QuestRes
 	var skyline_quest := load("res://data/quests/rooftop_skyline_photo.tres") as QuestRes
+	var apt_quest := load("res://data/quests/apartment_skyline_photo.tres") as QuestRes
+	var apt_scene := load("res://scenes/apartment.tscn") as PackedScene
 	var main_scene := load("res://scenes/main.tscn") as PackedScene
 	var galata_scene := load("res://scenes/galata_rooftop.tscn") as PackedScene
 	_assert_true(coding != null and coding.base_payout == 180, "Freelance coding ActivityResource loads")
 	_assert_true(mvp_gig != null and mvp_gig.base_payout == 320, "Startup MVP ActivityResource loads")
 	_assert_true(quest != null and quest.required_subject_tag == &"istanbul_cat", "Ferry cat QuestResource loads")
 	_assert_true(skyline_quest != null and skyline_quest.required_subject_tag == &"galata_tower", "Galata skyline QuestResource loads")
+	_assert_true(apt_quest != null and apt_quest.required_subject_tag == &"cyber_skyline", "Apartment skyline QuestResource loads")
+	_assert_true(apt_scene != null, "Lofi Apartment scene PackedScene loads cleanly")
 	_assert_true(main_scene != null, "Main scene PackedScene loads cleanly")
 	_assert_true(galata_scene != null, "Galata Rooftop PackedScene loads cleanly")
+
+
+func _test_input_mode_state_machine() -> void:
+	var gs: Node = root.get_node("/root/GameState")
+	var eb: Node = root.get_node("/root/EventBus")
+	var seen: Array[int] = []
+	var cb := func(new_mode: int) -> void: seen.append(new_mode)
+	eb.input_mode_changed.connect(cb)
+	gs.set_input_mode(gs.InputMode.PHONE)
+	gs.set_input_mode(gs.InputMode.EXPLORE)
+	eb.input_mode_changed.disconnect(cb)
+	_assert_true(gs.input_mode == gs.InputMode.EXPLORE, "InputMode resets cleanly to EXPLORE")
+	_assert_true(seen.size() == 2 and seen[0] == int(gs.InputMode.PHONE), "EventBus.input_mode_changed emits on mode transitions")
 
 
 func _test_economy_and_activities() -> void:

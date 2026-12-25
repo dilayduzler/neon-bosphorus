@@ -7,7 +7,7 @@ config_version=5
 
 config/name="Neon Bosphorus"
 config/description="Neo-Istanbul x Tokyo cyberpunk cozy 2D pixel life-sim RPG — Road to $1,000,000"
-run/main_scene="res://scenes/main.tscn"
+run/main_scene="res://scenes/apartment.tscn"
 config/features=PackedStringArray("4.8", "GL Compatibility")
 config/icon="res://icon.svg"
 
@@ -18,10 +18,10 @@ GameState="*res://src/autoload/game_state.gd"
 
 [display]
 
-window/size/viewport_width=480
-window/size/viewport_height=270
-window/size/window_width_override=1440
-window/size/window_height_override=810
+window/size/viewport_width=640
+window/size/viewport_height=360
+window/size/window_width_override=1280
+window/size/window_height_override=720
 window/stretch/mode="viewport"
 window/stretch/aspect="keep"
 window/stretch/scale_mode="integer"

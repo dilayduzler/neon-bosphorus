@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="QuestResource" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://src/resources/quest_resource.gd" id="1_quest"]
+
+[resource]
+script = ExtResource("1_quest")
+id = &"apartment_skyline_photo"
+title = "Midnight Skyline Shot"
+giver_name = "Self Note"
+description = "Frame the neon Tokyo-meets-Istanbul skyline through the rain-streaked apartment window and snap a photo!"
+required_subject_tag = &"cyber_skyline"
+reward_money = 350
+reward_reputation = 15

@@ -1,9 +1,6 @@
 extends CanvasLayer
-## In-game Neo-Istanbul cyberpunk smartphone UI.
-## Toggle with [TAB] or [P]. Includes 3 tabs:
-## [1] Album (photo thumbnails from user://photos/),
-## [2] Quests (active/completed + Refresh Networking Feed),
-## [3] $1M Goal (progress bar, earnings breakdown, reputation, Save Game).
+## In-game Neo-Istanbul cyberpunk smartphone UI (640x360).
+## Toggle with [TAB] or [P]. Strictly isolated via GameState.InputMode.
 
 enum Tab {
 	ALBUM,
@@ -12,8 +9,10 @@ enum Tab {
 }
 
 const QuestRes = preload("res://src/resources/quest_resource.gd")
+const HERO_PORTRAIT: Texture2D = preload("res://assets/textures/portrait_hero.png")
 
 const QUEST_POOL: Array[String] = [
+	"res://data/quests/apartment_skyline_photo.tres",
 	"res://data/quests/ferry_cat_photo.tres",
 	"res://data/quests/rooftop_skyline_photo.tres",
 ]
@@ -45,10 +44,18 @@ func _ready() -> void:
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed("phone_toggle"):
-		_set_open(not is_open)
-		get_viewport().set_input_as_handled()
+		if not is_open and GameState.input_mode == GameState.InputMode.EXPLORE:
+			_set_open(true)
+			get_viewport().set_input_as_handled()
+		elif is_open and GameState.input_mode == GameState.InputMode.PHONE:
+			_set_open(false)
+			get_viewport().set_input_as_handled()
 		return
-	if not is_open:
+	if not is_open or GameState.input_mode != GameState.InputMode.PHONE:
+		return
+	if event.is_action_pressed("ui_cancel"):
+		_set_open(false)
+		get_viewport().set_input_as_handled()
 		return
 	if event is InputEventKey and (event as InputEventKey).pressed:
 		var key_ev := event as InputEventKey
@@ -61,16 +68,16 @@ func _unhandled_input(event: InputEvent) -> void:
 		elif key_ev.physical_keycode == KEY_3:
 			_switch_tab(Tab.GOAL)
 			get_viewport().set_input_as_handled()
-		elif key_ev.physical_keycode == KEY_ESCAPE:
-			_set_open(false)
-			get_viewport().set_input_as_handled()
 
 
 func _set_open(open_state: bool) -> void:
 	is_open = open_state
 	overlay.visible = is_open
 	if is_open:
+		GameState.set_input_mode(GameState.InputMode.PHONE)
 		_refresh_all()
+	elif GameState.input_mode == GameState.InputMode.PHONE:
+		GameState.set_input_mode(GameState.InputMode.EXPLORE)
 	EventBus.phone_toggled.emit(is_open)
 
 
@@ -81,22 +88,22 @@ func _build_ui() -> void:
 	add_child(root)
 
 	overlay = PanelContainer.new()
-	overlay.position = Vector2(100, 30)
-	overlay.custom_minimum_size = Vector2(280, 210)
-	overlay.size = Vector2(280, 210)
+	overlay.position = Vector2(140, 48)
+	overlay.custom_minimum_size = Vector2(360, 264)
+	overlay.size = Vector2(360, 264)
 	var style := StyleBoxFlat.new()
 	style.bg_color = Color(0.05, 0.06, 0.13, 0.96)
 	style.border_color = Color(0.28, 0.96, 1.0, 0.95)
 	style.set_border_width_all(2)
-	style.content_margin_left = 8
-	style.content_margin_right = 8
-	style.content_margin_top = 6
-	style.content_margin_bottom = 6
+	style.content_margin_left = 10
+	style.content_margin_right = 10
+	style.content_margin_top = 8
+	style.content_margin_bottom = 8
 	overlay.add_theme_stylebox_override("panel", style)
 	root.add_child(overlay)
 
 	var main_col := VBoxContainer.new()
-	main_col.add_theme_constant_override("separation", 5)
+	main_col.add_theme_constant_override("separation", 6)
 	overlay.add_child(main_col)
 
 	# Header bar
@@ -106,19 +113,19 @@ func _build_ui() -> void:
 	var title := Label.new()
 	title.text = "BOSPHERE OS  //  PHONE"
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	title.add_theme_font_size_override("font_size", 9)
+	title.add_theme_font_size_override("font_size", 10)
 	title.add_theme_color_override("font_color", Color(0.28, 0.96, 1.0))
 	header.add_child(title)
 
 	var close_btn := Button.new()
 	close_btn.text = "X"
-	close_btn.add_theme_font_size_override("font_size", 8)
+	close_btn.add_theme_font_size_override("font_size", 9)
 	close_btn.pressed.connect(func() -> void: _set_open(false))
 	header.add_child(close_btn)
 
 	# Tabs
 	var tabs_row := HBoxContainer.new()
-	tabs_row.add_theme_constant_override("separation", 4)
+	tabs_row.add_theme_constant_override("separation", 6)
 	main_col.add_child(tabs_row)
 
 	var tab_titles: Array[String] = ["[1] Album", "[2] Quests", "[3] $1M Goal"]
@@ -126,7 +133,7 @@ func _build_ui() -> void:
 		var btn := Button.new()
 		btn.text = tab_titles[i]
 		btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		btn.add_theme_font_size_override("font_size", 8)
+		btn.add_theme_font_size_override("font_size", 9)
 		var target_tab: Tab = i as Tab
 		btn.pressed.connect(func() -> void: _switch_tab(target_tab))
 		tabs_row.add_child(btn)
@@ -135,54 +142,66 @@ func _build_ui() -> void:
 	# Tab 1: Album
 	var album_scroll := ScrollContainer.new()
 	album_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	album_scroll.custom_minimum_size = Vector2(260, 138)
+	album_scroll.custom_minimum_size = Vector2(336, 180)
 	main_col.add_child(album_scroll)
 	album_view = album_scroll
 
 	album_list = VBoxContainer.new()
 	album_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	album_list.add_theme_constant_override("separation", 4)
+	album_list.add_theme_constant_override("separation", 5)
 	album_scroll.add_child(album_list)
 
 	# Tab 2: Quests
 	var quests_col := VBoxContainer.new()
 	quests_col.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	quests_col.add_theme_constant_override("separation", 4)
+	quests_col.add_theme_constant_override("separation", 6)
 	main_col.add_child(quests_col)
 	quests_view = quests_col
 
 	var quests_scroll := ScrollContainer.new()
 	quests_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	quests_scroll.custom_minimum_size = Vector2(260, 112)
+	quests_scroll.custom_minimum_size = Vector2(336, 148)
 	quests_col.add_child(quests_scroll)
 
 	quests_list = VBoxContainer.new()
 	quests_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	quests_list.add_theme_constant_override("separation", 3)
+	quests_list.add_theme_constant_override("separation", 4)
 	quests_scroll.add_child(quests_list)
 
 	var refresh_btn := Button.new()
 	refresh_btn.text = "Refresh Networking Feed"
-	refresh_btn.add_theme_font_size_override("font_size", 8)
+	refresh_btn.add_theme_font_size_override("font_size", 9)
 	refresh_btn.pressed.connect(_on_refresh_networking_feed)
 	quests_col.add_child(refresh_btn)
 
-	# Tab 3: $1M Goal
+	# Tab 3: $1M Goal (with heroine 48x48 profile thumbnail)
 	var goal_col := VBoxContainer.new()
 	goal_col.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	goal_col.add_theme_constant_override("separation", 6)
+	goal_col.add_theme_constant_override("separation", 8)
 	main_col.add_child(goal_col)
 	goal_view = goal_col
 
+	var profile_row := HBoxContainer.new()
+	profile_row.add_theme_constant_override("separation", 10)
+	goal_col.add_child(profile_row)
+
+	var avatar := TextureRect.new()
+	avatar.texture = HERO_PORTRAIT
+	avatar.custom_minimum_size = Vector2(48, 48)
+	avatar.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	avatar.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	profile_row.add_child(avatar)
+
 	goal_summary = Label.new()
-	goal_summary.add_theme_font_size_override("font_size", 9)
+	goal_summary.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	goal_summary.add_theme_font_size_override("font_size", 10)
 	goal_summary.add_theme_color_override("font_color", Color(0.37, 0.95, 0.70))
-	goal_col.add_child(goal_summary)
+	profile_row.add_child(goal_summary)
 
 	goal_progress_bar = ProgressBar.new()
 	goal_progress_bar.max_value = 100.0
 	goal_progress_bar.show_percentage = false
-	goal_progress_bar.custom_minimum_size = Vector2(256, 10)
+	goal_progress_bar.custom_minimum_size = Vector2(336, 10)
 	var bg := StyleBoxFlat.new()
 	bg.bg_color = Color(0.12, 0.15, 0.26, 1.0)
 	var fill := StyleBoxFlat.new()
@@ -192,13 +211,13 @@ func _build_ui() -> void:
 	goal_col.add_child(goal_progress_bar)
 
 	goal_breakdown = Label.new()
-	goal_breakdown.add_theme_font_size_override("font_size", 8)
+	goal_breakdown.add_theme_font_size_override("font_size", 9)
 	goal_breakdown.add_theme_color_override("font_color", Color(0.95, 0.97, 1.0))
 	goal_col.add_child(goal_breakdown)
 
 	var save_btn := Button.new()
 	save_btn.text = "Save Game (JSON)"
-	save_btn.add_theme_font_size_override("font_size", 8)
+	save_btn.add_theme_font_size_override("font_size", 9)
 	save_btn.pressed.connect(func() -> void: GameState.save_game())
 	goal_col.add_child(save_btn)
 
@@ -233,8 +252,9 @@ func _refresh_album() -> void:
 
 	if GameState.photo_album.is_empty():
 		var empty_lbl := Label.new()
-		empty_lbl.text = "No snapshots yet.\nPress [C] to aim and [SPACE] to snap!"
-		empty_lbl.add_theme_font_size_override("font_size", 8)
+		empty_lbl.text = "No snapshots yet.\nPress [C] to aim and [SPACE] to snap the city skyline or cat!"
+		empty_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		empty_lbl.add_theme_font_size_override("font_size", 9)
 		empty_lbl.add_theme_color_override("font_color", Color(0.75, 0.82, 0.94))
 		album_list.add_child(empty_lbl)
 		return
@@ -242,10 +262,10 @@ func _refresh_album() -> void:
 	for i: int in range(GameState.photo_album.size() - 1, -1, -1):
 		var entry: Dictionary = GameState.photo_album[i]
 		var row := HBoxContainer.new()
-		row.add_theme_constant_override("separation", 6)
+		row.add_theme_constant_override("separation", 8)
 
 		var thumb := TextureRect.new()
-		thumb.custom_minimum_size = Vector2(48, 32)
+		thumb.custom_minimum_size = Vector2(64, 42)
 		thumb.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		thumb.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 		var img_path: String = String(entry.get("path", ""))
@@ -263,7 +283,7 @@ func _refresh_album() -> void:
 			int(entry.get("payout", 0)),
 			int(entry.get("day", 1)),
 		]
-		info.add_theme_font_size_override("font_size", 8)
+		info.add_theme_font_size_override("font_size", 9)
 		info.add_theme_color_override("font_color", Color(0.95, 0.97, 1.0))
 		row.add_child(info)
 		album_list.add_child(row)
@@ -275,15 +295,15 @@ func _refresh_quests() -> void:
 
 	var header_active := Label.new()
 	header_active.text = "ACTIVE (%d)" % GameState.active_quests.size()
-	header_active.add_theme_font_size_override("font_size", 8)
+	header_active.add_theme_font_size_override("font_size", 9)
 	header_active.add_theme_color_override("font_color", Color(1.0, 0.77, 0.36))
 	quests_list.add_child(header_active)
 
 	if GameState.active_quests.is_empty():
 		var none_lbl := Label.new()
-		none_lbl.text = "No active quests. Tap Refresh below or talk to NPCs."
+		none_lbl.text = "No active quests. Tap Refresh below or check the window!"
 		none_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		none_lbl.add_theme_font_size_override("font_size", 8)
+		none_lbl.add_theme_font_size_override("font_size", 9)
 		quests_list.add_child(none_lbl)
 	else:
 		for qid: String in GameState.active_quests.keys():
@@ -295,27 +315,27 @@ func _refresh_quests() -> void:
 				String(q.get("required_tag", "")),
 			]
 			qlbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-			qlbl.add_theme_font_size_override("font_size", 8)
+			qlbl.add_theme_font_size_override("font_size", 9)
 			qlbl.add_theme_color_override("font_color", Color(0.96, 0.97, 1.0))
 			quests_list.add_child(qlbl)
 
 	var header_done := Label.new()
 	header_done.text = "COMPLETED (%d)" % GameState.completed_quests.size()
-	header_done.add_theme_font_size_override("font_size", 8)
+	header_done.add_theme_font_size_override("font_size", 9)
 	header_done.add_theme_color_override("font_color", Color(0.37, 0.95, 0.70))
 	quests_list.add_child(header_done)
 
 	for qid: String in GameState.completed_quests:
 		var dlbl := Label.new()
 		dlbl.text = "✓ %s" % qid
-		dlbl.add_theme_font_size_override("font_size", 8)
+		dlbl.add_theme_font_size_override("font_size", 9)
 		dlbl.add_theme_color_override("font_color", Color(0.68, 0.80, 0.90))
 		quests_list.add_child(dlbl)
 
 
 func _refresh_goal() -> void:
 	var pct: float = GameState.get_goal_progress() * 100.0
-	goal_summary.text = "$%d / $1,000,000  (%.3f%%)" % [GameState.money, pct]
+	goal_summary.text = "ROAD TO $1,000,000\n$%d  (%.3f%%)" % [GameState.money, pct]
 	goal_progress_bar.value = maxf(pct, 1.5 if GameState.money > 0 else 0.0)
 	var photo_earn: int = int(GameState.earnings_by_source.get("photography", 0))
 	var code_earn: int = int(GameState.earnings_by_source.get("coding", 0))
@@ -338,4 +358,4 @@ func _on_refresh_networking_feed() -> void:
 		if q != null and GameState.accept_quest(q):
 			_refresh_quests()
 			return
-	EventBus.toast_requested.emit("All current leads claimed! Explore more zones.", Color(1.0, 0.77, 0.36))
+	EventBus.toast_requested.emit("All current leads claimed!", Color(1.0, 0.77, 0.36))

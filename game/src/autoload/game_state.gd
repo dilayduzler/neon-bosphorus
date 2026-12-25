@@ -26,6 +26,15 @@ var earnings_by_source: Dictionary = {
 	"coding": 0,
 	"quests": 0,
 }
+enum InputMode {
+	EXPLORE,
+	DIALOGUE,
+	CAMERA,
+	PHONE,
+	CODING,
+}
+
+var input_mode: InputMode = InputMode.EXPLORE
 var has_pending_spawn: bool = false
 var pending_spawn_pos: Vector2 = Vector2.ZERO
 
@@ -35,9 +44,17 @@ func _ready() -> void:
 	EventBus.zone_change_requested.connect(_on_zone_change_requested)
 
 
+func set_input_mode(mode: InputMode) -> void:
+	if input_mode == mode:
+		return
+	input_mode = mode
+	EventBus.input_mode_changed.emit(int(mode))
+
+
 func _on_zone_change_requested(scene_path: String, spawn_pos: Vector2) -> void:
 	if scene_path.is_empty():
 		return
+	set_input_mode(InputMode.EXPLORE)
 	has_pending_spawn = true
 	pending_spawn_pos = spawn_pos
 	get_tree().change_scene_to_file(scene_path)

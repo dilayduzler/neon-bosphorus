@@ -19,7 +19,9 @@ enum Kind {
 @export var portrait_path: String = "res://assets/textures/portrait_barista.png"
 @export var dialogue_lines: PackedStringArray = PackedStringArray()
 @export var target_scene_path: String = ""
-@export var target_spawn_pos: Vector2 = Vector2(160, 128)
+@export var target_spawn_pos: Vector2 = Vector2(290, 258)
+@export var full_rest: bool = false
+@export var refill_message: String = "Hot Turkish cay! +35 Energy"
 
 
 func get_prompt_text() -> String:
@@ -42,9 +44,14 @@ func interact(_player: Node) -> void:
 			if q != null:
 				GameState.accept_quest(q)
 		Kind.ENERGY_REFILL:
-			GameState.restore_energy(35)
-			GameState.advance_minutes(15)
-			EventBus.toast_requested.emit("Hot Turkish cay! +35 Energy", Color(1.0, 0.77, 0.36))
+			if full_rest:
+				GameState.restore_energy(GameState.max_energy)
+				GameState.advance_minutes(360)
+				GameState.save_game()
+			else:
+				GameState.restore_energy(35)
+				GameState.advance_minutes(15)
+			EventBus.toast_requested.emit(refill_message, Color(1.0, 0.77, 0.36))
 		Kind.ZONE_PORTAL:
 			if not target_scene_path.is_empty():
 				EventBus.zone_change_requested.emit(target_scene_path, target_spawn_pos)
