@@ -1,0 +1,10 @@
+~ start
+Deniz: Hos geldin! Late night in Karakoy, neon reflecting off the Bosphorus...
+Deniz: Still chasing that $1,000,000 goal?
+- Always. Any leads tonight?
+	Deniz: Actually, yes! An indie magazine editor stopped by looking for a crisp shot of our orange tabby on Pier 07.
+	Deniz: Press [C] to open your camera viewfinder and [SPACE] to snap the cat. Easy $300 + reputation!
+	=> END
+- Just here to code and drink cay.
+	Deniz: Laptop desk is right outside under the warm lamp. Ship a sprint whenever you're ready!
+	=> END

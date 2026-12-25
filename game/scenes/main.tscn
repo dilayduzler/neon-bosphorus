@@ -1,0 +1,26 @@
+[gd_scene load_steps=5 format=3]
+
+[ext_resource type="Script" path="res://src/world/karakoy_pier.gd" id="1_world_script"]
+[ext_resource type="PackedScene" path="res://scenes/player.tscn" id="2_player_scene"]
+[ext_resource type="Script" path="res://src/ui/hud.gd" id="3_hud_script"]
+[ext_resource type="Script" path="res://src/activities/photography_system.gd" id="4_photo_script"]
+
+[node name="Main" type="Node2D"]
+script = ExtResource("1_world_script")
+
+[node name="Player" parent="." instance=ExtResource("2_player_scene")]
+position = Vector2(160, 128)
+
+[node name="Camera2D" type="Camera2D" parent="Player"]
+position_smoothing_enabled = true
+position_smoothing_speed = 8.0
+limit_left = 0
+limit_top = 0
+limit_right = 480
+limit_bottom = 272
+
+[node name="HUD" type="CanvasLayer" parent="."]
+script = ExtResource("3_hud_script")
+
+[node name="PhotographySystem" type="CanvasLayer" parent="."]
+script = ExtResource("4_photo_script")

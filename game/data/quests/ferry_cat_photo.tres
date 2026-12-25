@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="QuestResource" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://src/resources/quest_resource.gd" id="1_quest"]
+
+[resource]
+script = ExtResource("1_quest")
+id = &"ferry_cat_photo"
+title = "Neon Tabby on Pier 07"
+giver_name = "Deniz"
+description = "Photograph the orange tabby sitting under the cyan beacon on Pier 07 for an indie magazine editor."
+required_subject_tag = &"istanbul_cat"
+reward_money = 300
+reward_reputation = 15

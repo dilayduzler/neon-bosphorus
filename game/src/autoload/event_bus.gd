@@ -1,0 +1,14 @@
+extends Node
+## Global decoupled signal bus for Neon Bosphorus.
+## Keeps systems (Photography, Coding, Networking, HUD, World) independent.
+
+signal money_changed(new_total: int, delta: int)
+signal energy_changed(current: int, maximum: int)
+signal day_time_changed(day: int, hour: int, minute: int)
+signal activity_completed(activity_id: StringName, payout: int)
+signal photo_captured(photo_record: Dictionary)
+signal quest_accepted(quest_id: StringName, title: String)
+signal quest_completed(quest_id: StringName, reward: int)
+signal dialogue_requested(speaker: String, lines: PackedStringArray, portrait_path: String)
+signal camera_mode_toggled(active: bool)
+signal toast_requested(message: String, accent_color: Color)

@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="ActivityResource" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://src/resources/activity_resource.gd" id="1_act"]
+
+[resource]
+script = ExtResource("1_act")
+id = &"street_photography"
+display_name = "Neon Street Photography"
+category = 0
+description = "Frame Bosphorus reflections, glowing alleys, and street cats for indie zines."
+energy_cost = 4
+duration_minutes = 10
+base_payout = 95
+reputation_reward = 5

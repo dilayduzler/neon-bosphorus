@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="ActivityResource" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://src/resources/activity_resource.gd" id="1_act"]
+
+[resource]
+script = ExtResource("1_act")
+id = &"freelance_sprint"
+display_name = "Freelance Coding Sprint"
+category = 1
+description = "Sip hot cay at Karakoy's late-night neon cafe and ship a client feature."
+energy_cost = 15
+duration_minutes = 45
+base_payout = 180
+reputation_reward = 8
