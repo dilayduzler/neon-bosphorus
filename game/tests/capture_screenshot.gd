@@ -13,9 +13,12 @@ func _init() -> void:
 
 
 func _start_capture() -> void:
-	var packed := load("res://scenes/main.tscn") as PackedScene
+	var scene_path: String = OS.get_environment("SCENE_PATH")
+	if scene_path.is_empty():
+		scene_path = "res://scenes/apartment.tscn"
+	var packed := load(scene_path) as PackedScene
 	if packed == null:
-		push_error("Failed to load res://scenes/main.tscn")
+		push_error("Failed to load " + scene_path)
 		quit(1)
 		return
 	_main_instance = packed.instantiate()

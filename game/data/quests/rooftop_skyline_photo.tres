@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="QuestResource" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://src/resources/quest_resource.gd" id="1_quest"]
+
+[resource]
+script = ExtResource("1_quest")
+id = &"rooftop_skyline_photo"
+title = "Neon Galata Skyline"
+giver_name = "Kaan"
+description = "Snap the glowing Galata Tower spire from the rooftop terrace for Kaan's startup launch deck."
+required_subject_tag = &"galata_tower"
+reward_money = 450
+reward_reputation = 20

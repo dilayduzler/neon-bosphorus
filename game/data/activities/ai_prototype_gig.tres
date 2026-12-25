@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="ActivityResource" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://src/resources/activity_resource.gd" id="1_act"]
+
+[resource]
+script = ExtResource("1_act")
+id = &"ai_prototype_gig"
+display_name = "Startup MVP Prototype"
+category = 1
+description = "Build a slick overnight MVP demo at the Galata rooftop dual-monitor desk."
+energy_cost = 20
+duration_minutes = 60
+base_payout = 320
+reputation_reward = 15

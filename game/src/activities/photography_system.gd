@@ -1,9 +1,9 @@
 extends CanvasLayer
-## Real-time Photography Viewfinder system for Neon Bosphorus.
-## Press [C] to raise the camera viewfinder and [Space] to snap a live cropped PNG
+## Real-time Photography Viewfinder system for Neon Bosphorus (640x360).
+## Press [C] to raise the camera viewfinder and [SPACE] to snap a live cropped PNG
 ## into user://photos/, detect photogenic subjects in frame, and earn money + quest credit.
 
-const VIEWFINDER_SIZE := Vector2i(144, 96)
+const VIEWFINDER_SIZE := Vector2i(200, 130)
 const PHOTO_ENERGY_COST: int = 4
 
 var active: bool = false
@@ -37,20 +37,21 @@ func _build_overlay() -> void:
 	viewfinder_panel.custom_minimum_size = Vector2(VIEWFINDER_SIZE)
 	viewfinder_panel.size = Vector2(VIEWFINDER_SIZE)
 	viewfinder_panel.position = Vector2(
-		(480 - VIEWFINDER_SIZE.x) / 2.0,
-		(270 - VIEWFINDER_SIZE.y) / 2.0
+		(640 - VIEWFINDER_SIZE.x) / 2.0,
+		(360 - VIEWFINDER_SIZE.y) / 2.0
 	)
 	var style := StyleBoxFlat.new()
 	style.bg_color = Color(0.0, 0.0, 0.0, 0.0)
 	style.border_color = Color(0.28, 0.96, 1.0, 0.95)
 	style.set_border_width_all(2)
 	viewfinder_panel.add_theme_stylebox_override("panel", style)
+	viewfinder_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(viewfinder_panel)
 
 	status_label = Label.new()
-	status_label.position = Vector2(viewfinder_panel.position.x, viewfinder_panel.position.y - 16)
-	status_label.text = "REC  [SPACE] SNAP   [C] EXIT"
-	status_label.add_theme_font_size_override("font_size", 9)
+	status_label.position = Vector2(viewfinder_panel.position.x, viewfinder_panel.position.y - 18)
+	status_label.text = "REC  [SPACE] SNAP   [C / ESC] EXIT"
+	status_label.add_theme_font_size_override("font_size", 10)
 	status_label.add_theme_color_override("font_color", Color(0.28, 0.96, 1.0))
 	root.add_child(status_label)
 
@@ -62,9 +63,15 @@ func _build_overlay() -> void:
 
 
 func _set_active(is_active: bool) -> void:
+	if is_active and GameState.input_mode != GameState.InputMode.EXPLORE and GameState.input_mode != GameState.InputMode.CAMERA:
+		return
 	active = is_active
 	viewfinder_panel.visible = active
 	status_label.visible = active
+	if active:
+		GameState.set_input_mode(GameState.InputMode.CAMERA)
+	elif GameState.input_mode == GameState.InputMode.CAMERA:
+		GameState.set_input_mode(GameState.InputMode.EXPLORE)
 
 
 func _process(delta: float) -> void:
@@ -74,7 +81,13 @@ func _process(delta: float) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if active and event.is_action_pressed("camera_shutter"):
+	if not active or GameState.input_mode != GameState.InputMode.CAMERA:
+		return
+	if event.is_action_pressed("ui_cancel"):
+		_set_active(false)
+		get_viewport().set_input_as_handled()
+		return
+	if event.is_action_pressed("camera_shutter"):
 		take_photo()
 		get_viewport().set_input_as_handled()
 
@@ -83,9 +96,9 @@ func take_photo() -> void:
 	if not GameState.spend_energy(PHOTO_ENERGY_COST):
 		return
 
-	var subject_tag: StringName = &"bosphorus_neon"
-	var score: int = 65
-	var center_screen := Vector2(240.0, 135.0)
+	var subject_tag: StringName = &"cyber_midnight"
+	var score: int = 70
+	var center_screen := Vector2(320.0, 180.0)
 	var half_frame := Vector2(VIEWFINDER_SIZE) * 0.5
 
 	for node: Node2D in tracked_subjects:
@@ -96,8 +109,8 @@ func take_photo() -> void:
 		if delta_vec.x <= half_frame.x and delta_vec.y <= half_frame.y:
 			if node.has_meta("subject_tag"):
 				subject_tag = StringName(node.get_meta("subject_tag"))
-			var centering_bonus: int = int(clampf(1.0 - (delta_vec.length() / half_frame.length()), 0.0, 1.0) * 35.0)
-			score = 65 + centering_bonus
+			var centering_bonus: int = int(clampf(1.0 - (delta_vec.length() / half_frame.length()), 0.0, 1.0) * 30.0)
+			score = 70 + centering_bonus
 			break
 
 	var saved_path: String = _save_cropped_snapshot(String(subject_tag))

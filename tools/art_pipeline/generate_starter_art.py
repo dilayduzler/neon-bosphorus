@@ -238,6 +238,148 @@ def make_portrait(filename: str, bg_accent: str, outfit: str) -> None:
     portrait.save(OUT_DIR / filename)
 
 
+def make_galata_tileset() -> None:
+    """Create a 6x2 (96x32) 16x16 tile atlas for Galata Neon Rooftop."""
+    img = Image.new("RGBA", (96, 32), P["transparent"])
+
+    # (0,0): Rooftop terrace slate stone
+    fill_rect(img, 0, 0, 16, 16, "stone_dark")
+    for row in range(2):
+        y = row * 8
+        off = (row % 2) * 4
+        for col in range(2):
+            x = (col * 8 + off) % 16
+            fill_rect(img, x, y, 7, 7, "stone_mid")
+            fill_rect(img, x, y, 7, 1, "stone_light")
+    px(img, 3, 5, "wet_magenta")
+    px(img, 12, 12, "wet_cyan")
+
+    # (1,0): Neon rooftop glass railing (solid collision edge)
+    fill_rect(img, 16, 0, 16, 16, "water_deep")
+    fill_rect(img, 16, 2, 16, 2, "stone_light")
+    fill_rect(img, 16, 4, 16, 1, "neon_cyan")
+    fill_rect(img, 16, 12, 16, 4, "stone_dark")
+    for x in (17, 23, 30):
+        fill_rect(img, x, 2, 2, 12, "stone_mid")
+    px(img, 20, 8, "wet_cyan")
+    px(img, 27, 9, "wet_magenta")
+
+    # (2,0): Istanbul twilight night skyline backdrop
+    fill_rect(img, 32, 0, 16, 16, "night_ink")
+    fill_rect(img, 32, 10, 16, 6, "water_deep")
+    # Distant silhouette towers with glowing amber/cyan windows
+    fill_rect(img, 33, 6, 4, 10, "stone_dark")
+    fill_rect(img, 38, 4, 5, 12, "stone_dark")
+    fill_rect(img, 44, 7, 4, 9, "stone_dark")
+    px(img, 34, 8, "amber_glow")
+    px(img, 35, 11, "neon_cyan")
+    px(img, 39, 6, "amber_warm")
+    px(img, 41, 9, "neon_pink")
+    px(img, 45, 9, "amber_glow")
+    px(img, 36, 2, "white")
+    px(img, 46, 3, "neon_cyan")
+
+    # (3,0): Galata Tower base (warm stone + neon strip)
+    fill_rect(img, 48, 0, 16, 16, "night_ink")
+    fill_rect(img, 50, 0, 12, 16, "wall_brick")
+    fill_rect(img, 51, 0, 10, 16, "wall_trim")
+    fill_rect(img, 53, 3, 6, 7, "amber_warm")
+    fill_rect(img, 54, 4, 4, 5, "amber_glow")
+    fill_rect(img, 49, 13, 14, 2, "stone_light")
+    fill_rect(img, 50, 15, 12, 1, "neon_pink")
+
+    # (4,0): Galata Tower conical spire + cyan beacon
+    fill_rect(img, 64, 0, 16, 16, "night_ink")
+    fill_rect(img, 71, 1, 2, 3, "neon_cyan")
+    for row in range(10):
+        w = 2 + row
+        x = 72 - w // 2
+        fill_rect(img, x, 4 + row, w, 1, "stone_light" if row % 3 == 0 else "stone_mid")
+    fill_rect(img, 66, 14, 12, 2, "amber_glow")
+    px(img, 67, 13, "neon_pink")
+    px(img, 76, 13, "neon_pink")
+
+    # (5,0): Café string-light rooftop wood deck
+    fill_rect(img, 80, 0, 16, 16, "wood_dark")
+    for row in range(4):
+        y = row * 4
+        fill_rect(img, 80, y, 16, 3, "wood_mid")
+        fill_rect(img, 80, y, 16, 1, "wood_light")
+    px(img, 83, 2, "amber_glow")
+    px(img, 90, 10, "wet_cyan")
+
+    # (0,1): Metro / Tram Portal pad (cyan/magenta neon archway floor)
+    fill_rect(img, 0, 16, 16, 16, "night_ink")
+    fill_rect(img, 1, 17, 14, 14, "stone_dark")
+    fill_rect(img, 2, 18, 12, 12, "water_mid")
+    fill_rect(img, 2, 18, 12, 1, "neon_cyan")
+    fill_rect(img, 2, 29, 12, 1, "neon_pink")
+    fill_rect(img, 6, 21, 4, 6, "neon_mint")
+    fill_rect(img, 7, 22, 2, 4, "white")
+
+    # (1,1): Startup coding desk (dual-monitor cyan/pink)
+    fill_rect(img, 16, 16, 16, 16, "transparent")
+    fill_rect(img, 17, 23, 14, 7, "wood_dark")
+    fill_rect(img, 18, 22, 12, 5, "wood_light")
+    fill_rect(img, 18, 18, 5, 4, "night_ink")
+    fill_rect(img, 19, 19, 3, 2, "neon_cyan")
+    fill_rect(img, 25, 18, 5, 4, "night_ink")
+    fill_rect(img, 26, 19, 3, 2, "neon_pink")
+
+    # (2,1): Rooftop planter box with cozy warm fairy light
+    fill_rect(img, 32, 16, 16, 16, "transparent")
+    fill_rect(img, 34, 24, 12, 6, "wood_mid")
+    fill_rect(img, 34, 24, 12, 1, "wood_light")
+    fill_rect(img, 35, 19, 10, 5, "neon_mint")
+    fill_rect(img, 37, 18, 6, 4, "water_cyan")
+    px(img, 36, 20, "amber_glow")
+    px(img, 42, 21, "neon_pink")
+
+    # (3,1): Metro sign post beacon
+    fill_rect(img, 48, 16, 16, 16, "transparent")
+    fill_rect(img, 55, 22, 2, 10, "stone_light")
+    fill_rect(img, 51, 17, 10, 5, "night_ink")
+    fill_rect(img, 52, 18, 8, 3, "neon_cyan")
+    fill_rect(img, 54, 18, 4, 3, "neon_pink")
+
+    img.save(OUT_DIR / "galata_tiles.png")
+
+
+def make_tuxedo_cat() -> None:
+    """Create a 16x16 Istanbul tuxedo rooftop cat."""
+    img = Image.new("RGBA", (16, 16), P["transparent"])
+    fill_rect(img, 3, 14, 10, 1, "night_ink")
+    fill_rect(img, 4, 8, 7, 6, "night_ink")
+    fill_rect(img, 5, 10, 5, 4, "white")
+    fill_rect(img, 11, 7, 2, 5, "night_ink")
+    px(img, 12, 6, "white")
+    fill_rect(img, 4, 4, 6, 4, "night_ink")
+    px(img, 4, 3, "stone_light")
+    px(img, 9, 3, "stone_light")
+    px(img, 5, 6, "neon_cyan")
+    px(img, 8, 6, "neon_cyan")
+    img.save(OUT_DIR / "rooftop_cat.png")
+
+
+def make_cay_cart() -> None:
+    """Create a 16x16 glowing Turkish cay & espresso cart."""
+    img = Image.new("RGBA", (16, 16), P["transparent"])
+    # Shadow + wheels
+    fill_rect(img, 2, 14, 12, 2, "night_ink")
+    # Counter body
+    fill_rect(img, 2, 7, 12, 7, "wood_dark")
+    fill_rect(img, 3, 8, 10, 5, "apron")
+    fill_rect(img, 2, 6, 12, 2, "wood_light")
+    # Samovar / tulip cay glasses
+    fill_rect(img, 4, 2, 4, 4, "amber_warm")
+    fill_rect(img, 5, 3, 2, 2, "amber_glow")
+    fill_rect(img, 10, 4, 2, 2, "neon_cyan")
+    px(img, 6, 1, "white")  # steam
+    # Tiny glowing stripe
+    fill_rect(img, 3, 11, 10, 1, "amber_glow")
+    img.save(OUT_DIR / "cay_cart.png")
+
+
 def make_radial_light() -> None:
     """Create a 128x128 smooth white radial gradient for Godot PointLight2D."""
     size = 128
@@ -256,11 +398,16 @@ def make_radial_light() -> None:
 def main() -> None:
     OUT_DIR.mkdir(parents=True, exist_ok=True)
     make_tileset()
+    make_galata_tileset()
     make_character("hero.png", "jacket", "neon_cyan", has_camera=True)
     make_character("barista_npc.png", "apron", "amber_glow", has_camera=False)
+    make_character("kaan_npc.png", "stone_mid", "neon_pink", has_camera=False)
     make_cat()
+    make_tuxedo_cat()
+    make_cay_cart()
     make_portrait("portrait_hero.png", "neon_cyan", "jacket")
     make_portrait("portrait_barista.png", "neon_pink", "apron")
+    make_portrait("portrait_kaan.png", "neon_mint", "stone_mid")
     make_radial_light()
     print(f"Generated starter Neo-Istanbul pixel assets in {OUT_DIR}")
 
