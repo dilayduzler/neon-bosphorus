@@ -36,6 +36,7 @@ func _run_all() -> void:
 	_test_camera_progression_and_physics()
 	_test_networking_tiers()
 	_test_ui_overlays_instantiate()
+	_test_paper_doll_and_wardrobe()
 	_test_save_and_load_roundtrip()
 
 	print("=== Summary: %d passed, %d failed ===" % [_passed, _failures])
@@ -191,6 +192,36 @@ func _test_ui_overlays_instantiate() -> void:
 	coding_node.free()
 
 
+func _test_paper_doll_and_wardrobe() -> void:
+	var gs: Node = root.get_node("/root/GameState")
+	var cat: Dictionary = gs.load_wardrobe_catalog()
+	_assert_true(Array(cat.get("bodies", [])).size() == 2, "Wardrobe catalog loads 2 body bases")
+	_assert_true(Array(cat.get("eye_colors", [])).size() >= 6, "Wardrobe catalog loads eye color presets")
+	_assert_true(Array(cat.get("items", [])).size() >= 40, "Wardrobe catalog loads 40+ items")
+
+	gs.set_eye_color("#38F2E6")
+	_assert_true(String(gs.appearance.get("eye_color", "")) == "#38F2E6", "Eye color updates on GameState")
+
+	var doll_script := load("res://src/player/paper_doll.gd") as GDScript
+	var doll := Node2D.new()
+	doll.set_script(doll_script)
+	doll._ready()
+	doll.call("set_facing_direction", 3) # UP / back view
+	var hair_back_sp: Sprite2D = doll.layers.get("hair_back", null) as Sprite2D
+	var eyes_sp: Sprite2D = doll.layers.get("eyes", null) as Sprite2D
+	_assert_true(hair_back_sp != null and hair_back_sp.z_index == 65, "UP view flips hair_back z_index to 65")
+	_assert_true(eyes_sp != null and not eyes_sp.visible, "UP view hides eyes layer")
+	doll.call("set_walking", true, 0.2)
+	_assert_true(int(doll.get("current_row")) > 0, "Walking cycles past idle row 0")
+	doll.free()
+
+	var w_script := load("res://src/ui/wardrobe_ui.gd") as GDScript
+	var w_node := CanvasLayer.new()
+	w_node.set_script(w_script)
+	_assert_true(w_script != null and w_node.has_method("_rebuild_items"), "WardrobeUI script loads and exposes _rebuild_items")
+	w_node.free()
+
+
 func _test_save_and_load_roundtrip() -> void:
 	var gs: Node = root.get_node("/root/GameState")
 	var tmp_save: String = "user://test_roundtrip_save.json"
@@ -199,6 +230,7 @@ func _test_save_and_load_roundtrip() -> void:
 	var expected_hunger: int = gs.hunger
 	var expected_net: int = gs.networking
 	var expected_cam: String = gs.equipped_camera_id
+	var expected_eye_color: String = String(gs.appearance.get("eye_color", ""))
 	var expected_coding: int = int(gs.earnings_by_source.get("coding", 0))
 	var expected_photo: int = int(gs.earnings_by_source.get("photography", 0))
 	var expected_quests: int = int(gs.earnings_by_source.get("quests", 0))
@@ -209,12 +241,17 @@ func _test_save_and_load_roundtrip() -> void:
 	gs.hunger = 1
 	gs.networking = 0
 	gs.equipped_camera_id = "starter_potato_cam"
+	gs.appearance["eye_color"] = "#000000"
 	gs.earnings_by_source = {"photography": 0, "coding": 0, "quests": 0}
 	var loaded: bool = gs.load_game(tmp_save)
 	_assert_true(loaded and gs.money == expected_money, "JSON load restores wallet and state")
 	_assert_true(
 		gs.health == expected_health and gs.hunger == expected_hunger and gs.networking == expected_net and gs.equipped_camera_id == expected_cam,
 		"JSON load restores health, hunger, networking, and equipped camera"
+	)
+	_assert_true(
+		String(gs.appearance.get("eye_color", "")) == expected_eye_color,
+		"JSON load restores paper-doll appearance and eye color"
 	)
 	_assert_true(
 		int(gs.earnings_by_source.get("coding", -1)) == expected_coding

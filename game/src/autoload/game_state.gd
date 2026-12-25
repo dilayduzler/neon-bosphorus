@@ -37,8 +37,29 @@ var day: int = 1
 var hour: int = 20
 var minute: int = 30
 
+const WARDROBE_CATALOG_PATH: String = "res://assets/paper_doll/wardrobe_catalog.json"
+
 var owned_cameras: Array[String] = ["starter_potato_cam"]
 var equipped_camera_id: String = "starter_potato_cam"
+
+var appearance: Dictionary = {
+	"body": "body_female_neckless_slim",
+	"eyes": "eyes_round_anime",
+	"eye_color": "#FF1E8E",
+	"mouth": "mouth_neutral",
+	"hair": "hair_streaked_braids",
+	"top": "top_fur_punk_jacket",
+	"bottom": "bottom_red_tartan_skirt",
+	"footwear": "shoes_platform_combat",
+	"headwear": "hat_leather_newsboy",
+	"gloves": "",
+	"accessory_body": "acc_starter_camera",
+}
+var owned_wardrobe_ids: Array[String] = [
+	"body_female_neckless_slim",
+	"body_male_neckless_slim",
+	"bottom_red_tartan_skirt",
+]
 
 var active_quests: Dictionary = {}       # quest_id (String) -> Dictionary
 var completed_quests: Array[String] = []
@@ -56,6 +77,7 @@ enum InputMode {
 	CAMERA,
 	PHONE,
 	CODING,
+	WARDROBE,
 }
 
 var input_mode: InputMode = InputMode.EXPLORE
@@ -403,6 +425,44 @@ func _check_photo_quests(subject_tag: String) -> void:
 		EventBus.quest_completed.emit(StringName(qid), reward)
 
 
+func load_wardrobe_catalog() -> Dictionary:
+	if not FileAccess.file_exists(WARDROBE_CATALOG_PATH):
+		return {}
+	var file: FileAccess = FileAccess.open(WARDROBE_CATALOG_PATH, FileAccess.READ)
+	if file == null:
+		return {}
+	var parsed: Variant = JSON.parse_string(file.get_as_text())
+	file.close()
+	if parsed is Dictionary:
+		return parsed as Dictionary
+	return {}
+
+
+func set_appearance_slot(slot: String, item_id: String) -> void:
+	appearance[slot] = item_id
+	EventBus.appearance_changed.emit(appearance.duplicate(true))
+
+
+func set_eye_color(hex_color: String) -> void:
+	appearance["eye_color"] = hex_color
+	EventBus.appearance_changed.emit(appearance.duplicate(true))
+
+
+func buy_or_equip_wardrobe_item(item_id: String, slot: String, price: int) -> bool:
+	if price <= 0 or owned_wardrobe_ids.has(item_id):
+		set_appearance_slot(slot, item_id)
+		return true
+	if money < price:
+		EventBus.toast_requested.emit("Need $%d!" % price, Color(1.0, 0.35, 0.45))
+		return false
+	money -= price
+	owned_wardrobe_ids.append(item_id)
+	EventBus.money_changed.emit(money, -price)
+	EventBus.toast_requested.emit("Bought %s!" % item_id, Color(0.37, 0.95, 0.70))
+	set_appearance_slot(slot, item_id)
+	return true
+
+
 func to_save_dict() -> Dictionary:
 	return {
 		"schema_version": SAVE_SCHEMA_VERSION,
@@ -420,6 +480,8 @@ func to_save_dict() -> Dictionary:
 		"minute": minute,
 		"owned_cameras": owned_cameras.duplicate(),
 		"equipped_camera_id": equipped_camera_id,
+		"appearance": appearance.duplicate(true),
+		"owned_wardrobe_ids": owned_wardrobe_ids.duplicate(),
 		"active_quests": active_quests.duplicate(true),
 		"completed_quests": completed_quests.duplicate(),
 		"photo_album": photo_album.duplicate(true),
@@ -454,6 +516,18 @@ func load_from_dict(data: Dictionary) -> bool:
 	var eq: String = String(data.get("equipped_camera_id", "starter_potato_cam"))
 	equipped_camera_id = eq if owned_cameras.has(eq) else owned_cameras[0]
 
+	var saved_app: Variant = data.get("appearance", null)
+	if saved_app is Dictionary:
+		for k: Variant in (saved_app as Dictionary).keys():
+			appearance[String(k)] = String((saved_app as Dictionary)[k])
+	var saved_wardrobe: Variant = data.get("owned_wardrobe_ids", null)
+	if saved_wardrobe is Array:
+		owned_wardrobe_ids.clear()
+		for wid: Variant in (saved_wardrobe as Array):
+			var ws: String = String(wid)
+			if not owned_wardrobe_ids.has(ws):
+				owned_wardrobe_ids.append(ws)
+
 	active_quests = Dictionary(data.get("active_quests", {})).duplicate(true)
 	completed_quests.clear()
 	for q: Variant in Array(data.get("completed_quests", [])):
@@ -481,6 +555,7 @@ func load_from_dict(data: Dictionary) -> bool:
 	EventBus.health_changed.emit(health, max_health)
 	EventBus.hunger_changed.emit(hunger, max_hunger)
 	EventBus.networking_changed.emit(networking, get_networking_tier())
+	EventBus.appearance_changed.emit(appearance.duplicate(true))
 	EventBus.day_time_changed.emit(day, hour, minute)
 	return true
 

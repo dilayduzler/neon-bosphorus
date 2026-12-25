@@ -1,0 +1,729 @@
+{
+  "meta": {
+    "game": "Neon Bosphorus",
+    "version": "3.0",
+    "native_game_resolution": "640x360",
+    "sprite_frame_size": {
+      "width": 32,
+      "height": 44
+    },
+    "proportions": "Slim petite neckless chibi (chin rests directly on collar/shoulders, zero neck gap)",
+    "directions": [
+      "down",
+      "left",
+      "right",
+      "up"
+    ],
+    "anchor_point": {
+      "x": 16,
+      "y": 41
+    },
+    "layer_z_order": [
+      {
+        "slot": "hair_back",
+        "z": 10,
+        "note": "Long hair behind body (moves to z=65 in UP/back view)"
+      },
+      {
+        "slot": "body",
+        "z": 20,
+        "note": "Slim neckless blank-face Female or Male mannequin"
+      },
+      {
+        "slot": "eyes_base",
+        "z": 21,
+        "note": "Eye lashes, sclera, and specular shine (auto-hidden in UP/back view)"
+      },
+      {
+        "slot": "eyes_iris",
+        "z": 22,
+        "note": "White/greyscale iris mask tinted at runtime by selected eye_color hex (auto-hidden in UP/back view)"
+      },
+      {
+        "slot": "mouth",
+        "z": 23,
+        "note": "Swappable mouth expression (auto-hidden in UP/back view)"
+      },
+      {
+        "slot": "tights",
+        "z": 25,
+        "note": "Optional fishnets, striped tights, or dagger-print tights"
+      },
+      {
+        "slot": "footwear",
+        "z": 30,
+        "note": "Slim platform combat boots, tall buckled grunge boots"
+      },
+      {
+        "slot": "bottom",
+        "z": 40,
+        "note": "Slim-fitted skirts, cargos, ripped jeans, bondage pants, shorts+tights"
+      },
+      {
+        "slot": "top",
+        "z": 50,
+        "note": "Slim neckless-collar jackets, blouses, hoodies, trench coats, cardigans, vests"
+      },
+      {
+        "slot": "gloves",
+        "z": 55,
+        "note": "Fingerless leather gloves"
+      },
+      {
+        "slot": "accessory_body",
+        "z": 60,
+        "note": "Chokers/chains, crossbody cameras, star bag, lace parasol"
+      },
+      {
+        "slot": "hair_front",
+        "z": 70,
+        "note": "Bangs, braids, updo crown, wolf-cut/emo fringe"
+      },
+      {
+        "slot": "headwear",
+        "z": 80,
+        "note": "Newsboy cap, gothic headdress, spiked beanie, lofi headphones"
+      }
+    ]
+  },
+  "bodies": [
+    {
+      "id": "body_female_neckless_slim",
+      "name": "Female Slim Neckless Base (Blank Face)",
+      "path": "sprites/bodies/body_female_neckless_slim.png",
+      "view_status": "4dir_128x44_strip"
+    },
+    {
+      "id": "body_male_neckless_slim",
+      "name": "Male Slim Neckless Base (Blank Face)",
+      "path": "sprites/bodies/body_male_neckless_slim.png",
+      "view_status": "4dir_128x44_strip"
+    }
+  ],
+  "eye_colors": [
+    {
+      "id": "eye_col_magenta",
+      "name": "Neon Magenta",
+      "hex": "#FF1E8E",
+      "default": true
+    },
+    {
+      "id": "eye_col_cyan",
+      "name": "Icy Bosphorus Cyan",
+      "hex": "#38F2E6"
+    },
+    {
+      "id": "eye_col_crimson",
+      "name": "Gothic Crimson",
+      "hex": "#D91E36"
+    },
+    {
+      "id": "eye_col_violet",
+      "name": "Midnight Violet",
+      "hex": "#9D5CFF"
+    },
+    {
+      "id": "eye_col_amber",
+      "name": "Warm Tungsten Amber",
+      "hex": "#F5A623"
+    },
+    {
+      "id": "eye_col_silver",
+      "name": "Pale Silver-White",
+      "hex": "#D8E2EC"
+    },
+    {
+      "id": "eye_col_emerald",
+      "name": "Acid Emerald",
+      "hex": "#2EE68A"
+    },
+    {
+      "id": "eye_col_obsidian",
+      "name": "Obsidian Charcoal",
+      "hex": "#2B2D42"
+    }
+  ],
+  "items": [
+    {
+      "id": "eyes_round_anime",
+      "name": "Round Anime Eyes",
+      "slot": "eyes",
+      "tintable_iris": true,
+      "unisex": true,
+      "price_usd": 0,
+      "path": "sprites/eyes/eyes_round_anime_tintmask.png",
+      "view_status": "front_standalone_png"
+    },
+    {
+      "id": "eyes_vkei_sharp",
+      "name": "Sharp VKei Eyeliner",
+      "slot": "eyes",
+      "tintable_iris": true,
+      "unisex": true,
+      "price_usd": 0,
+      "path": "sprites/eyes/eyes_vkei_sharp_tintmask.png",
+      "view_status": "front_standalone_png"
+    },
+    {
+      "id": "eyes_sleepy_lidded",
+      "name": "Sleepy Half-Lidded",
+      "slot": "eyes",
+      "tintable_iris": true,
+      "unisex": true,
+      "price_usd": 0,
+      "path": "sprites/eyes/eyes_sleepy_lidded_tintmask.png",
+      "view_status": "front_standalone_png"
+    },
+    {
+      "id": "eyes_goth_cat",
+      "name": "Fierce Gothic Cat Eyes",
+      "slot": "eyes",
+      "tintable_iris": true,
+      "unisex": true,
+      "price_usd": 0,
+      "path": "sprites/eyes/eyes_goth_cat_tintmask.png",
+      "view_status": "front_standalone_png"
+    },
+    {
+      "id": "eyes_starry_wide",
+      "name": "Wide Starry Eyes",
+      "slot": "eyes",
+      "tintable_iris": true,
+      "unisex": true,
+      "price_usd": 0,
+      "path": "sprites/eyes/eyes_starry_wide_tintmask.png",
+      "view_status": "front_standalone_png"
+    },
+    {
+      "id": "eyes_happy_closed",
+      "name": "Closed Smiling Eyes",
+      "slot": "eyes",
+      "tintable_iris": false,
+      "unisex": true,
+      "price_usd": 0,
+      "path": "sprites/eyes/eyes_happy_closed_tintmask.png",
+      "view_status": "front_standalone_png"
+    },
+    {
+      "id": "mouth_neutral",
+      "name": "Neutral Line",
+      "slot": "mouth",
+      "unisex": true,
+      "price_usd": 0,
+      "path": "sprites/mouths/mouth_neutral.png",
+      "view_status": "front_standalone_png"
+    },
+    {
+      "id": "mouth_punk_smirk",
+      "name": "Cheeky Punk Smirk",
+      "slot": "mouth",
+      "unisex": true,
+      "price_usd": 0,
+      "path": "sprites/mouths/mouth_punk_smirk.png",
+      "view_status": "front_standalone_png"
+    },
+    {
+      "id": "mouth_cat_w",
+      "name": "Cute Cat Mouth (:3)",
+      "slot": "mouth",
+      "unisex": true,
+      "price_usd": 0,
+      "path": "sprites/mouths/mouth_cat_w.png",
+      "view_status": "front_standalone_png"
+    },
+    {
+      "id": "mouth_vampire_fang",
+      "name": "Subtle Vampire Fang Grin",
+      "slot": "mouth",
+      "unisex": true,
+      "price_usd": 0,
+      "path": "sprites/mouths/mouth_vampire_fang.png",
+      "view_status": "front_standalone_png"
+    },
+    {
+      "id": "mouth_surprised_o",
+      "name": "Surprised Small Open",
+      "slot": "mouth",
+      "unisex": true,
+      "price_usd": 0,
+      "path": "sprites/mouths/mouth_surprised_o.png",
+      "view_status": "front_standalone_png"
+    },
+    {
+      "id": "mouth_grumpy_pout",
+      "name": "Grumpy Pout",
+      "slot": "mouth",
+      "unisex": true,
+      "price_usd": 0,
+      "path": "sprites/mouths/mouth_grumpy_pout.png",
+      "view_status": "front_standalone_png"
+    },
+    {
+      "id": "hair_streaked_braids",
+      "name": "Streaked Waves & Front Braids",
+      "slot": "hair",
+      "splits_back_and_front": true,
+      "unisex": true,
+      "style_tags": [
+        "street_vkei",
+        "starter"
+      ],
+      "price_usd": 0,
+      "path": "sprites/hair/hair_streaked_braids.png",
+      "view_status": "front_standalone_png"
+    },
+    {
+      "id": "hair_goth_updo",
+      "name": "Spiky Gothic Updo Bun",
+      "slot": "hair",
+      "splits_back_and_front": true,
+      "unisex": true,
+      "style_tags": [
+        "punk_vkei",
+        "updo"
+      ],
+      "price_usd": 65,
+      "path": "sprites/hair/hair_goth_updo.png",
+      "view_status": "front_standalone_png"
+    },
+    {
+      "id": "hair_vkei_wolfcut",
+      "name": "Layered VKei Wolf-Cut (Cyan/Blonde Tips)",
+      "slot": "hair",
+      "splits_back_and_front": true,
+      "unisex": true,
+      "style_tags": [
+        "street_vkei",
+        "cyberpunk"
+      ],
+      "price_usd": 80,
+      "path": "sprites/hair/hair_vkei_wolfcut.png",
+      "view_status": "front_standalone_png"
+    },
+    {
+      "id": "hair_hime_cut",
+      "name": "Midnight Gothic Hime-Cut",
+      "slot": "hair",
+      "splits_back_and_front": true,
+      "unisex": true,
+      "style_tags": [
+        "goth_lolita"
+      ],
+      "price_usd": 75,
+      "path": "sprites/hair/hair_hime_cut.png",
+      "view_status": "front_standalone_png"
+    },
+    {
+      "id": "hair_vkei_spiky_emo",
+      "name": "Spiky Asymmetrical VKei Fringe (Silver Streaks)",
+      "slot": "hair",
+      "splits_back_and_front": true,
+      "unisex": true,
+      "style_tags": [
+        "male_vkei",
+        "punk_vkei"
+      ],
+      "price_usd": 0,
+      "path": "sprites/hair/hair_vkei_spiky_emo.png",
+      "view_status": "front_standalone_png"
+    },
+    {
+      "id": "hair_punk_crimson_mullet",
+      "name": "Messy Short Punk Mullet (Crimson Tips)",
+      "slot": "hair",
+      "splits_back_and_front": true,
+      "unisex": true,
+      "style_tags": [
+        "male_vkei",
+        "punk_vkei"
+      ],
+      "price_usd": 70,
+      "path": "sprites/hair/hair_punk_crimson_mullet.png",
+      "view_status": "front_standalone_png"
+    },
+    {
+      "id": "hair_cyber_curtain_cyan",
+      "name": "Sleek Curtain-Bangs Mid-Length (Cyan Highlights)",
+      "slot": "hair",
+      "splits_back_and_front": true,
+      "unisex": true,
+      "style_tags": [
+        "male_vkei",
+        "cyberpunk"
+      ],
+      "price_usd": 85,
+      "path": "sprites/hair/hair_cyber_curtain_cyan.png",
+      "view_status": "front_standalone_png"
+    },
+    {
+      "id": "hair_ash_half_ponytail",
+      "name": "Messy Half-Up VKei Ponytail (Ash Blonde)",
+      "slot": "hair",
+      "splits_back_and_front": true,
+      "unisex": true,
+      "style_tags": [
+        "male_vkei",
+        "updo"
+      ],
+      "price_usd": 90,
+      "path": "sprites/hair/hair_ash_half_ponytail.png",
+      "view_status": "front_standalone_png"
+    },
+    {
+      "id": "top_fur_punk_jacket",
+      "name": "Fur-Trimmed Black Punk Jacket & Cross Tee",
+      "slot": "top",
+      "unisex": true,
+      "style_tags": [
+        "street_vkei",
+        "starter"
+      ],
+      "price_usd": 0,
+      "path": "sprites/tops/top_fur_punk_jacket.png",
+      "view_status": "front_standalone_png"
+    },
+    {
+      "id": "top_goth_lace_blouse",
+      "name": "White Gothic Lace Ruffle Blouse",
+      "slot": "top",
+      "unisex": true,
+      "style_tags": [
+        "goth_lolita",
+        "romantic"
+      ],
+      "price_usd": 140,
+      "path": "sprites/tops/top_goth_lace_blouse.png",
+      "view_status": "front_standalone_png"
+    },
+    {
+      "id": "top_striped_punk_knit",
+      "name": "Distressed B&W Striped Punk Sweater",
+      "slot": "top",
+      "unisex": true,
+      "style_tags": [
+        "punk_vkei",
+        "cozy"
+      ],
+      "price_usd": 95,
+      "path": "sprites/tops/top_striped_punk_knit.png",
+      "view_status": "front_standalone_png"
+    },
+    {
+      "id": "top_goth_vest_shirt",
+      "name": "Gothic Button Vest & Puffed Shirt",
+      "slot": "top",
+      "unisex": true,
+      "style_tags": [
+        "vkei",
+        "goth_lolita"
+      ],
+      "price_usd": 160,
+      "path": "sprites/tops/top_goth_vest_shirt.png",
+      "view_status": "front_standalone_png"
+    },
+    {
+      "id": "top_lofi_cyber_hoodie",
+      "name": "Oversized Indigo Lofi Hoodie (Cyan Drawstrings)",
+      "slot": "top",
+      "unisex": true,
+      "style_tags": [
+        "cozy",
+        "cyberpunk"
+      ],
+      "price_usd": 75,
+      "path": "sprites/tops/top_lofi_cyber_hoodie.png",
+      "view_status": "front_standalone_png"
+    },
+    {
+      "id": "top_fishnet_punk_tank",
+      "name": "Tattered Black Tank Over Fishnet Mesh Sleeves",
+      "slot": "top",
+      "unisex": true,
+      "style_tags": [
+        "punk_vkei",
+        "concert"
+      ],
+      "price_usd": 110,
+      "path": "sprites/tops/top_fishnet_punk_tank.png",
+      "view_status": "front_standalone_png"
+    },
+    {
+      "id": "top_vkei_belted_trench",
+      "name": "Asymmetrical Black VKei Belted Trench Coat",
+      "slot": "top",
+      "unisex": true,
+      "style_tags": [
+        "street_vkei",
+        "high_fashion"
+      ],
+      "price_usd": 240,
+      "path": "sprites/tops/top_vkei_belted_trench.png",
+      "view_status": "front_standalone_png"
+    },
+    {
+      "id": "top_grunge_chain_cardigan",
+      "name": "Distressed Olive-Grey Grunge Cardigan & Chain",
+      "slot": "top",
+      "unisex": true,
+      "style_tags": [
+        "grunge",
+        "cozy"
+      ],
+      "price_usd": 115,
+      "path": "sprites/tops/top_grunge_chain_cardigan.png",
+      "view_status": "front_standalone_png"
+    },
+    {
+      "id": "bottom_red_tartan_skirt",
+      "name": "Red Tartan Pleated Skirt & Studded Belt",
+      "slot": "bottom",
+      "unisex": true,
+      "style_tags": [
+        "punk_vkei"
+      ],
+      "price_usd": 110,
+      "path": "sprites/bottoms/bottom_red_tartan_skirt.png",
+      "view_status": "front_standalone_png"
+    },
+    {
+      "id": "bottom_ruffle_skirt_pants",
+      "name": "Asymmetric Ruffle Overskirt & Flared Pants",
+      "slot": "bottom",
+      "unisex": true,
+      "style_tags": [
+        "street_vkei"
+      ],
+      "price_usd": 150,
+      "path": "sprites/bottoms/bottom_ruffle_skirt_pants.png",
+      "view_status": "front_standalone_png"
+    },
+    {
+      "id": "bottom_grunge_cargos",
+      "name": "Distressed Olive-Black Flared Cargos",
+      "slot": "bottom",
+      "unisex": true,
+      "style_tags": [
+        "street_vkei",
+        "grunge"
+      ],
+      "price_usd": 120,
+      "path": "sprites/bottoms/bottom_grunge_cargos.png",
+      "view_status": "front_standalone_png"
+    },
+    {
+      "id": "bottom_black_tiered_skirt",
+      "name": "Tiered Black Gothic Lace Mini Skirt",
+      "slot": "bottom",
+      "unisex": true,
+      "style_tags": [
+        "goth_lolita"
+      ],
+      "price_usd": 105,
+      "path": "sprites/bottoms/bottom_black_tiered_skirt.png",
+      "view_status": "front_standalone_png"
+    },
+    {
+      "id": "bottom_ripped_chain_jeans",
+      "name": "Ripped Black Skinny Punk Jeans & Wallet Chains",
+      "slot": "bottom",
+      "unisex": true,
+      "style_tags": [
+        "punk_vkei",
+        "starter"
+      ],
+      "price_usd": 0,
+      "path": "sprites/bottoms/bottom_ripped_chain_jeans.png",
+      "view_status": "front_standalone_png"
+    },
+    {
+      "id": "bottom_cyber_bondage_pants",
+      "name": "Wide-Leg Cyberpunk Bondage Pants (Magenta Buckles)",
+      "slot": "bottom",
+      "unisex": true,
+      "style_tags": [
+        "cyberpunk",
+        "street_vkei"
+      ],
+      "price_usd": 175,
+      "path": "sprites/bottoms/bottom_cyber_bondage_pants.png",
+      "view_status": "front_standalone_png"
+    },
+    {
+      "id": "bottom_striped_tights_shorts",
+      "name": "Studded Black Shorts & B&W Striped Tights",
+      "slot": "bottom",
+      "unisex": true,
+      "style_tags": [
+        "punk_vkei"
+      ],
+      "price_usd": 95,
+      "path": "sprites/bottoms/bottom_striped_tights_shorts.png",
+      "view_status": "front_standalone_png"
+    },
+    {
+      "id": "bottom_dagger_tights_shorts",
+      "name": "White Gothic Dagger-Print Tights & Lace Shorts",
+      "slot": "bottom",
+      "unisex": true,
+      "style_tags": [
+        "goth_lolita"
+      ],
+      "price_usd": 125,
+      "path": "sprites/bottoms/bottom_dagger_tights_shorts.png",
+      "view_status": "front_standalone_png"
+    },
+    {
+      "id": "shoes_platform_combat",
+      "name": "Slim Black Platform Combat Boots",
+      "slot": "footwear",
+      "unisex": true,
+      "style_tags": [
+        "punk_vkei",
+        "starter"
+      ],
+      "price_usd": 0,
+      "path": "sprites/footwear/shoes_platform_combat.png",
+      "view_status": "front_standalone_png"
+    },
+    {
+      "id": "shoes_tall_buckled_boots",
+      "name": "Tall Buckled Grunge Boots",
+      "slot": "footwear",
+      "unisex": true,
+      "style_tags": [
+        "street_vkei",
+        "grunge"
+      ],
+      "price_usd": 145,
+      "path": "sprites/footwear/shoes_tall_buckled_boots.png",
+      "view_status": "front_standalone_png"
+    },
+    {
+      "id": "hat_leather_newsboy",
+      "name": "Black Leather Newsboy Cap",
+      "slot": "headwear",
+      "unisex": true,
+      "style_tags": [
+        "street_vkei",
+        "starter"
+      ],
+      "price_usd": 0,
+      "path": "sprites/headwear/hat_leather_newsboy.png",
+      "view_status": "front_standalone_png"
+    },
+    {
+      "id": "hat_goth_headdress",
+      "name": "Black Lace Gothic Headdress",
+      "slot": "headwear",
+      "unisex": true,
+      "style_tags": [
+        "goth_lolita"
+      ],
+      "price_usd": 85,
+      "path": "sprites/headwear/hat_goth_headdress.png",
+      "view_status": "front_standalone_png"
+    },
+    {
+      "id": "hat_spiked_punk_beanie",
+      "name": "Black Studded Spiked Knit Beanie",
+      "slot": "headwear",
+      "unisex": true,
+      "style_tags": [
+        "punk_vkei",
+        "cozy"
+      ],
+      "price_usd": 55,
+      "path": "sprites/headwear/hat_spiked_punk_beanie.png",
+      "view_status": "front_standalone_png"
+    },
+    {
+      "id": "hat_lofi_headphones",
+      "name": "Oversized Charcoal & Cyan Lofi Headphones",
+      "slot": "headwear",
+      "unisex": true,
+      "style_tags": [
+        "cozy",
+        "cyberpunk"
+      ],
+      "price_usd": 120,
+      "path": "sprites/headwear/hat_lofi_headphones.png",
+      "view_status": "front_standalone_png"
+    },
+    {
+      "id": "gloves_fingerless_studded",
+      "name": "Black Studded Fingerless Leather Gloves",
+      "slot": "gloves",
+      "unisex": true,
+      "style_tags": [
+        "punk_vkei"
+      ],
+      "price_usd": 45,
+      "path": "sprites/gloves/gloves_fingerless_studded.png",
+      "view_status": "front_standalone_png"
+    },
+    {
+      "id": "acc_starter_camera",
+      "name": "Boxy Retro Starter Camera (Crossbody)",
+      "slot": "accessory_body",
+      "unisex": true,
+      "style_tags": [
+        "photography",
+        "starter"
+      ],
+      "price_usd": 0,
+      "path": "sprites/accessories/acc_starter_camera.png",
+      "view_status": "front_standalone_png"
+    },
+    {
+      "id": "acc_pro_neon_camera",
+      "name": "Pro Mirrorless Camera (Cyan Neon Ring)",
+      "slot": "accessory_body",
+      "unisex": true,
+      "style_tags": [
+        "photography",
+        "upgrade"
+      ],
+      "price_usd": 2400,
+      "path": "sprites/accessories/acc_pro_neon_camera.png",
+      "view_status": "front_standalone_png"
+    },
+    {
+      "id": "acc_goth_star_bag",
+      "name": "B&W Gothic Star Shoulder Bag",
+      "slot": "accessory_body",
+      "unisex": true,
+      "style_tags": [
+        "punk_vkei",
+        "goth_lolita"
+      ],
+      "price_usd": 130,
+      "path": "sprites/accessories/acc_goth_star_bag.png",
+      "view_status": "front_standalone_png"
+    },
+    {
+      "id": "acc_padlock_cross_choker",
+      "name": "Silver Layered Cross & Padlock Punk Choker",
+      "slot": "accessory_body",
+      "unisex": true,
+      "style_tags": [
+        "punk_vkei"
+      ],
+      "price_usd": 60,
+      "path": "sprites/accessories/acc_padlock_cross_choker.png",
+      "view_status": "front_standalone_png"
+    },
+    {
+      "id": "acc_goth_lace_parasol",
+      "name": "Black Gothic Lace Ruffled Parasol",
+      "slot": "accessory_body",
+      "unisex": true,
+      "style_tags": [
+        "goth_lolita",
+        "rain"
+      ],
+      "price_usd": 155,
+      "path": "sprites/accessories/acc_goth_lace_parasol.png",
+      "view_status": "front_standalone_png"
+    }
+  ]
+}
