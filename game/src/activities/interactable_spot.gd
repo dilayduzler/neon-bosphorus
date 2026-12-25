@@ -1,6 +1,9 @@
 extends Node2D
 ## Reusable interactable station for Neon Bosphorus (Coding Desk, Networking NPC, Tea Stand).
 
+const ActivityRes = preload("res://src/resources/activity_resource.gd")
+const QuestRes = preload("res://src/resources/quest_resource.gd")
+
 enum Kind {
 	ACTIVITY_STATION,
 	NETWORKING_NPC,
@@ -10,8 +13,8 @@ enum Kind {
 
 @export var kind: Kind = Kind.ACTIVITY_STATION
 @export var prompt_label: String = "[E] Interact"
-@export var activity: ActivityResource
-@export var quest_to_offer: QuestResource
+@export var activity: Resource
+@export var quest_to_offer: Resource
 @export var npc_name: String = "Deniz"
 @export var portrait_path: String = "res://assets/textures/portrait_barista.png"
 @export var dialogue_lines: PackedStringArray = PackedStringArray()
@@ -26,16 +29,18 @@ func get_prompt_text() -> String:
 func interact(_player: Node) -> void:
 	match kind:
 		Kind.ACTIVITY_STATION:
-			if activity != null:
-				if activity.category == ActivityResource.Category.CODING:
-					EventBus.coding_minigame_requested.emit(activity)
+			var act := activity as ActivityRes
+			if act != null:
+				if act.category == ActivityRes.Category.CODING:
+					EventBus.coding_minigame_requested.emit(act)
 				else:
-					GameState.complete_activity(activity)
+					GameState.complete_activity(act)
 		Kind.NETWORKING_NPC:
 			if not dialogue_lines.is_empty():
 				EventBus.dialogue_requested.emit(npc_name, dialogue_lines, portrait_path)
-			if quest_to_offer != null:
-				GameState.accept_quest(quest_to_offer)
+			var q := quest_to_offer as QuestRes
+			if q != null:
+				GameState.accept_quest(q)
 		Kind.ENERGY_REFILL:
 			GameState.restore_energy(35)
 			GameState.advance_minutes(15)

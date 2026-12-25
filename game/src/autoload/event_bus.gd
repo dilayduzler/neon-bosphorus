@@ -2,6 +2,8 @@ extends Node
 ## Global decoupled signal bus for Neon Bosphorus.
 ## Keeps systems (Photography, Coding, Networking, HUD, World) independent.
 
+const ActivityRes = preload("res://src/resources/activity_resource.gd")
+
 signal money_changed(new_total: int, delta: int)
 signal energy_changed(current: int, maximum: int)
 signal day_time_changed(day: int, hour: int, minute: int)
@@ -12,6 +14,6 @@ signal quest_completed(quest_id: StringName, reward: int)
 signal dialogue_requested(speaker: String, lines: PackedStringArray, portrait_path: String)
 signal camera_mode_toggled(active: bool)
 signal phone_toggled(visible: bool)
-signal coding_minigame_requested(activity: ActivityResource)
+signal coding_minigame_requested(activity: ActivityRes)
 signal zone_change_requested(scene_path: String, spawn_pos: Vector2)
 signal toast_requested(message: String, accent_color: Color)

@@ -11,6 +11,8 @@ enum Tab {
 	GOAL,
 }
 
+const QuestRes = preload("res://src/resources/quest_resource.gd")
+
 const QUEST_POOL: Array[String] = [
 	"res://data/quests/ferry_cat_photo.tres",
 	"res://data/quests/rooftop_skyline_photo.tres",
@@ -332,7 +334,7 @@ func _on_refresh_networking_feed() -> void:
 	for quest_path: String in QUEST_POOL:
 		if not ResourceLoader.exists(quest_path):
 			continue
-		var q := load(quest_path) as QuestResource
+		var q := load(quest_path) as QuestRes
 		if q != null and GameState.accept_quest(q):
 			_refresh_quests()
 			return

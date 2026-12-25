@@ -2,6 +2,9 @@ extends SceneTree
 ## Headless automated test suite for Neon Bosphorus.
 ## Run with: godot --headless --path game --script res://tests/run_tests.gd
 
+const ActivityRes = preload("res://src/resources/activity_resource.gd")
+const QuestRes = preload("res://src/resources/quest_resource.gd")
+
 var _failures: int = 0
 var _passed: int = 0
 
@@ -35,10 +38,10 @@ func _run_all() -> void:
 
 
 func _test_resources_load() -> void:
-	var coding := load("res://data/activities/freelance_sprint.tres") as ActivityResource
-	var mvp_gig := load("res://data/activities/ai_prototype_gig.tres") as ActivityResource
-	var quest := load("res://data/quests/ferry_cat_photo.tres") as QuestResource
-	var skyline_quest := load("res://data/quests/rooftop_skyline_photo.tres") as QuestResource
+	var coding := load("res://data/activities/freelance_sprint.tres") as ActivityRes
+	var mvp_gig := load("res://data/activities/ai_prototype_gig.tres") as ActivityRes
+	var quest := load("res://data/quests/ferry_cat_photo.tres") as QuestRes
+	var skyline_quest := load("res://data/quests/rooftop_skyline_photo.tres") as QuestRes
 	var main_scene := load("res://scenes/main.tscn") as PackedScene
 	var galata_scene := load("res://scenes/galata_rooftop.tscn") as PackedScene
 	_assert_true(coding != null and coding.base_payout == 180, "Freelance coding ActivityResource loads")
@@ -54,7 +57,7 @@ func _test_economy_and_activities() -> void:
 	gs.money = 250
 	gs.energy = 100
 	gs.earnings_by_source = {"photography": 0, "coding": 0, "quests": 0}
-	var coding := load("res://data/activities/freelance_sprint.tres") as ActivityResource
+	var coding := load("res://data/activities/freelance_sprint.tres") as ActivityRes
 	var ok: bool = gs.complete_activity(coding)
 	_assert_true(ok, "complete_activity succeeds with sufficient energy")
 	_assert_true(gs.money == 430, "Wallet updates from $250 to $430 after coding sprint")
@@ -68,7 +71,7 @@ func _test_coding_sprint_bonus() -> void:
 	gs.energy = 100
 	var before_money: int = gs.money
 	var before_coding: int = int(gs.earnings_by_source.get("coding", 0))
-	var mvp_gig := load("res://data/activities/ai_prototype_gig.tres") as ActivityResource
+	var mvp_gig := load("res://data/activities/ai_prototype_gig.tres") as ActivityRes
 	var ok: bool = gs.complete_coding_sprint(mvp_gig, 70)
 	_assert_true(ok, "complete_coding_sprint succeeds with bonus payout")
 	_assert_true(gs.money == before_money + 390, "Wallet credits base ($320) + clean commit bonus ($70)")
@@ -77,7 +80,7 @@ func _test_coding_sprint_bonus() -> void:
 
 func _test_photo_quest_loop() -> void:
 	var gs: Node = root.get_node("/root/GameState")
-	var quest := load("res://data/quests/ferry_cat_photo.tres") as QuestResource
+	var quest := load("res://data/quests/ferry_cat_photo.tres") as QuestRes
 	var before_money: int = gs.money
 	_assert_true(gs.accept_quest(quest), "Networking side quest accepted")
 	gs.record_photo(&"istanbul_cat", 90, "user://photos/test_cat.png")
@@ -87,7 +90,7 @@ func _test_photo_quest_loop() -> void:
 
 func _test_galata_quest_loop() -> void:
 	var gs: Node = root.get_node("/root/GameState")
-	var quest := load("res://data/quests/rooftop_skyline_photo.tres") as QuestResource
+	var quest := load("res://data/quests/rooftop_skyline_photo.tres") as QuestRes
 	var before_quests: int = int(gs.earnings_by_source.get("quests", 0))
 	_assert_true(gs.accept_quest(quest), "Kaan's Galata skyline quest accepted")
 	gs.record_photo(&"galata_tower", 95, "user://photos/test_galata.png")

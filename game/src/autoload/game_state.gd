@@ -2,6 +2,9 @@ extends Node
 ## Central persistent state for Neon Bosphorus ("Road to $1,000,000").
 ## Owns wallet, energy, day/time clock, photo album, quests, and JSON save/load.
 
+const ActivityRes = preload("res://src/resources/activity_resource.gd")
+const QuestRes = preload("res://src/resources/quest_resource.gd")
+
 const GOAL_MONEY: int = 1_000_000
 const SAVE_SCHEMA_VERSION: int = 1
 const DEFAULT_SAVE_PATH: String = "user://savegame.json"
@@ -107,7 +110,7 @@ func _record_earning(source_key: String, amount: int) -> void:
 	earnings_by_source[source_key] = int(earnings_by_source.get(source_key, 0)) + amount
 
 
-func complete_activity(activity: ActivityResource) -> bool:
+func complete_activity(activity: ActivityRes) -> bool:
 	if activity == null:
 		return false
 	if not spend_energy(activity.energy_cost):
@@ -116,16 +119,16 @@ func complete_activity(activity: ActivityResource) -> bool:
 	reputation += activity.reputation_reward
 	var key: String = String(activity.id)
 	completed_activities[key] = int(completed_activities.get(key, 0)) + 1
-	if activity.category == ActivityResource.Category.CODING:
+	if activity.category == ActivityRes.Category.CODING:
 		_record_earning("coding", activity.base_payout)
-	elif activity.category == ActivityResource.Category.PHOTOGRAPHY:
+	elif activity.category == ActivityRes.Category.PHOTOGRAPHY:
 		_record_earning("photography", activity.base_payout)
 	add_money(activity.base_payout, activity.display_name)
 	EventBus.activity_completed.emit(activity.id, activity.base_payout)
 	return true
 
 
-func complete_coding_sprint(activity: ActivityResource, bonus_payout: int) -> bool:
+func complete_coding_sprint(activity: ActivityRes, bonus_payout: int) -> bool:
 	if activity == null:
 		return false
 	if not spend_energy(activity.energy_cost):
@@ -145,7 +148,7 @@ func complete_coding_sprint(activity: ActivityResource, bonus_payout: int) -> bo
 	return true
 
 
-func accept_quest(quest: QuestResource) -> bool:
+func accept_quest(quest: QuestRes) -> bool:
 	if quest == null:
 		return false
 	var qid: String = String(quest.id)

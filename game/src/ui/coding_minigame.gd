@@ -3,13 +3,15 @@ extends CanvasLayer
 ## Triggered by EventBus.coding_minigame_requested.
 ## 3-round timing bar: hit [SPACE] inside the cyan sweet spot for +$35 Clean Commit bonuses!
 
+const ActivityRes = preload("res://src/resources/activity_resource.gd")
+
 const TOTAL_ROUNDS: int = 3
 const BONUS_PER_HIT: int = 35
 const BAR_WIDTH: float = 220.0
 const SWEET_WIDTH: float = 46.0
 
 var active: bool = false
-var current_activity: ActivityResource = null
+var current_activity: ActivityRes = null
 var current_round: int = 1
 var clean_commits: int = 0
 var cursor_t: float = 0.0
@@ -91,7 +93,7 @@ func _build_ui() -> void:
 	col.add_child(feedback_label)
 
 
-func _start_sprint(activity: ActivityResource) -> void:
+func _start_sprint(activity: ActivityRes) -> void:
 	if activity == null or active:
 		return
 	current_activity = activity
@@ -156,7 +158,7 @@ func _submit_commit() -> void:
 		feedback_label.add_theme_color_override("font_color", Color(1.0, 0.77, 0.36))
 
 	if current_round >= TOTAL_ROUNDS:
-		var finished_activity: ActivityResource = current_activity
+		var finished_activity: ActivityRes = current_activity
 		var bonus: int = clean_commits * BONUS_PER_HIT
 		active = false
 		panel.visible = false

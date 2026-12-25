@@ -13,8 +13,10 @@ const LIGHT_TEXTURE: Texture2D = preload("res://assets/textures/light_radial.png
 const CAT_TEXTURE: Texture2D = preload("res://assets/textures/istanbul_cat.png")
 const BARISTA_TEXTURE: Texture2D = preload("res://assets/textures/barista_npc.png")
 const CAY_CART_TEXTURE: Texture2D = preload("res://assets/textures/cay_cart.png")
-const CODING_GIG: ActivityResource = preload("res://data/activities/freelance_sprint.tres")
-const CAT_QUEST: QuestResource = preload("res://data/quests/ferry_cat_photo.tres")
+const ActivityRes = preload("res://src/resources/activity_resource.gd")
+const QuestRes = preload("res://src/resources/quest_resource.gd")
+const CODING_GIG: ActivityRes = preload("res://data/activities/freelance_sprint.tres")
+const CAT_QUEST: QuestRes = preload("res://data/quests/ferry_cat_photo.tres")
 const INTERACTABLE_SCRIPT: Script = preload("res://src/activities/interactable_spot.gd")
 
 @onready var photography_system: CanvasLayer = $PhotographySystem
