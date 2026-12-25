@@ -15,7 +15,7 @@
 | **Story, Missions & Minigame Design** | Murat (+ agent) | Dilay for review & engine hooks | `docs/design/`, `game/dialogue/`, `tools/prototypes/` |
 | **Shared Task Tracking** | Both (+ both agents) | — | **[Neon Bosphorus Kanban Board](https://github.com/users/dilayduzler/projects/1/views/1)** + GitHub Issues |
 
-> **Rule for agents:** Always `git pull origin main` and read this file + [`docs/design/MASTER_PLAN.md`](docs/design/MASTER_PLAN.md) before starting a new task. Only implement design docs in `docs/design/` marked **`Status: READY_FOR_DEV`** — ignore `DRAFT` files.
+> **Rule for agents (see [`AGENTS.md`](AGENTS.md) §0):** Reading this file + checking git/PRs/conflicts/issues is **first priority at the start of every new session** (once per session, not on every prompt). Only implement design docs in `docs/design/` marked **`Status: READY_FOR_DEV`** — ignore `DRAFT` files.
 
 ---
 
@@ -28,10 +28,16 @@
   - **Delivered:**
     - Standalone browser prototype (zero external deps): [`tools/prototypes/flow_state_terminal_demo.html`](tools/prototypes/flow_state_terminal_demo.html)
     - Godot porting spec (`Status: READY_FOR_DEV`): [`docs/design/minigames/coding_sprint_v2.md`](docs/design/minigames/coding_sprint_v2.md)
-  - **Summary:** 2-phase Flow-State Terminal coding caricature — players type absurd `print("hello world")` / fake pseudocode / meaningless PR lines over semi-transparent ghost text (`Exact` or `Any Key` mode), then hit `[SPACE]` on a final timed `git push` bar (`HOTFIX` / `SHIPPED` / `10x DEV`) with a rare Mochi keyboard interrupt and `FLOW STATE` bonus.
-  - **Recommended Kanban / Issue update:** Move **`#12`** → **`Review / QA`** (or **`Ready for Dev`** once merged) and swap label `needs-design` → `ready-for-dev`.
-- **Cross-Referenced Issue — [#10](https://github.com/dilayduzler/neon-bosphorus/issues/10)** (*15-min day cycle, Sleep, Health & Hunger bars*):
-  - `coding_sprint_v2.md` hooks into Energy (`< 30` low-energy speed/jitter penalty + warning) and Hot Çay Boost (wider cyan/gold zone). No code edited in this PR.
+    - **NEW — Needs Dilay's Review (`Status: DRAFT`):** [`docs/design/minigame_philosophy.md`](docs/design/minigame_philosophy.md) — sharpens our core minigame philosophy (**"Fun Struggle, Real Stakes"**: remove tedium, *never* stakes; every minigame must reward attention and carry real `FAIL` / `PASS` / `CRISP` consequences tied to `GameState`) and reevaluates 8 minigame concepts across all phases.
+  - **Review Actions Requested from Dilay (before porting or prototyping next):**
+    1. Review [`docs/design/minigame_philosophy.md`](docs/design/minigame_philosophy.md) — confirm the `FAIL` / `PASS` / `CRISP` stakes calibration fits the hard \$1M economy.
+    2. Decide on **Coding Sprint v2 fail state**: should a missed `git push` pay **`0%` (rejected PR)** or a **`35%` kill-fee** (updating `coding_sprint_v2.md` before Dilay's agent ports it)?
+    3. Pick the next standalone HTML prototype for Murat + agent: **Çay Brewing (*Tavşan Kanı*)** or **Photo "Vibe Edit" Desk**.
+  - **Recommended Kanban / Issue update:** Move **`#12`** → **`Review / QA`** (leave `needs-design` or add a review comment until Dilay signs off on `minigame_philosophy.md` and the `coding_sprint_v2.md` fail state, then flip to `ready-for-dev`).
+- **Cross-Referenced Issues — [#9](https://github.com/dilayduzler/neon-bosphorus/issues/9), [#10](https://github.com/dilayduzler/neon-bosphorus/issues/10), [#13](https://github.com/dilayduzler/neon-bosphorus/issues/13), [#14](https://github.com/dilayduzler/neon-bosphorus/issues/14), [#15](https://github.com/dilayduzler/neon-bosphorus/issues/15):**
+  - `minigame_philosophy.md` maps reevaluated stakes/rewards onto Camera physics & thrift haggling (`#9`), Energy/Health/Hunger/Çay (`#10`), Beşiktaş simit rush & concert sneak-in (`#13`), coffee-shop Networking read (`#14`), and Paris/Tokyo carry-on packing (`#15`). No code edited in this PR.
+- **Process / Agent Rules (`AGENTS.md`):**
+  - Added **§0 Session-Start Protocol** to [`AGENTS.md`](AGENTS.md) so both agents check `NEXT_STEPS.md`, git pull/merge status, file conflicts, and issue sync once at the start of every new session.
 
 ---
 
