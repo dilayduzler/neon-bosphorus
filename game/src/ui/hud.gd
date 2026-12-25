@@ -94,7 +94,7 @@ func _build_hud() -> void:
 	# Bottom bar: controls hint
 	hint_label = Label.new()
 	hint_label.position = Vector2(8, 254)
-	hint_label.text = "[WASD] Move   [E] Interact   [C] Camera   [SPACE] Snap   [F5] Save"
+	hint_label.text = "[WASD] Move  [E] Interact  [C] Cam  [SPACE] Snap  [TAB] Phone  [F5] Save"
 	hint_label.add_theme_font_size_override("font_size", 8)
 	hint_label.add_theme_color_override("font_color", Color(0.75, 0.82, 0.94, 0.9))
 	root.add_child(hint_label)
@@ -183,7 +183,14 @@ func _on_day_time_changed(_d: int, _h: int, _m: int) -> void:
 
 
 func _update_stats_label() -> void:
-	stats_label.text = "Karakoy  Day %d  %02d:%02d\nEnergy %d/%d  Photos %d" % [
+	var zone_name: String = "Karakoy"
+	var cur_scene: Node = get_tree().current_scene if get_tree() != null else null
+	if cur_scene == null and get_parent() != null:
+		cur_scene = get_parent()
+	if cur_scene != null and cur_scene.name.to_lower().contains("galata"):
+		zone_name = "Galata"
+	stats_label.text = "%s  Day %d  %02d:%02d\nEnergy %d/%d  Photos %d" % [
+		zone_name,
 		GameState.day,
 		GameState.hour,
 		GameState.minute,

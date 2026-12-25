@@ -1,0 +1,9 @@
+~ start
+Kaan: Welcome up to the Galata terrace! Best skyline view over the Golden Horn.
+Kaan: We are pitching our indie AI startup tomorrow morning and need one killer photo of the glowing Galata Tower.
+- Count me in. What's the payout?
+	Kaan: $450 cash plus reputation! Press [C], frame the glowing tower spire, and hit [SPACE].
+	=> END
+- Mind if I borrow your dual-monitor desk?
+	Kaan: Go for it! Ship an MVP sprint there for $320 base plus clean commit bonuses.
+	=> END

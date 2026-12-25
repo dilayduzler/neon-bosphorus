@@ -12,17 +12,22 @@ const TILESET_TEXTURE: Texture2D = preload("res://assets/textures/neo_istanbul_t
 const LIGHT_TEXTURE: Texture2D = preload("res://assets/textures/light_radial.png")
 const CAT_TEXTURE: Texture2D = preload("res://assets/textures/istanbul_cat.png")
 const BARISTA_TEXTURE: Texture2D = preload("res://assets/textures/barista_npc.png")
+const CAY_CART_TEXTURE: Texture2D = preload("res://assets/textures/cay_cart.png")
 const CODING_GIG: ActivityResource = preload("res://data/activities/freelance_sprint.tres")
 const CAT_QUEST: QuestResource = preload("res://data/quests/ferry_cat_photo.tres")
 const INTERACTABLE_SCRIPT: Script = preload("res://src/activities/interactable_spot.gd")
 
 @onready var photography_system: CanvasLayer = $PhotographySystem
+@onready var player: CharacterBody2D = $Player
 
 var neon_lights: Array[PointLight2D] = []
 var time_elapsed: float = 0.0
 
 
 func _ready() -> void:
+	if GameState.has_pending_spawn and player != null:
+		player.position = GameState.pending_spawn_pos
+		GameState.has_pending_spawn = false
 	_build_tilemap()
 	_build_lighting_and_atmosphere()
 	_build_neon_signage()
@@ -152,6 +157,7 @@ func _build_neon_signage() -> void:
 	_add_neon_sign(Vector2(68, 44), "CAY & CODE", Color(0.28, 0.96, 1.0))
 	_add_neon_sign(Vector2(266, 44), "VAPUR // NEON", Color(1.0, 0.30, 0.70))
 	_add_neon_sign(Vector2(304, 178), "PIER 07", Color(1.0, 0.77, 0.36))
+	_add_neon_sign(Vector2(378, 92), "METRO -> GALATA", Color(0.37, 0.95, 0.70))
 
 
 func _add_neon_sign(pos: Vector2, text_value: String, glow: Color) -> void:
@@ -197,12 +203,48 @@ func _spawn_world_entities() -> void:
 		"CodingStation",
 		Vector2(216, 88),
 		null,
-		"[E] Ship Freelance Code (+$180)"
+		"[E] Code Sprint (+$180+)"
 	)
 	desk.set("kind", 0) # ACTIVITY_STATION
 	desk.set("activity", CODING_GIG)
 
-	# 3. Iconic Istanbul Orange Tabby Cat on the Neon Ferry Pier (Photo Subject!)
+	# 3. Turkish Cay Cart (Energy Refill)
+	var cay_cart := _make_interactable(
+		"KarakoyCayCart",
+		Vector2(304, 90),
+		CAY_CART_TEXTURE,
+		"[E] Drink Hot Cay (+35 Energy)"
+	)
+	cay_cart.set("kind", 2) # ENERGY_REFILL
+
+	# 4. Metro / Tram Portal to Galata Neon Rooftop
+	var metro := _make_interactable(
+		"MetroToGalata",
+		Vector2(422, 128),
+		null,
+		"[E] Take Metro to Galata Rooftop"
+	)
+	metro.set("kind", 3) # ZONE_PORTAL
+	metro.set("target_scene_path", "res://scenes/galata_rooftop.tscn")
+	metro.set("target_spawn_pos", Vector2(96, 168))
+
+	# 4b. Visual neon pad for Metro portal
+	var pad := ColorRect.new()
+	pad.position = Vector2(414, 120)
+	pad.size = Vector2(16, 16)
+	pad.color = Color(0.37, 0.95, 0.70, 0.35)
+	pad.z_index = -4
+	add_child(pad)
+
+	var portal_border := ReferenceRect.new()
+	portal_border.position = Vector2(414, 120)
+	portal_border.size = Vector2(16, 16)
+	portal_border.border_color = Color(0.28, 0.96, 1.0, 0.95)
+	portal_border.border_width = 1.0
+	portal_border.editor_only = false
+	add_child(portal_border)
+
+	# 5. Iconic Istanbul Orange Tabby Cat on the Neon Ferry Pier (Photo Subject!)
 	var cat := Node2D.new()
 	cat.name = "IstanbulCat"
 	cat.position = Vector2(328, 224)

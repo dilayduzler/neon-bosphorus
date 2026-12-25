@@ -18,10 +18,26 @@ var active_quests: Dictionary = {}      # quest_id (String) -> Dictionary
 var completed_quests: Array[String] = []
 var photo_album: Array[Dictionary] = [] # [{id, subject_tag, score, payout, path, day}]
 var completed_activities: Dictionary = {} # activity_id -> count
+var earnings_by_source: Dictionary = {
+	"photography": 0,
+	"coding": 0,
+	"quests": 0,
+}
+var has_pending_spawn: bool = false
+var pending_spawn_pos: Vector2 = Vector2.ZERO
 
 
 func _ready() -> void:
 	_ensure_input_actions()
+	EventBus.zone_change_requested.connect(_on_zone_change_requested)
+
+
+func _on_zone_change_requested(scene_path: String, spawn_pos: Vector2) -> void:
+	if scene_path.is_empty():
+		return
+	has_pending_spawn = true
+	pending_spawn_pos = spawn_pos
+	get_tree().change_scene_to_file(scene_path)
 
 
 func _ensure_input_actions() -> void:
@@ -33,6 +49,7 @@ func _ensure_input_actions() -> void:
 		"interact": [KEY_E, KEY_ENTER],
 		"camera_toggle": [KEY_C],
 		"camera_shutter": [KEY_SPACE],
+		"phone_toggle": [KEY_TAB, KEY_P],
 		"quick_save": [KEY_F5],
 	}
 	for action_name: String in bindings.keys():
@@ -84,6 +101,12 @@ func get_goal_progress() -> float:
 	return clampf(float(money) / float(GOAL_MONEY), 0.0, 1.0)
 
 
+func _record_earning(source_key: String, amount: int) -> void:
+	if amount <= 0:
+		return
+	earnings_by_source[source_key] = int(earnings_by_source.get(source_key, 0)) + amount
+
+
 func complete_activity(activity: ActivityResource) -> bool:
 	if activity == null:
 		return false
@@ -93,8 +116,32 @@ func complete_activity(activity: ActivityResource) -> bool:
 	reputation += activity.reputation_reward
 	var key: String = String(activity.id)
 	completed_activities[key] = int(completed_activities.get(key, 0)) + 1
+	if activity.category == ActivityResource.Category.CODING:
+		_record_earning("coding", activity.base_payout)
+	elif activity.category == ActivityResource.Category.PHOTOGRAPHY:
+		_record_earning("photography", activity.base_payout)
 	add_money(activity.base_payout, activity.display_name)
 	EventBus.activity_completed.emit(activity.id, activity.base_payout)
+	return true
+
+
+func complete_coding_sprint(activity: ActivityResource, bonus_payout: int) -> bool:
+	if activity == null:
+		return false
+	if not spend_energy(activity.energy_cost):
+		return false
+	var clamped_bonus: int = maxi(0, bonus_payout)
+	var total_payout: int = activity.base_payout + clamped_bonus
+	advance_minutes(activity.duration_minutes)
+	reputation += activity.reputation_reward
+	var key: String = String(activity.id)
+	completed_activities[key] = int(completed_activities.get(key, 0)) + 1
+	_record_earning("coding", total_payout)
+	var reason: String = activity.display_name
+	if clamped_bonus > 0:
+		reason += " (+$%d Clean Commit Bonus!)" % clamped_bonus
+	add_money(total_payout, reason)
+	EventBus.activity_completed.emit(activity.id, total_payout)
 	return true
 
 
@@ -128,6 +175,7 @@ func record_photo(subject_tag: StringName, score: int, file_path: String) -> Dic
 		"day": day,
 	}
 	photo_album.append(entry)
+	_record_earning("photography", payout)
 	add_money(payout, "Photo: %s" % String(subject_tag))
 	EventBus.photo_captured.emit(entry)
 	_check_photo_quests(String(subject_tag))
@@ -145,6 +193,7 @@ func _check_photo_quests(subject_tag: String) -> void:
 		active_quests.erase(qid)
 		completed_quests.append(qid)
 		var reward: int = int(q.get("reward_money", 150))
+		_record_earning("quests", reward)
 		add_money(reward, "Quest: %s" % String(q.get("title", qid)))
 		EventBus.quest_completed.emit(StringName(qid), reward)
 
@@ -163,6 +212,7 @@ func to_save_dict() -> Dictionary:
 		"completed_quests": completed_quests.duplicate(),
 		"photo_album": photo_album.duplicate(true),
 		"completed_activities": completed_activities.duplicate(true),
+		"earnings_by_source": earnings_by_source.duplicate(true),
 	}
 
 
@@ -185,6 +235,19 @@ func load_from_dict(data: Dictionary) -> bool:
 		if p is Dictionary:
 			photo_album.append((p as Dictionary).duplicate(true))
 	completed_activities = Dictionary(data.get("completed_activities", {})).duplicate(true)
+	var saved_earnings: Variant = data.get("earnings_by_source", null)
+	if saved_earnings is Dictionary:
+		earnings_by_source = {
+			"photography": int((saved_earnings as Dictionary).get("photography", 0)),
+			"coding": int((saved_earnings as Dictionary).get("coding", 0)),
+			"quests": int((saved_earnings as Dictionary).get("quests", 0)),
+		}
+	else:
+		earnings_by_source = {
+			"photography": 0,
+			"coding": 0,
+			"quests": 0,
+		}
 	EventBus.money_changed.emit(money, 0)
 	EventBus.energy_changed.emit(energy, max_energy)
 	EventBus.day_time_changed.emit(day, hour, minute)
