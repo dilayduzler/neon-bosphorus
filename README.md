@@ -48,6 +48,11 @@ This runs:
 4. Automated GDScript test suite (`game/tests/run_tests.gd`)
 5. Virtual-display rendered frame capture under `xvfb-run` (`game/tests/capture_screenshot.gd`)
 
+## Collaboration & Project Rules
+- **Contributor Guide (setup, branching, PR checklist, folder ownership):** [`CONTRIBUTING.md`](CONTRIBUTING.md)
+- **AI Agent & Technical Rules:** [`AGENTS.md`](AGENTS.md)
+- **Python Dependencies (art & QC scripts):** [`requirements.txt`](requirements.txt)
+
 ## Antigravity Agent Setup
 - **Root Rules:** [`AGENTS.md`](AGENTS.md)
 - **Specialist Subagent Roster:** [`.agents/subagents/ROSTER.md`](.agents/subagents/ROSTER.md)
