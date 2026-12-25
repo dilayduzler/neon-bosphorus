@@ -1,0 +1,22 @@
+# Godot 4 generated cache & exports
+game/.godot/
+game/export_presets.cfg
+builds/
+*.pck
+*.dmg
+*.exe
+*.x86_64
+
+# OS & editor files
+.DS_Store
+Thumbs.db
+*.swp
+*.swo
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+
+# QA temporary screenshots
+qa_output/

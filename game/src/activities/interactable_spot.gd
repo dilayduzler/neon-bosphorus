@@ -1,0 +1,36 @@
+extends Node2D
+## Reusable interactable station for Neon Bosphorus (Coding Desk, Networking NPC, Tea Stand).
+
+enum Kind {
+	ACTIVITY_STATION,
+	NETWORKING_NPC,
+	ENERGY_REFILL,
+}
+
+@export var kind: Kind = Kind.ACTIVITY_STATION
+@export var prompt_label: String = "[E] Interact"
+@export var activity: ActivityResource
+@export var quest_to_offer: QuestResource
+@export var npc_name: String = "Deniz"
+@export var portrait_path: String = "res://assets/textures/portrait_barista.png"
+@export var dialogue_lines: PackedStringArray = PackedStringArray()
+
+
+func get_prompt_text() -> String:
+	return prompt_label
+
+
+func interact(_player: Node) -> void:
+	match kind:
+		Kind.ACTIVITY_STATION:
+			if activity != null:
+				GameState.complete_activity(activity)
+		Kind.NETWORKING_NPC:
+			if not dialogue_lines.is_empty():
+				EventBus.dialogue_requested.emit(npc_name, dialogue_lines, portrait_path)
+			if quest_to_offer != null:
+				GameState.accept_quest(quest_to_offer)
+		Kind.ENERGY_REFILL:
+			GameState.restore_energy(35)
+			GameState.advance_minutes(15)
+			EventBus.toast_requested.emit("Hot Turkish cay! +35 Energy", Color(1.0, 0.77, 0.36))
