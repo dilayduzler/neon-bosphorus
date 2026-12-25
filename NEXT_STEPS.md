@@ -2,7 +2,8 @@
 
 > **Living handoff doc** updated with each milestone so both contributors (**Dilay** & **Murat**) and both AI coding agents stay aligned without stepping on each other's toes.
 >
-> **Last updated:** 2026-12-25 (post-Sprint 1, `main` @ `826385a`)
+> **Last updated:** 2026-12-25 (`main` @ `c4f0d7a`)
+> **Full Game Plan:** [`docs/design/MASTER_PLAN.md`](docs/design/MASTER_PLAN.md)
 
 ---
 
@@ -12,49 +13,46 @@
 | :--- | :--- | :--- | :--- |
 | **Core Code, Scenes & Art** | Dilay (+ agent) | Murat when needed | `game/src/`, `game/scenes/`, `game/assets/` |
 | **Story, Missions & Minigame Design** | Murat (+ agent) | Dilay for review & engine hooks | `docs/design/`, `game/dialogue/` |
-| **Shared Task Tracking** | Both (+ both agents) | — | GitHub Projects (Kanban) + GitHub Issues |
+| **Shared Task Tracking** | Both (+ both agents) | — | **[Neon Bosphorus Kanban Board](https://github.com/users/dilayduzler/projects/1/views/1)** + GitHub Issues |
 
-> **Rule for agents:** Always `git pull origin main` and read this file before starting a new task. Only implement design docs in `docs/design/` marked **`Status: READY_FOR_DEV`** — ignore `DRAFT` files.
-
----
-
-## 2. Immediate Next Steps (For Dilay & Her Agent)
-
-### Step A — Create the Shared Kanban Board (~1 min on GitHub)
-1. Open **[github.com/dilayduzler/neon-bosphorus/projects](https://github.com/dilayduzler/neon-bosphorus/projects)** → click **New project** → choose the **Board** template (name it `Neon Bosphorus`).
-2. Set up these 6 columns:
-   - `Backlog / Ideas`
-   - `Designing` *(Murat + agent writing specs)*
-   - `Ready for Dev` *(Spec locked — Dilay's agent can pick up)*
-   - `In Progress`
-   - `Review / QA`
-   - `Done`
-3. In the project's **Workflows**, turn on **Auto-add items** for `dilayduzler/neon-bosphorus` so every new Issue lands on the board automatically.
-4. In the project's **Settings → Manage access**, add **`murtaturta`** with **Write** permission so both Murat and his agent can move/update cards.
-
-### Step B — Create the Shared Workflow Labels (1 command)
-Run this once (Dilay or Dilay's agent, since repo owner permissions are required for label creation):
-
-```bash
-gh label create "story"         --repo dilayduzler/neon-bosphorus --color "9B5DE5" --description "Worldbuilding, narrative arcs, and dialogue" --force
-gh label create "mission"       --repo dilayduzler/neon-bosphorus --color "00BBF9" --description "Quest or mission design and implementation" --force
-gh label create "minigame"      --repo dilayduzler/neon-bosphorus --color "00F5D4" --description "Minigame loop, UI, and mechanics" --force
-gh label create "art"           --repo dilayduzler/neon-bosphorus --color "F15BB5" --description "Pixel art sprites, animations, tiles, and lighting" --force
-gh label create "code"          --repo dilayduzler/neon-bosphorus --color "FEE440" --description "GDScript systems, scenes, autoloads, and tests" --force
-gh label create "needs-design"  --repo dilayduzler/neon-bosphorus --color "FF9F1C" --description "Needs story, mission, or minigame spec (Murat)" --force
-gh label create "ready-for-dev" --repo dilayduzler/neon-bosphorus --color "2EC4B6" --description "Design spec locked and ready for implementation (Dilay)" --force
-gh label create "needs-art"     --repo dilayduzler/neon-bosphorus --color "E71D36" --description "Waiting on pixel art sprites or UI assets" --force
-```
-
-### Step C — Sprint 2 Candidates (Once Board Is Live)
-- **Apartment zone exit:** Check `game/src/world/apartment.gd` — add a door/metro `ZONE_PORTAL` so players can travel from the Lofi Apartment to Karaköy Pier / Galata Rooftop.
-- **Wire `sprites_v2/`:** Connect `heroine_walk_sheet.png`, outfits, and modular room props from `game/assets/sprites_v2/` into the Apartment and Player scenes.
-- **First Design Drop (Murat):** Draft `docs/design/world_bible.md` plus the first batch of Sprint 2 mission & minigame specs using the templates in `docs/design/templates/`.
+> **Rule for agents:** Always `git pull origin main` and read this file + [`docs/design/MASTER_PLAN.md`](docs/design/MASTER_PLAN.md) before starting a new task. Only implement design docs in `docs/design/` marked **`Status: READY_FOR_DEV`** — ignore `DRAFT` files.
 
 ---
 
-## 3. How to Keep This File Updated
+## 2. Setup Checklist (Completed!)
+
+- [x] **Step A — Shared Kanban Board:** Live at **[github.com/users/dilayduzler/projects/1/views/1](https://github.com/users/dilayduzler/projects/1/views/1)**
+  - Reminder: confirm **Auto-add items** is on for `dilayduzler/neon-bosphorus` and `murtaturta` has **Write** access under **Settings → Manage access**.
+- [x] **Step B — Shared Workflow Labels:** All 8 labels created (`story`, `mission`, `minigame`, `art`, `code`, `needs-design`, `ready-for-dev`, `needs-art`).
+- [x] **Step C — Full Roadmap Logged:** [`docs/design/MASTER_PLAN.md`](docs/design/MASTER_PLAN.md) + labeled GitHub Issues `#4`–`#7` & `#9`–`#15`.
+
+---
+
+## 3. Active Plan & Parked Issues
+
+> **Bedroom first!** Finish the bedroom hub (modular objects + physics + UI/UX + hair/outfit redesigns + mini-games) before expanding to outdoor districts.
+
+### Phase 1 — Bedroom Hub *(Current Focus)*
+- **[#4](https://github.com/dilayduzler/neon-bosphorus/issues/4)** (`art`, `code`) — Wire modular Lofi Apartment objects (`StaticBody2D` collision + Y-sorting) & 4-dir walk animation.
+- **[#5](https://github.com/dilayduzler/neon-bosphorus/issues/5)** (`art`, `code`) — Outfit switcher / wardrobe sprites *(waiting on Dilay's AI character/hair/clothes redesigns)*.
+- **[#11](https://github.com/dilayduzler/neon-bosphorus/issues/11)** (`art`, `code`, `needs-art`) — Wardrobe UI/UX (hair & clothes switcher) + online shopping delivery.
+- **[#12](https://github.com/dilayduzler/neon-bosphorus/issues/12)** (`minigame`, `needs-design`) — Extra bedroom mini-games (**Murat + agent** to brainstorm & spec).
+- **[#6](https://github.com/dilayduzler/neon-bosphorus/issues/6)** (`code`) — Apartment exit `ZONE_PORTAL` to Karaköy Pier & Galata Rooftop.
+
+### Phase 2 — Photography Physics & Survival Core
+- **[#9](https://github.com/dilayduzler/neon-bosphorus/issues/9)** (`minigame`, `code`, `needs-design`) — Camera physics & progression (shitty starter camera, ISO/focus/sway, upgrades & second-hand gear).
+- **[#10](https://github.com/dilayduzler/neon-bosphorus/issues/10)** (`code`, `needs-design`) — **15-min day cycle**, Sleep, **Health & Hunger** bars (fainting if you don't eat, health penalties on risky quests), harder economy toward \$1M.
+
+### Phase 3 & 4 — Istanbul Districts, Networking & Travel
+- **[#7](https://github.com/dilayduzler/neon-bosphorus/issues/7)** (`story`, `needs-design`) — `docs/design/world_bible.md` + first Sprint 2 mission & minigame specs (**Murat + agent**).
+- **[#13](https://github.com/dilayduzler/neon-bosphorus/issues/13)** (`story`, `mission`, `needs-design`) — Beşiktaş (UNICEF, simitçi dayı, street food), coffee shops (laptop coding), & **concert sneaking** (sneak in + sneak camera inside).
+- **[#14](https://github.com/dilayduzler/neon-bosphorus/issues/14)** (`story`, `code`, `needs-design`) — Networking system unlocking better gigs & more random side quests.
+- **[#15](https://github.com/dilayduzler/neon-bosphorus/issues/15)** (`story`, `needs-design`) — International travel (**Paris**, **Tokyo**, expensive plane tickets & compelling late-game hooks).
+
+---
+
+## 4. How to Keep This File Updated
 Whenever a milestone PR is merged:
 1. Update the **Last updated** date and commit hash at the top.
-2. Move completed items out of **Immediate Next Steps** (or link the merged PR).
+2. Move completed items out of **Active Plan** (or link the merged PR).
 3. Add 2–4 concrete next actions for the other person/agent so the handoff is always crystal clear.
