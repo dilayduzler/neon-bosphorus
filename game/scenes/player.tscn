@@ -1,7 +1,7 @@
 [gd_scene load_steps=5 format=3]
 
 [ext_resource type="Script" path="res://src/player/player.gd" id="1_player_script"]
-[ext_resource type="Texture2D" path="res://assets/textures/hero.png" id="2_hero_tex"]
+[ext_resource type="Script" path="res://src/player/paper_doll.gd" id="2_paper_doll_script"]
 
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_body"]
 size = Vector2(22, 12)
@@ -24,9 +24,10 @@ content_margin_bottom = 2.0
 [node name="Player" type="CharacterBody2D"]
 script = ExtResource("1_player_script")
 
-[node name="Sprite2D" type="Sprite2D" parent="."]
-texture = ExtResource("2_hero_tex")
-offset = Vector2(0, -18)
+[node name="PaperDoll" type="Node2D" parent="."]
+position = Vector2(0, 18)
+scale = Vector2(1.5, 1.5)
+script = ExtResource("2_paper_doll_script")
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="."]
 position = Vector2(0, 18)
@@ -39,11 +40,11 @@ position = Vector2(0, 10)
 shape = SubResource("CircleShape2D_interact")
 
 [node name="PromptPanel" type="PanelContainer" parent="."]
-z_index = 15
+z_index = 90
 offset_left = -80.0
-offset_top = -84.0
+offset_top = -72.0
 offset_right = 80.0
-offset_bottom = -64.0
+offset_bottom = -52.0
 theme_override_styles/panel = SubResource("StyleBoxFlat_prompt")
 
 [node name="PromptLabel" type="Label" parent="PromptPanel"]

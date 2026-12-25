@@ -1,21 +1,18 @@
 extends CharacterBody2D
-## Smooth 8-direction top-down controller with InputMode isolation, subtle walk bobbing,
-## crisp interaction prompts, and clean Camera Mode toggle.
+## Smooth 8-direction top-down controller with InputMode isolation,
+## modular v3 PaperDoll 4-direction walk animation, and clean Camera/Interact controls.
 
 @export var move_speed: float = 128.0
 
 var nearby_interactables: Array[Node] = []
-var walk_phase: float = 0.0
-var base_sprite_offset: Vector2 = Vector2(0, -18)
 
-@onready var sprite: Sprite2D = $Sprite2D
+@onready var paper_doll: Node2D = $PaperDoll
 @onready var interact_area: Area2D = $InteractArea
 @onready var prompt_panel: PanelContainer = $PromptPanel
 @onready var prompt_label: Label = $PromptPanel/PromptLabel
 
 
 func _ready() -> void:
-	base_sprite_offset = sprite.offset
 	interact_area.area_entered.connect(_on_area_entered)
 	interact_area.area_exited.connect(_on_area_exited)
 	EventBus.input_mode_changed.connect(_on_input_mode_changed)
@@ -27,8 +24,8 @@ func _physics_process(delta: float) -> void:
 	var can_move: bool = (mode == GameState.InputMode.EXPLORE or mode == GameState.InputMode.CAMERA)
 	if not can_move:
 		velocity = Vector2.ZERO
-		sprite.offset = base_sprite_offset
-		sprite.rotation = 0.0
+		if paper_doll != null:
+			paper_doll.call("set_walking", false, delta)
 		prompt_panel.visible = false
 		return
 
@@ -38,15 +35,16 @@ func _physics_process(delta: float) -> void:
 	move_and_slide()
 
 	if direction.length() > 0.05:
-		if direction.x != 0.0:
-			sprite.flip_h = direction.x < 0.0
-		walk_phase += delta * 12.0
-		sprite.offset = base_sprite_offset + Vector2(0, -absf(sin(walk_phase)) * 3.0)
-		sprite.rotation = sin(walk_phase) * 0.035
-	else:
-		walk_phase = 0.0
-		sprite.offset = base_sprite_offset
-		sprite.rotation = 0.0
+		if paper_doll != null:
+			var dir_idx: int = 0
+			if absf(direction.x) > absf(direction.y):
+				dir_idx = 2 if direction.x > 0.0 else 1 # right=2, left=1
+			else:
+				dir_idx = 0 if direction.y > 0.0 else 3 # down=0, up=3
+			paper_doll.call("set_facing_direction", dir_idx)
+			paper_doll.call("set_walking", true, delta)
+	elif paper_doll != null:
+		paper_doll.call("set_walking", false, delta)
 
 	_update_prompt()
 
