@@ -208,9 +208,9 @@ func _test_paper_doll_and_wardrobe() -> void:
 	doll._ready()
 	doll.call("set_facing_direction", 3) # UP / back view
 	var hair_back_sp: Sprite2D = doll.layers.get("hair_back", null) as Sprite2D
-	var eyes_sp: Sprite2D = doll.layers.get("eyes", null) as Sprite2D
+	var eyes_sp: Sprite2D = doll.layers.get("eyes_base", null) as Sprite2D
 	_assert_true(hair_back_sp != null and hair_back_sp.z_index == 65, "UP view flips hair_back z_index to 65")
-	_assert_true(eyes_sp != null and not eyes_sp.visible, "UP view hides eyes layer")
+	_assert_true(eyes_sp != null and not eyes_sp.visible, "UP view hides eyes_base layer")
 	doll.call("set_walking", true, 0.2)
 	_assert_true(int(doll.get("current_row")) > 0, "Walking cycles past idle row 0")
 	doll.free()
@@ -220,6 +220,18 @@ func _test_paper_doll_and_wardrobe() -> void:
 	w_node.set_script(w_script)
 	_assert_true(w_script != null and w_node.has_method("_rebuild_items"), "WardrobeUI script loads and exposes _rebuild_items")
 	w_node.free()
+
+	# Coding Sprint v2: Option B 35% kill-fee, cooldown & skill XP
+	var coding_act: ActivityRes = load("res://data/activities/freelance_sprint.tres") as ActivityRes
+	gs.energy = 100
+	gs.coding_skill_xp = 0
+	gs.coding_cooldown_remaining_mins = 0
+	var paid_fail: int = gs.complete_coding_sprint_v2(coding_act, 0, true)
+	_assert_true(paid_fail == int(round(float(coding_act.base_payout) * 0.35)), "Coding Sprint v2 fail pays 35% kill-fee")
+	_assert_true(gs.coding_cooldown_remaining_mins == 90, "Coding Sprint v2 fail applies 90-min anti-spam cooldown")
+	_assert_true(gs.coding_skill_xp == 5, "Coding Sprint v2 fail grants small skill XP")
+	gs.advance_minutes(90)
+	_assert_true(gs.coding_cooldown_remaining_mins == 0, "Cooldown decrements cleanly as game time advances")
 
 
 func _test_save_and_load_roundtrip() -> void:

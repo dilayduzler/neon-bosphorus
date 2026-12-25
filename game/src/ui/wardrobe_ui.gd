@@ -98,8 +98,9 @@ func _build_ui() -> void:
 	add_child(root)
 
 	panel = PanelContainer.new()
-	panel.position = Vector2(56, 36)
-	panel.custom_minimum_size = Vector2(528, 288)
+	panel.position = Vector2(40, 28)
+	panel.custom_minimum_size = Vector2(560, 304)
+	panel.size = Vector2(560, 304)
 	var style := StyleBoxFlat.new()
 	style.bg_color = Color(0.05, 0.06, 0.14, 0.96)
 	style.border_color = Color(1.0, 0.30, 0.70, 0.95)
@@ -140,12 +141,12 @@ func _build_ui() -> void:
 	outer.add_child(body)
 
 	var left := VBoxContainer.new()
-	left.custom_minimum_size = Vector2(150, 220)
+	left.custom_minimum_size = Vector2(148, 224)
 	left.add_theme_constant_override("separation", 6)
 	body.add_child(left)
 
 	var stage := PanelContainer.new()
-	stage.custom_minimum_size = Vector2(148, 165)
+	stage.custom_minimum_size = Vector2(144, 162)
 	var sstyle := StyleBoxFlat.new()
 	sstyle.bg_color = Color(0.09, 0.10, 0.21, 1.0)
 	sstyle.border_color = Color(0.28, 0.96, 1.0, 0.55)
@@ -154,13 +155,13 @@ func _build_ui() -> void:
 	left.add_child(stage)
 
 	var holder := Control.new()
-	holder.custom_minimum_size = Vector2(148, 165)
+	holder.custom_minimum_size = Vector2(144, 162)
 	stage.add_child(holder)
 
 	preview_doll = Node2D.new()
 	preview_doll.set_script(PaperDollScript)
-	preview_doll.position = Vector2(74, 146)
-	preview_doll.scale = Vector2(3.0, 3.0)
+	preview_doll.position = Vector2(72, 146)
+	preview_doll.scale = Vector2(1.55, 1.55)
 	holder.add_child(preview_doll)
 
 	var dir_row := HBoxContainer.new()
