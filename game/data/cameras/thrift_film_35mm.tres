@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="CameraResource" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://src/resources/camera_resource.gd" id="1_cam"]
+
+[resource]
+script = ExtResource("1_cam")
+id = &"thrift_film_35mm"
+display_name = "Thrift 35mm Film Cam"
+description = "Second-hand Kadikoy flea-market find. Cleaner glass, steadier grip, crisp character."
+price = 1200
+min_iso = 100
+max_iso = 3200
+default_iso = 400
+sensor_sensitivity = 0.85
+noise_factor = 0.38
+sway_amplitude = 5.0
+sway_speed = 1.9
+focus_sweet_width = 0.26
+payout_multiplier = 1.25

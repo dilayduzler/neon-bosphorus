@@ -25,6 +25,9 @@ func _ready() -> void:
 	_build_hud()
 	EventBus.money_changed.connect(_on_money_changed)
 	EventBus.energy_changed.connect(_on_energy_changed)
+	EventBus.health_changed.connect(_on_survival_changed)
+	EventBus.hunger_changed.connect(_on_survival_changed)
+	EventBus.networking_changed.connect(_on_networking_changed)
 	EventBus.day_time_changed.connect(_on_day_time_changed)
 	EventBus.quest_accepted.connect(_on_quests_updated)
 	EventBus.quest_completed.connect(_on_quests_updated)
@@ -66,10 +69,10 @@ func _build_hud() -> void:
 	goal_bar.add_theme_stylebox_override("fill", bar_fill)
 	wbox.add_child(goal_bar)
 
-	# Top-right: Zone clock & energy card
+	# Top-right: Zone clock, survival & networking card
 	var stats_panel := _make_card(Color(0.05, 0.06, 0.13, 0.88), Color(1.0, 0.30, 0.70, 0.85))
-	stats_panel.position = Vector2(442, 8)
-	stats_panel.custom_minimum_size = Vector2(188, 32)
+	stats_panel.position = Vector2(416, 8)
+	stats_panel.custom_minimum_size = Vector2(214, 32)
 	root.add_child(stats_panel)
 
 	stats_label = Label.new()
@@ -208,6 +211,14 @@ func _on_energy_changed(_cur: int, _mx: int) -> void:
 	_update_stats_label()
 
 
+func _on_survival_changed(_cur: int, _mx: int) -> void:
+	_update_stats_label()
+
+
+func _on_networking_changed(_total: int, _tier: int) -> void:
+	_update_stats_label()
+
+
 func _on_day_time_changed(_d: int, _h: int, _m: int) -> void:
 	_update_stats_label()
 
@@ -225,13 +236,15 @@ func _update_stats_label() -> void:
 			zone_name = "Karakoy"
 		else:
 			zone_name = "Lofi Apt"
-	stats_label.text = "%s  Day %d  %02d:%02d\nEnergy %d/%d  Photos %d" % [
+	stats_label.text = "%s  Day %d  %02d:%02d  Net T%d\nHP %d  Food %d  EN %d  Pic %d" % [
 		zone_name,
 		GameState.day,
 		GameState.hour,
 		GameState.minute,
+		GameState.get_networking_tier(),
+		GameState.health,
+		GameState.hunger,
 		GameState.energy,
-		GameState.max_energy,
 		GameState.photo_album.size(),
 	]
 

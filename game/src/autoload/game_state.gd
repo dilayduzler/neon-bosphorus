@@ -1,31 +1,55 @@
 extends Node
 ## Central persistent state for Neon Bosphorus ("Road to $1,000,000").
-## Owns wallet, energy, day/time clock, photo album, quests, and JSON save/load.
+## Owns wallet, 15-min real-time day clock, Health/Hunger/Energy survival loop,
+## Networking progression, Camera gear ownership, photo album, quests, and JSON save/load.
 
 const ActivityRes = preload("res://src/resources/activity_resource.gd")
 const QuestRes = preload("res://src/resources/quest_resource.gd")
+const CameraRes = preload("res://src/resources/camera_resource.gd")
 
 const GOAL_MONEY: int = 1_000_000
 const SAVE_SCHEMA_VERSION: int = 1
 const DEFAULT_SAVE_PATH: String = "user://savegame.json"
 
+# 15 real minutes (900s) = 1 full in-game day (1440 game minutes)
+const DAY_DURATION_SECONDS: float = 900.0
+const GAME_MINUTES_PER_REAL_SECOND: float = 1440.0 / DAY_DURATION_SECONDS # 1.6 min/sec
+const HUNGER_DRAIN_PER_REAL_SECOND: float = 0.045 # ~40 hunger over 15 min
+const STARVE_HEALTH_DRAIN_PER_REAL_SECOND: float = 0.45
+const FAINT_FEE: int = 75
+
+const CAMERA_CATALOG: Dictionary = {
+	"starter_potato_cam": "res://data/cameras/starter_potato_cam.tres",
+	"thrift_film_35mm": "res://data/cameras/thrift_film_35mm.tres",
+	"neon_mirrorless_pro": "res://data/cameras/neon_mirrorless_pro.tres",
+}
+
 var money: int = 250
 var max_energy: int = 100
 var energy: int = 100
+var max_health: int = 100
+var health: int = 100
+var max_hunger: int = 100
+var hunger: int = 100
 var reputation: int = 0
+var networking: int = 0
 var day: int = 1
 var hour: int = 20
 var minute: int = 30
 
-var active_quests: Dictionary = {}      # quest_id (String) -> Dictionary
+var owned_cameras: Array[String] = ["starter_potato_cam"]
+var equipped_camera_id: String = "starter_potato_cam"
+
+var active_quests: Dictionary = {}       # quest_id (String) -> Dictionary
 var completed_quests: Array[String] = []
-var photo_album: Array[Dictionary] = [] # [{id, subject_tag, score, payout, path, day}]
+var photo_album: Array[Dictionary] = []  # [{id, subject_tag, score, payout, path, day}]
 var completed_activities: Dictionary = {} # activity_id -> count
 var earnings_by_source: Dictionary = {
 	"photography": 0,
 	"coding": 0,
 	"quests": 0,
 }
+
 enum InputMode {
 	EXPLORE,
 	DIALOGUE,
@@ -38,10 +62,45 @@ var input_mode: InputMode = InputMode.EXPLORE
 var has_pending_spawn: bool = false
 var pending_spawn_pos: Vector2 = Vector2.ZERO
 
+var _clock_accum: float = 0.0
+var _hunger_accum: float = 0.0
+var _starve_accum: float = 0.0
+
 
 func _ready() -> void:
 	_ensure_input_actions()
 	EventBus.zone_change_requested.connect(_on_zone_change_requested)
+
+
+func _process(delta: float) -> void:
+	# Pause real-time clock and survival drain while in menus, dialogue, or coding minigame
+	if input_mode != InputMode.EXPLORE and input_mode != InputMode.CAMERA:
+		return
+	tick_simulation(delta)
+
+
+func tick_simulation(delta_seconds: float) -> void:
+	if delta_seconds <= 0.0:
+		return
+	_clock_accum += delta_seconds * GAME_MINUTES_PER_REAL_SECOND
+	if _clock_accum >= 1.0:
+		var whole_mins: int = int(_clock_accum)
+		_clock_accum -= float(whole_mins)
+		advance_minutes(whole_mins)
+
+	_hunger_accum += delta_seconds * HUNGER_DRAIN_PER_REAL_SECOND
+	if _hunger_accum >= 1.0:
+		var drain: int = int(_hunger_accum)
+		_hunger_accum -= float(drain)
+		hunger = clampi(hunger - drain, 0, max_hunger)
+		EventBus.hunger_changed.emit(hunger, max_hunger)
+
+	if hunger <= 0:
+		_starve_accum += delta_seconds * STARVE_HEALTH_DRAIN_PER_REAL_SECOND
+		if _starve_accum >= 1.0:
+			var hp_drain: int = int(_starve_accum)
+			_starve_accum -= float(hp_drain)
+			apply_health_damage(hp_drain, "Starving! Eat something!")
 
 
 func set_input_mode(mode: InputMode) -> void:
@@ -95,7 +154,7 @@ func spend_energy(cost: int) -> bool:
 	if cost <= 0:
 		return true
 	if energy < cost:
-		EventBus.toast_requested.emit("Low energy! Grab a cay or rest.", Color(1.0, 0.45, 0.65))
+		EventBus.toast_requested.emit("Low energy! Sleep in bed or grab cay.", Color(1.0, 0.45, 0.65))
 		return false
 	energy = clampi(energy - cost, 0, max_energy)
 	EventBus.energy_changed.emit(energy, max_energy)
@@ -105,6 +164,127 @@ func spend_energy(cost: int) -> bool:
 func restore_energy(amount: int) -> void:
 	energy = clampi(energy + amount, 0, max_energy)
 	EventBus.energy_changed.emit(energy, max_energy)
+
+
+func eat_food(hunger_restore: int, health_restore: int, cost: int, food_label: String = "Snack") -> bool:
+	if cost > 0 and money < cost:
+		EventBus.toast_requested.emit("Need $%d for %s!" % [cost, food_label], Color(1.0, 0.45, 0.65))
+		return false
+	if cost > 0:
+		add_money(-cost)
+	hunger = clampi(hunger + hunger_restore, 0, max_hunger)
+	health = clampi(health + health_restore, 0, max_health)
+	EventBus.hunger_changed.emit(hunger, max_hunger)
+	EventBus.health_changed.emit(health, max_health)
+	EventBus.toast_requested.emit("Ate %s! +%d Hunger  +%d HP" % [food_label, hunger_restore, health_restore], Color(1.0, 0.77, 0.36))
+	return true
+
+
+func apply_health_damage(amount: int, reason: String = "") -> void:
+	if amount <= 0:
+		return
+	health = clampi(health - amount, 0, max_health)
+	EventBus.health_changed.emit(health, max_health)
+	if not reason.is_empty():
+		EventBus.toast_requested.emit("-%d HP  %s" % [amount, reason], Color(1.0, 0.35, 0.50))
+	if health <= 0:
+		faint()
+
+
+func faint() -> void:
+	var fee: int = mini(money, FAINT_FEE)
+	if fee > 0:
+		add_money(-fee)
+	day += 1
+	hour = 9
+	minute = 0
+	health = 60
+	hunger = 40
+	energy = 70
+	_clock_accum = 0.0
+	_hunger_accum = 0.0
+	_starve_accum = 0.0
+	set_input_mode(InputMode.EXPLORE)
+	EventBus.health_changed.emit(health, max_health)
+	EventBus.hunger_changed.emit(hunger, max_hunger)
+	EventBus.energy_changed.emit(energy, max_energy)
+	EventBus.day_time_changed.emit(day, hour, minute)
+	EventBus.player_fainted.emit(fee)
+	EventBus.toast_requested.emit("You fainted! Woke up Day %d (-$%d clinic fee)." % [day, fee], Color(1.0, 0.35, 0.50))
+
+
+func sleep_to_next_day() -> void:
+	day += 1
+	hour = 8
+	minute = 30
+	energy = max_energy
+	health = clampi(health + 20, 0, max_health)
+	hunger = clampi(hunger - 12, 0, max_hunger)
+	_clock_accum = 0.0
+	_hunger_accum = 0.0
+	_starve_accum = 0.0
+	EventBus.energy_changed.emit(energy, max_energy)
+	EventBus.health_changed.emit(health, max_health)
+	EventBus.hunger_changed.emit(hunger, max_hunger)
+	EventBus.day_time_changed.emit(day, hour, minute)
+	save_game()
+	EventBus.toast_requested.emit("Good morning! Day %d — Energy full & game saved." % day, Color(0.28, 0.96, 1.0))
+
+
+func add_networking(amount: int, reason: String = "") -> void:
+	if amount <= 0:
+		return
+	networking += amount
+	EventBus.networking_changed.emit(networking, get_networking_tier())
+	if not reason.is_empty():
+		EventBus.toast_requested.emit("+%d Networking  %s" % [amount, reason], Color(0.28, 0.96, 1.0))
+
+
+func get_networking_tier() -> int:
+	if networking >= 100:
+		return 3
+	elif networking >= 50:
+		return 2
+	elif networking >= 20:
+		return 1
+	return 0
+
+
+func get_networking_payout_multiplier() -> float:
+	match get_networking_tier():
+		3: return 1.60
+		2: return 1.35
+		1: return 1.15
+		_: return 1.00
+
+
+func get_equipped_camera() -> CameraRes:
+	var path: String = String(CAMERA_CATALOG.get(equipped_camera_id, CAMERA_CATALOG["starter_potato_cam"]))
+	if ResourceLoader.exists(path):
+		return load(path) as CameraRes
+	return null
+
+
+func buy_or_equip_camera(camera_id: String) -> bool:
+	if not CAMERA_CATALOG.has(camera_id):
+		return false
+	var cam := load(String(CAMERA_CATALOG[camera_id])) as CameraRes
+	if cam == null:
+		return false
+	if owned_cameras.has(camera_id):
+		equipped_camera_id = camera_id
+		EventBus.camera_equipped.emit(StringName(camera_id))
+		EventBus.toast_requested.emit("Equipped: %s" % cam.display_name, Color(0.28, 0.96, 1.0))
+		return true
+	if money < cam.price:
+		EventBus.toast_requested.emit("Need $%d for %s!" % [cam.price, cam.display_name], Color(1.0, 0.45, 0.65))
+		return false
+	add_money(-cam.price)
+	owned_cameras.append(camera_id)
+	equipped_camera_id = camera_id
+	EventBus.camera_equipped.emit(StringName(camera_id))
+	EventBus.toast_requested.emit("Bought & equipped %s!" % cam.display_name, Color(0.37, 0.95, 0.70))
+	return true
 
 
 func advance_minutes(delta_minutes: int) -> void:
@@ -140,6 +320,8 @@ func complete_activity(activity: ActivityRes) -> bool:
 		_record_earning("coding", activity.base_payout)
 	elif activity.category == ActivityRes.Category.PHOTOGRAPHY:
 		_record_earning("photography", activity.base_payout)
+	elif activity.category == ActivityRes.Category.NETWORKING:
+		add_networking(5)
 	add_money(activity.base_payout, activity.display_name)
 	EventBus.activity_completed.emit(activity.id, activity.base_payout)
 	return true
@@ -179,13 +361,14 @@ func accept_quest(quest: QuestRes) -> bool:
 		"reward_money": quest.reward_money,
 		"giver_name": quest.giver_name,
 	}
+	add_networking(4)
 	EventBus.quest_accepted.emit(quest.id, quest.title)
 	EventBus.toast_requested.emit("New Side Quest: %s" % quest.title, Color(0.28, 0.96, 1.0))
 	return true
 
 
-func record_photo(subject_tag: StringName, score: int, file_path: String) -> Dictionary:
-	var payout: int = 35 + score * 2
+func record_photo(subject_tag: StringName, score: int, file_path: String, camera_mult: float = 1.0) -> Dictionary:
+	var payout: int = int(round((35.0 + float(score) * 2.0) * camera_mult))
 	var entry: Dictionary = {
 		"id": "photo_%d_%d" % [day, photo_album.size() + 1],
 		"subject_tag": String(subject_tag),
@@ -193,6 +376,7 @@ func record_photo(subject_tag: StringName, score: int, file_path: String) -> Dic
 		"payout": payout,
 		"path": file_path,
 		"day": day,
+		"camera_id": equipped_camera_id,
 	}
 	photo_album.append(entry)
 	_record_earning("photography", payout)
@@ -213,6 +397,7 @@ func _check_photo_quests(subject_tag: String) -> void:
 		active_quests.erase(qid)
 		completed_quests.append(qid)
 		var reward: int = int(q.get("reward_money", 150))
+		add_networking(10)
 		_record_earning("quests", reward)
 		add_money(reward, "Quest: %s" % String(q.get("title", qid)))
 		EventBus.quest_completed.emit(StringName(qid), reward)
@@ -224,10 +409,17 @@ func to_save_dict() -> Dictionary:
 		"money": money,
 		"energy": energy,
 		"max_energy": max_energy,
+		"health": health,
+		"max_health": max_health,
+		"hunger": hunger,
+		"max_hunger": max_hunger,
 		"reputation": reputation,
+		"networking": networking,
 		"day": day,
 		"hour": hour,
 		"minute": minute,
+		"owned_cameras": owned_cameras.duplicate(),
+		"equipped_camera_id": equipped_camera_id,
 		"active_quests": active_quests.duplicate(true),
 		"completed_quests": completed_quests.duplicate(),
 		"photo_album": photo_album.duplicate(true),
@@ -242,10 +434,26 @@ func load_from_dict(data: Dictionary) -> bool:
 	money = int(data.get("money", 250))
 	max_energy = int(data.get("max_energy", 100))
 	energy = clampi(int(data.get("energy", max_energy)), 0, max_energy)
+	max_health = int(data.get("max_health", 100))
+	health = clampi(int(data.get("health", max_health)), 0, max_health)
+	max_hunger = int(data.get("max_hunger", 100))
+	hunger = clampi(int(data.get("hunger", max_hunger)), 0, max_hunger)
 	reputation = int(data.get("reputation", 0))
+	networking = int(data.get("networking", 0))
 	day = int(data.get("day", 1))
 	hour = int(data.get("hour", 20))
 	minute = int(data.get("minute", 30))
+
+	owned_cameras.clear()
+	for cam_id: Variant in Array(data.get("owned_cameras", ["starter_potato_cam"])):
+		var cid: String = String(cam_id)
+		if CAMERA_CATALOG.has(cid) and not owned_cameras.has(cid):
+			owned_cameras.append(cid)
+	if owned_cameras.is_empty():
+		owned_cameras.append("starter_potato_cam")
+	var eq: String = String(data.get("equipped_camera_id", "starter_potato_cam"))
+	equipped_camera_id = eq if owned_cameras.has(eq) else owned_cameras[0]
+
 	active_quests = Dictionary(data.get("active_quests", {})).duplicate(true)
 	completed_quests.clear()
 	for q: Variant in Array(data.get("completed_quests", [])):
@@ -270,6 +478,9 @@ func load_from_dict(data: Dictionary) -> bool:
 		}
 	EventBus.money_changed.emit(money, 0)
 	EventBus.energy_changed.emit(energy, max_energy)
+	EventBus.health_changed.emit(health, max_health)
+	EventBus.hunger_changed.emit(hunger, max_hunger)
+	EventBus.networking_changed.emit(networking, get_networking_tier())
 	EventBus.day_time_changed.emit(day, hour, minute)
 	return true
 
