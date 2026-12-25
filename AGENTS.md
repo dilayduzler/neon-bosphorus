@@ -4,6 +4,15 @@ You are building **Neon Bosphorus**, a 2D pixel-art cozy modern life-sim RPG in 
 
 > Human collaborators: read [`CONTRIBUTING.md`](CONTRIBUTING.md) for setup, git workflow, and PR checklist.
 
+## 0. Session-Start Protocol (First Priority — Once Per Session)
+At the **beginning of every new session** (do **not** repeat this on every individual prompt):
+1. **Read [`NEXT_STEPS.md`](NEXT_STEPS.md) first** (and [`docs/design/MASTER_PLAN.md`](docs/design/MASTER_PLAN.md) when starting a new track) to see active priorities, pending reviews, and handoff notes from the other collaborator/agent.
+2. **Sync & health-check Git/GitHub before editing anything:**
+   - Run `git fetch --all --prune` and check if there are new commits on `origin/main` to pull or open PRs to merge/review.
+   - Check for any **file conflicts** or overlapping active branches (`git status`, `git branch -a`, `gh pr list`).
+   - Check whether any **GitHub Issues** or **`NEXT_STEPS.md`** entries need updating before or after your session's work.
+3. **Respect design status tags:** Only implement specs in `docs/design/` marked `Status: READY_FOR_DEV` — ignore `DRAFT` docs waiting for review.
+
 ## 1. Non-Negotiable Technical Constraints
 - **Engine:** Godot **4.8-stable**, GDScript only (no C#).
 - **Renderer:** `gl_compatibility` (`Compatibility` renderer) so macOS desktop builds, Linux `xvfb-run` QA renders, and Web exports match identically.
