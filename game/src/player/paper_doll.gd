@@ -1,5 +1,5 @@
 extends Node2D
-## Reusable Modular Paper-Doll Character (v3 HD — 64x88 frames, 256x352 4x4 sheets).
+## Reusable Modular Paper-Doll Character (v3 HD — 96x128 frames, 384x512 4x4 sheets).
 ## Columns: 0=down, 1=left, 2=right, 3=up
 ## Rows:    0=idle, 1=walk_a, 2=walk_b, 3=walk_c
 ## True 2-layer runtime iris color tinting:
@@ -67,8 +67,8 @@ func _ensure_layers() -> void:
 		sp.name = "Layer_" + slot_name
 		sp.centered = true
 		sp.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-		# Anchor feet near (32, 82) inside 64x88 frame -> offset y = -38 centers feet at local (0, 0)
-		sp.offset = Vector2(0, -38)
+		# Anchor feet near (48, 120) inside 96x128 frame -> offset y = -56 centers soles at local (0, 0)
+		sp.offset = Vector2(0, -56)
 		sp.z_index = int(SLOT_Z[slot_name])
 		add_child(sp)
 		layers[slot_name] = sp

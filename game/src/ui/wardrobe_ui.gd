@@ -18,7 +18,15 @@ const TABS: Array[Dictionary] = [
 	{"key": "accessory_body", "label": "Acc"},
 ]
 
-const OPTIONAL_SLOTS: Array[String] = ["headwear", "gloves", "accessory_body"]
+const OPTIONAL_SLOTS: Array[String] = [
+	"hair",
+	"top",
+	"bottom",
+	"footwear",
+	"headwear",
+	"gloves",
+	"accessory_body",
+]
 
 var panel: PanelContainer
 var preview_doll: Node2D
@@ -160,8 +168,8 @@ func _build_ui() -> void:
 
 	preview_doll = Node2D.new()
 	preview_doll.set_script(PaperDollScript)
-	preview_doll.position = Vector2(72, 146)
-	preview_doll.scale = Vector2(1.55, 1.55)
+	preview_doll.position = Vector2(72, 150)
+	preview_doll.scale = Vector2(1.12, 1.12)
 	holder.add_child(preview_doll)
 
 	var dir_row := HBoxContainer.new()
@@ -314,7 +322,10 @@ func _make_item_row(item_name: String, is_eq: bool, owned: bool, price: int, ite
 	else:
 		btn.add_theme_color_override("font_color", Color(1.0, 0.78, 0.36))
 	btn.pressed.connect(func() -> void:
-		if owned:
+		if is_eq and OPTIONAL_SLOTS.has(slot):
+			GameState.set_appearance_slot(slot, "")
+			status_label.text = "Removed: %s" % item_name
+		elif owned:
 			GameState.set_appearance_slot(slot, item_id)
 			status_label.text = "Equipped: %s" % item_name
 		elif GameState.buy_or_equip_wardrobe_item(item_id, slot, price):

@@ -219,7 +219,10 @@ func _test_paper_doll_and_wardrobe() -> void:
 	var w_node := CanvasLayer.new()
 	w_node.set_script(w_script)
 	_assert_true(w_script != null and w_node.has_method("_rebuild_items"), "WardrobeUI script loads and exposes _rebuild_items")
+	_assert_true(w_node.OPTIONAL_SLOTS.has("bottom") and w_node.OPTIONAL_SLOTS.has("top"), "WardrobeUI allows unequipping bottom/skirt and top")
 	w_node.free()
+	gs.set_appearance_slot("bottom", "")
+	_assert_true(String(gs.appearance.get("bottom", "X")) == "", "Bottom/skirt unequips cleanly to empty string")
 
 	# Coding Sprint v2: Option B 35% kill-fee, cooldown & skill XP
 	var coding_act: ActivityRes = load("res://data/activities/freelance_sprint.tres") as ActivityRes
