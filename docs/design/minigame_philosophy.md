@@ -1,8 +1,8 @@
 # Neon Bosphorus — Minigame Design Philosophy & Reevaluated Catalog
 
-- **Status:** `DRAFT` *(Ready for **Dilay's Review** — do NOT implement until approved and split into `READY_FOR_DEV` specs)*
+- **Status:** `APPROVED` *(Dilay signed off 2026-12-25 — includes anti-spam cooldown/stamina + skill progression rules)*
 - **Related Issues:** `#12` (Extra Bedroom Mini-Games), `#9` (Photography Physics), `#10` (15-Min Day / Health / Hunger / Economy), `#13` (Istanbul Districts & Concerts), `#14` (Networking), `#15` (International Travel)
-- **Authors:** Murat + Agent
+- **Authors:** Murat + Agent (reviewed by Dilay)
 - **Last Updated:** 2026-12-25
 
 ---
@@ -142,7 +142,7 @@ Each concept below has been reevaluated so **paying attention genuinely matters*
 3. **Photo "Vibe Edit" Desk** (`#12` + `#9`) — pairs directly with Dilay's new manual camera physics.
 4. **Haggle / Networking Read / Concert Sneak** — phase in as outdoor districts (`#13`, `#14`) open up.
 
-### Open Questions for Dilay's Review
-1. **Stakes calibration:** Does the **`FAIL` / `PASS` / `CRISP`** split feel right for the hard \$1M economy, or should any bedroom minigame be harsher/softer?
-2. **Coding Sprint v2 (`coding_sprint_v2.md`):** Should a missed `git push` pay **`0%` (rejected PR)** or a **`35%` kill-fee** while still consuming energy & time?
-3. **Next standalone prototype:** After reviewing this doc, which bedroom minigame should Murat + agent prototype in HTML next — **Çay Brewing** or **Photo "Vibe Edit"**?
+### Dilay's Decisions (Approved 2026-12-25)
+1. **Stakes calibration:** **Approved** — failing should cost you the big prize, spend stamina/time, and enforce a **cooldown** so minigames (especially coding) can't be spammed like a clicker; plus add a **Skill System** so repeated practice makes the minigame slightly easier and raises rewards.
+2. **Coding Sprint v2 (`coding_sprint_v2.md`):** **Option B — `35%` kill-fee** on a missed `git push` (energy, time, and cooldown still apply; no bonus/rep).
+3. **Next standalone HTML prototype (for Murat + agent):** **Option A — Çay Brewing (*Tavşan Kanı*)**.

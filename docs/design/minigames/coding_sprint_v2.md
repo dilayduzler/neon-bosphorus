@@ -45,7 +45,16 @@
 | :--- | :--- | :--- | :--- |
 | **`10x DEV`** | Center gold (`#ffe066`) | `+$60` | `CI turned green. Nobody knows why.` |
 | **`SHIPPED`** | Outer cyan (`#47f5ff`) | `+$35` | `Works on my machine.` |
-| **`HOTFIX`** | Miss (dark slate) | `+$0` | `Pushed to main. Blame the rain.` |
+| **`HOTFIX`** | Miss (dark slate) | **35% kill-fee** *(no bonus)* | `Pushed to main. Blame the rain.` |
+
+### Anti-Spam Cooldown & Stamina Cost (No Clicker Spam)
+- Every completed or failed sprint **consumes energy/stamina and in-game clock time** (`freelance_sprint`: `15` energy, `45` min; `ai_prototype_gig`: `20` energy, `60` min).
+- After a sprint ends (pass **or** fail), apply a **station cooldown** (e.g., `60–90` in-game minutes; longer cooldown if you **failed** the sprint) so the player cannot spam the coding desk back-to-back like a clicker.
+- `[ESC]` cancel before finishing still spends `0` energy/time and does **not** trigger a cooldown.
+
+### Coding Skill Progression
+- Completing sprints grants **Coding Skill XP** (small XP on `FAIL`, normal on `PASS`, bonus on `CRISP` / `10x DEV`).
+- As **Coding Skill** levels up, typing/push windows become **slightly more forgiving** (wider `cyan`/`gold` zones and/or slightly slower jitter) and **gig payouts scale upward** — rewarding long-term mastery toward `$1M`.
 
 ### Energy / Çay Modifier (Ties into Issue `#10`)
 - **Normal energy (`>= 30`):** `cyan_width = 0.24`, `gold_width = 0.075`, `speed = 1.05`, `jitter = 0.0`
@@ -53,10 +62,14 @@
 - **Low Energy (`< 30`):** `cyan_width = 0.19`, `gold_width = 0.055`, `speed = 1.25`, `jitter = 0.012` + warning line `"WARN: Running on vibes and hope."`
 
 ### Scoring & Receipt Hold
-- `clean_type_bonus = 25` if `typos == 0` else `0`
-- `flow_bonus = 50` if `typos == 0 and push_bonus > 0` else `0`
-- `total_bonus = push_bonus + clean_type_bonus + mochi_bonus + flow_bonus`
-- **Receipt screen:** Hold summary card until player presses `[ENTER]`/`[SPACE]` or clicks `Close`, then call `GameState.complete_coding_sprint(finished_activity, total_bonus)`. *(Cozy rule: never punish with a fail state—player always earns `base_payout` on completion.)*
+- **On `PASS` / `CRISP` (hit Cyan or Gold):**
+  - `clean_type_bonus = 25` if `typos == 0` else `0`
+  - `flow_bonus = 50` if `typos == 0 and push_bonus > 0` else `0`
+  - `total_bonus = push_bonus + clean_type_bonus + mochi_bonus + flow_bonus`
+  - Receipt calls `GameState.complete_coding_sprint(finished_activity, total_bonus)` (full `base_payout` + `total_bonus`).
+- **On `FAIL` (missed `git push` — Option B approved by Dilay):**
+  - Energy and in-game clock time are **still spent**, plus station cooldown triggers.
+  - Payout is reduced to a **`35%` kill-fee** of `base_payout` (rounded, **`$0` bonus**, no reputation gain).
 
 ---
 
@@ -87,3 +100,5 @@
 - [ ] Typing all target characters transitions cleanly from `TYPING` phase → `PUSH` phase.
 - [ ] Pressing `Esc` during `TYPING` or `PUSH` restores `GameState.InputMode.EXPLORE` without deducting energy or crediting money.
 - [ ] Completing `PUSH` with `typos == 0` and a hit in Cyan/Gold adds `flow_bonus` (`+$50`) and `clean_type_bonus` (`+$25`) to `GameState.complete_coding_sprint`.
+- [ ] Missing `PUSH` (`HOTFIX` / `FAIL`) pays a **`35%` kill-fee** with `$0` bonus/rep, spends energy & clock time, and triggers the station cooldown.
+- [ ] Attempting to start another coding sprint while on cooldown is blocked cleanly until the cooldown timer expires.
