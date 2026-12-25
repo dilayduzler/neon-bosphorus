@@ -1,0 +1,3 @@
+# Python dependencies for Neon Bosphorus art pipeline & pixel-art QC tools.
+# Note: Playing or running the Godot game itself only requires Godot 4.8-stable.
+pillow>=10.0.0

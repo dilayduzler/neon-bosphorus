@@ -1,23 +1,40 @@
 # Neon Bosphorus
 
-> A 2D pixel-art cozy life-sim RPG built in **Godot 4.8** — explore a **Neo-Istanbul × Tokyo cyberpunk** city, snap street photographs, ship freelance code at late-night neon cafés, network for random side quests, and climb your way to **\$1,000,000**.
+> A 2D pixel-art cozy life-sim RPG built in **Godot 4.8** — explore a **Neo-Istanbul × Tokyo cyberpunk** city, snap street photographs, ship freelance code, network for random side quests, and climb your way to **\$1,000,000**.
 
-## Controls (Vertical Slice Starter)
+## Controls
 | Key | Action |
 | :--- | :--- |
-| `W A S D` / Arrow Keys | Walk around Karaköy Neon Pier |
-| `E` / `Enter` | Interact (Talk to Barista Deniz, ship code at the laptop desk, advance dialogue) |
+| `W A S D` / Arrow Keys | Walk around your Lofi Apartment (or Karaköy Pier / Galata Rooftop) |
+| `E` / `Enter` | Interact (Coding Desk, City Window, Bed, Mochi the Cat, NPCs, Metro Portals) |
 | `C` | Toggle Camera Viewfinder Mode |
-| `Space` | Snap a live photograph (saved to `user://photos/` — try snapping the tabby cat on Pier 07!) |
+| `Space` | Snap a live photograph (in Camera mode) / Commit code (in Coding mini-game) |
+| `Tab` / `P` | Open Cyberpunk Smartphone (Photo Album, Quests, \$1M Goal) |
+| `Esc` | Close active overlay (Dialogue, Phone, Camera, Coding mini-game) |
 | `F5` | Quick Save progress (`user://savegame.json`) |
 
-## Playtesting Locally on macOS (or Windows/Linux)
-1. Install **Godot 4.8-stable** from [godotengine.org](https://godotengine.org/download/).
-2. Clone or pull this repository:
+## Quick Setup (macOS / Windows / Linux)
+1. **Install Godot 4.8-stable** from [godotengine.org](https://godotengine.org/download/) (or `brew install --cask godot` on macOS).
+2. **Clone the repo:**
    ```bash
    git clone https://github.com/dilayduzler/neon-bosphorus.git
+   cd neon-bosphorus
    ```
-3. Open Godot 4.8 → **Import** → select `game/project.godot` → press **Play (`Cmd + B` / `F5`)**.
+3. *(Optional, for art pipeline & pixel-QC Python scripts)* **Install Python dependencies:**
+   ```bash
+   pip install -r requirements.txt
+   ```
+4. **One-time Godot asset import & play:**
+   ```bash
+   godot --headless --path game --import --quit
+   godot --path game
+   ```
+   *(On macOS, replace `godot` with `/Applications/Godot.app/Contents/MacOS/Godot`, or open Godot → **Import** → `game/project.godot` → press **Play**.)*
+
+## Assets & Sprite Pack
+- Current active room & starter textures: `game/assets/textures/`
+- New **v2 crisp black-outlined pixel sprite pack** (4×4 walk sheet, 3 changeable outfits, 9 separate room objects, wood floor, Turkish rug, gothic-cyberpunk window backdrop): `game/assets/sprites_v2/`
+- Art pipeline scripts: `tools/art_pipeline/`
 
 ## Remote Linux & CI Verification
 Everything is tested headlessly on Linux (and in GitHub Actions CI on every push):
