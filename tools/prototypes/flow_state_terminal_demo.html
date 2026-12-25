@@ -1,0 +1,933 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Neon Bosphorus — Flow-State Terminal (Standalone Demo)</title>
+  <style>
+    :root {
+      --bg: #070814;
+      --surface: #0d0f21;
+      --surface-dark: #080a17;
+      --border: #1f2848;
+      --mint: #5ef2b3;
+      --cyan: #47f5ff;
+      --gold: #ffe066;
+      --pink: #ff4db2;
+      --amber: #ffc45c;
+      --text: #e6eefc;
+      --muted: #9db2d4;
+      --dim: #6c7fa6;
+      --track: #171c36;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      background:
+        radial-gradient(circle at 20% 20%, rgba(71, 245, 255, 0.10), transparent 40%),
+        radial-gradient(circle at 80% 80%, rgba(255, 77, 178, 0.10), transparent 42%),
+        var(--bg);
+      color: var(--text);
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+    }
+
+    .wrap {
+      width: 100%;
+      max-width: 660px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 10px;
+    }
+
+    .brand h1 {
+      margin: 0;
+      font-size: 15px;
+      color: var(--cyan);
+      letter-spacing: 0.04em;
+    }
+
+    .brand span {
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 10px;
+      font-size: 12px;
+    }
+
+    .btn-group {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      align-items: center;
+    }
+
+    .chip {
+      padding: 5px 10px;
+      border-radius: 5px;
+      border: 1px solid #2b3863;
+      background: #10142b;
+      color: var(--text);
+      font: inherit;
+      font-size: 12px;
+      cursor: pointer;
+      transition: border-color 0.15s, background-color 0.15s;
+    }
+
+    .chip:hover { border-color: var(--cyan); }
+    .chip.active {
+      background: var(--mint);
+      border-color: var(--mint);
+      color: var(--surface);
+      font-weight: 700;
+    }
+
+    .wallet {
+      padding: 5px 10px;
+      border-radius: 5px;
+      border: 1px solid #2b3863;
+      background: #10142b;
+      color: var(--mint);
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+    }
+
+    @keyframes shake {
+      0%, 100% { transform: translate(0, 0); }
+      20% { transform: translate(-3px, 1px); }
+      40% { transform: translate(3px, -1px); }
+      60% { transform: translate(-2px, 1px); }
+      80% { transform: translate(2px, 0); }
+    }
+
+    @keyframes caretBlink {
+      0%, 49% { opacity: 1; }
+      50%, 100% { opacity: 0.15; }
+    }
+
+    @keyframes pulseGlow {
+      0%, 100% { box-shadow: 0 0 0 1px rgba(94, 242, 179, 0.35), 0 0 16px rgba(94, 242, 179, 0.18); }
+      50% { box-shadow: 0 0 0 1px rgba(255, 224, 102, 0.65), 0 0 26px rgba(255, 224, 102, 0.35); }
+    }
+
+    .terminal {
+      position: relative;
+      border-radius: 8px;
+      border: 2px solid var(--mint);
+      background-color: var(--surface);
+      background-image: repeating-linear-gradient(
+        0deg,
+        rgba(255, 255, 255, 0.025) 0px,
+        rgba(255, 255, 255, 0.025) 1px,
+        transparent 1px,
+        transparent 3px
+      );
+      overflow: hidden;
+      cursor: text;
+      user-select: none;
+      box-shadow: 0 14px 40px rgba(0, 0, 0, 0.45);
+    }
+
+    .terminal.shake { animation: shake 0.2s ease-in-out; }
+    .terminal.flow-glow { animation: pulseGlow 1.1s ease-in-out infinite; border-color: var(--gold); }
+
+    .hidden-input {
+      position: absolute;
+      left: -9999px;
+      width: 1px;
+      height: 1px;
+      opacity: 0;
+    }
+
+    .term-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 8px 12px;
+      background: var(--surface-dark);
+      border-bottom: 1px solid var(--border);
+    }
+
+    .term-left {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      min-width: 0;
+    }
+
+    .dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 999px;
+      flex-shrink: 0;
+    }
+
+    .term-title {
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--mint);
+      margin-left: 4px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .stage-badge {
+      font-size: 11px;
+      font-weight: 700;
+      padding: 2px 7px;
+      border-radius: 4px;
+      background: #19203b;
+      color: var(--cyan);
+      flex-shrink: 0;
+    }
+
+    .code-stage {
+      padding: 16px 16px 12px;
+      min-height: 165px;
+      font-size: 14px;
+      line-height: 1.55;
+    }
+
+    .line-row {
+      white-space: pre-wrap;
+      margin: 4px 0;
+      letter-spacing: -0.01em;
+    }
+
+    .caret {
+      display: inline-block;
+      border-radius: 2px;
+      padding: 0 1px;
+      color: var(--surface);
+      animation: caretBlink 0.9s steps(1) infinite;
+    }
+
+    .ghost { color: rgba(165, 188, 230, 0.34); }
+    .ghost-dim { color: rgba(165, 188, 230, 0.26); }
+
+    .interrupt {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin: 0 16px 10px;
+      padding: 7px 10px;
+      border-radius: 5px;
+      border: 1px solid var(--pink);
+      background: #1d1533;
+      color: #ffd6ef;
+      font-size: 12px;
+    }
+
+    .interrupt.hidden, .hidden { display: none !important; }
+
+    .interrupt button {
+      padding: 4px 9px;
+      border: none;
+      border-radius: 4px;
+      background: var(--pink);
+      color: var(--surface);
+      font: inherit;
+      font-weight: 700;
+      font-size: 11px;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+
+    .push-section {
+      padding: 6px 16px 14px;
+    }
+
+    .bar-meta {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      font-size: 12px;
+      margin-bottom: 6px;
+    }
+
+    .track {
+      position: relative;
+      width: 100%;
+      height: 28px;
+      border-radius: 5px;
+      overflow: hidden;
+      background: var(--track);
+      border: 1px solid #2a355d;
+      transition: opacity 0.2s;
+    }
+
+    .zone-cyan {
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      background: rgba(71, 245, 255, 0.36);
+      border-left: 1px solid var(--cyan);
+      border-right: 1px solid var(--cyan);
+    }
+
+    .zone-gold {
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      background: rgba(255, 224, 102, 0.65);
+      border-left: 1px solid var(--gold);
+      border-right: 1px solid var(--gold);
+    }
+
+    .cursor {
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      width: 8px;
+      border-radius: 2px;
+      background: var(--pink);
+      box-shadow: 0 0 10px rgba(255, 77, 178, 0.85);
+      left: 0%;
+    }
+
+    .action-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-top: 10px;
+    }
+
+    .legend {
+      display: flex;
+      gap: 6px;
+      font-size: 11px;
+    }
+
+    .pill-gold {
+      padding: 2px 7px;
+      border-radius: 4px;
+      background: rgba(255, 224, 102, 0.18);
+      color: var(--gold);
+    }
+
+    .pill-cyan {
+      padding: 2px 7px;
+      border-radius: 4px;
+      background: rgba(71, 245, 255, 0.18);
+      color: var(--cyan);
+    }
+
+    .btn-primary {
+      padding: 6px 13px;
+      border: none;
+      border-radius: 5px;
+      background: var(--mint);
+      color: var(--surface);
+      font: inherit;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .btn-secondary {
+      padding: 6px 10px;
+      border-radius: 5px;
+      border: 1px solid #3a4775;
+      background: #11162c;
+      color: var(--muted);
+      font: inherit;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .footer {
+      display: flex;
+      justify-content: space-between;
+      gap: 10px;
+      margin-top: 8px;
+      padding: 0 4px;
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    .notes {
+      margin-top: 14px;
+      padding: 10px 12px;
+      border-radius: 6px;
+      border: 1px solid #1e2645;
+      background: rgba(13, 15, 33, 0.72);
+      font-size: 12px;
+      color: var(--muted);
+      line-height: 1.5;
+    }
+
+    .notes code { color: var(--cyan); }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="brand">
+      <h1>NEON BOSPHORUS // Flow-State Terminal</h1>
+      <span>Standalone Prototype</span>
+    </div>
+
+    <div class="toolbar">
+      <div class="btn-group">
+        <button id="gig-freelance" class="chip active">Freelance $180</button>
+        <button id="gig-startup" class="chip">Startup MVP $320</button>
+      </div>
+      <div class="btn-group">
+        <button id="type-mode-btn" class="chip">Typing: Exact</button>
+        <button id="mood-btn" class="chip">Energy: Normal</button>
+        <span id="wallet-badge" class="wallet">$250</span>
+      </div>
+    </div>
+
+    <div id="terminal" class="terminal">
+      <input id="hidden-input" class="hidden-input" type="text" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" aria-label="Terminal typing input" />
+
+      <div class="term-header">
+        <div class="term-left">
+          <span class="dot" style="background:#ff4db2;"></span>
+          <span class="dot" style="background:#ffc45c;"></span>
+          <span class="dot" style="background:#5ef2b3;"></span>
+          <span id="term-title" class="term-title">&gt; BOSPHERE IDE // FREELANCE</span>
+        </div>
+        <span id="stage-badge" class="stage-badge">READY</span>
+      </div>
+
+      <div id="code-stage" class="code-stage"></div>
+
+      <div id="interrupt-banner" class="interrupt hidden">
+        <span>MOCHI ON KEYBOARD: <strong style="color:#ffe066;">"asdfghjkl;;"</strong></span>
+        <button id="interrupt-btn">COMMIT (+$25)</button>
+      </div>
+
+      <div class="push-section">
+        <div class="bar-meta">
+          <span id="bar-label" style="color:#9db2d4;">Step 2 (git push bar) unlocks after typing</span>
+          <span id="meta-readout" style="color:#5ef2b3; font-weight:700;">Base: $180</span>
+        </div>
+
+        <div id="track" class="track">
+          <div id="zone-cyan" class="zone-cyan"></div>
+          <div id="zone-gold" class="zone-gold"></div>
+          <div id="cursor" class="cursor"></div>
+        </div>
+
+        <div class="action-row">
+          <div class="legend">
+            <span class="pill-gold">Gold: 10x +$60</span>
+            <span class="pill-cyan">Cyan: Ship +$35</span>
+          </div>
+          <div class="btn-group">
+            <button id="cancel-btn" class="btn-secondary hidden">ESC</button>
+            <button id="action-btn" class="btn-primary">START SPRINT</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="footer">
+      <span id="status-msg">Click Start Sprint, type over the ghost code, then hit [SPACE] to push!</span>
+      <span id="typo-msg"></span>
+    </div>
+
+    <div class="notes">
+      <strong>Godot Port Spec:</strong> <code>docs/design/minigames/coding_sprint_v2.md</code> &nbsp;·&nbsp;
+      <strong>Contract:</strong> <code>EventBus.coding_minigame_requested(activity)</code> → <code>GameState.complete_coding_sprint(activity, bonus_payout)</code> &nbsp;·&nbsp;
+      No external dependencies — safe to open directly from disk.
+    </div>
+  </div>
+
+  <script>
+    const GIGS = {
+      freelance: {
+        id: 'freelance_sprint',
+        label: 'FREELANCE',
+        basePayout: 180,
+        rep: 8,
+        sprints: [
+          {
+            ticket: 'TICKET #104: client says "make the logo pop"',
+            lines: [
+              'print("hello world")',
+              'if vibes == "mid": vibes = "neon"'
+            ],
+            pushCmd: '$ git push --force origin main'
+          },
+          {
+            ticket: 'PR #44: rename "data" -> "data2" (+1 -1, 0 tests)',
+            lines: [
+              'print("hello world") # fixed bug',
+              'LGTM! squash merge'
+            ],
+            pushCmd: '$ npm run ship-and-pray'
+          },
+          {
+            ticket: 'TICKET #207: center a div before sunrise',
+            lines: [
+              'display: please-center;',
+              'print("works on my machine")'
+            ],
+            pushCmd: '$ git push --no-verify origin main'
+          }
+        ]
+      },
+      startup: {
+        id: 'ai_prototype_gig',
+        label: 'STARTUP MVP',
+        basePayout: 320,
+        rep: 15,
+        sprints: [
+          {
+            ticket: 'KAAN: "add AI to the navbar before pitch"',
+            lines: [
+              'title = "App (AI-Powered)"',
+              'sleep(3) # feels enterprise'
+            ],
+            pushCmd: '$ python neural_core_v4.py --demo'
+          },
+          {
+            ticket: 'PR #404: replace if-statement with LLM prompt',
+            lines: [
+              'ask_llm("what is 2 + 2?")',
+              'LGTM! scales to 1B users'
+            ],
+            pushCmd: '$ git commit -m "final tweaks lol"'
+          },
+          {
+            ticket: 'DEMO DAY: VC staring at your terminal...',
+            lines: [
+              'hardcoded_backup = True',
+              'print("calibrating neon tensors")'
+            ],
+            pushCmd: '$ deploy --friday-23:58'
+          }
+        ]
+      }
+    };
+
+    const PUSH_OUTCOMES = {
+      gold: [
+        '10x DEV! CI turned green. Nobody knows why.',
+        'FLAWLESS! Senior dev shed a single tear.',
+        'ZERO BUGS! (That anyone has noticed yet.)'
+      ],
+      cyan: [
+        'SHIPPED! Works on my machine.',
+        'PUSHED! Merged while nobody was looking.',
+        'CLEANISH! Good enough for 1:42 AM.'
+      ],
+      miss: [
+        'HOTFIX! Pushed to main. Blame the rain.',
+        'OOPS! Deployed with 14 lint warnings.',
+        '"It\'s a feature." — shipped anyway.'
+      ]
+    };
+
+    const MOODS = [
+      { id: 'normal', label: 'Energy: Normal', cyanW: 0.24, goldW: 0.075, speed: 1.05, jitter: 0, note: '' },
+      { id: 'cay', label: 'Hot Çay Boost', cyanW: 0.34, goldW: 0.11, speed: 0.90, jitter: 0, note: 'BOOST: Hot Turkish çay widened your push zone!' },
+      { id: 'low', label: 'Energy: Low (<30)', cyanW: 0.19, goldW: 0.055, speed: 1.25, jitter: 0.012, note: 'WARN: Running on vibes and hope.' }
+    ];
+
+    let selectedGigKey = 'freelance';
+    let moodIdx = 0;
+    let exactTyping = true;
+    let wallet = 250;
+    let phase = 'idle'; // 'idle' | 'typing' | 'push' | 'summary'
+    let activeSprint = null;
+    let lineIdx = 0;
+    let charIdx = 0;
+    let typos = 0;
+    let totalChars = 0;
+    let wrongFlash = false;
+    let mochiBonus = 0;
+    let mochiShown = false;
+    let cursorT = 0;
+    let cursorDir = 1;
+    let cyanStart = 0.38;
+    let rafId = null;
+    let lastTime = 0;
+
+    const elGigFreelance = document.getElementById('gig-freelance');
+    const elGigStartup = document.getElementById('gig-startup');
+    const elTypeMode = document.getElementById('type-mode-btn');
+    const elMoodBtn = document.getElementById('mood-btn');
+    const elWallet = document.getElementById('wallet-badge');
+    const elTerminal = document.getElementById('terminal');
+    const elHiddenInput = document.getElementById('hidden-input');
+    const elTermTitle = document.getElementById('term-title');
+    const elStageBadge = document.getElementById('stage-badge');
+    const elStage = document.getElementById('code-stage');
+    const elInterrupt = document.getElementById('interrupt-banner');
+    const elInterruptBtn = document.getElementById('interrupt-btn');
+    const elTrack = document.getElementById('track');
+    const elBarLabel = document.getElementById('bar-label');
+    const elMetaReadout = document.getElementById('meta-readout');
+    const elZoneCyan = document.getElementById('zone-cyan');
+    const elZoneGold = document.getElementById('zone-gold');
+    const elCursor = document.getElementById('cursor');
+    const elCancelBtn = document.getElementById('cancel-btn');
+    const elActionBtn = document.getElementById('action-btn');
+    const elStatusMsg = document.getElementById('status-msg');
+    const elTypoMsg = document.getElementById('typo-msg');
+
+    const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
+    const escapeHtml = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+
+    function renderTopBar() {
+      elGigFreelance.classList.toggle('active', selectedGigKey === 'freelance');
+      elGigStartup.classList.toggle('active', selectedGigKey === 'startup');
+      elTermTitle.textContent = '> BOSPHERE IDE // ' + GIGS[selectedGigKey].label;
+      elTypeMode.textContent = exactTyping ? 'Typing: Exact' : 'Typing: Any Key';
+      elMoodBtn.textContent = MOODS[moodIdx].label;
+    }
+
+    function updatePushZones() {
+      const m = MOODS[moodIdx];
+      const maxStart = Math.max(0.08, 0.90 - m.cyanW);
+      cyanStart = 0.14 + Math.random() * (maxStart - 0.14);
+      const goldStart = cyanStart + (m.cyanW - m.goldW) / 2;
+      elZoneCyan.style.left = (cyanStart * 100) + '%';
+      elZoneCyan.style.width = (m.cyanW * 100) + '%';
+      elZoneGold.style.left = (goldStart * 100) + '%';
+      elZoneGold.style.width = (m.goldW * 100) + '%';
+    }
+
+    function renderIdle() {
+      const gig = GIGS[selectedGigKey];
+      const m = MOODS[moodIdx];
+      elTerminal.classList.remove('flow-glow');
+      elTerminal.style.borderColor = '#5ef2b3';
+      elStageBadge.textContent = 'READY';
+      elStageBadge.style.color = '#47f5ff';
+      elCancelBtn.classList.add('hidden');
+      elInterrupt.classList.add('hidden');
+      elTrack.style.opacity = '0.4';
+      elCursor.style.left = '0%';
+      elActionBtn.textContent = 'START SPRINT';
+      elActionBtn.style.backgroundColor = '#5ef2b3';
+      elActionBtn.style.color = '#0d0f21';
+      elBarLabel.textContent = 'Step 2 (git push bar) unlocks after typing';
+      elMetaReadout.textContent = 'Base: $' + gig.basePayout;
+      elTypoMsg.textContent = '';
+
+      elStage.innerHTML = `
+        <div style="color:#47f5ff; font-weight:700;">// ${gig.label} — 2-step coding caricature</div>
+        <div style="color:#9db2d4; margin-top:8px;">  1. <span style="color:#5ef2b3;">Type</span> the semi-transparent ghost code right here</div>
+        <div style="color:#9db2d4; margin-top:4px;">  2. <span style="color:#ffe066;">Push</span> with the timed bar (<span style="color:#47f5ff;">[SPACE]</span>) to ship it!</div>
+        ${m.note ? `<div style="color:#ffc45c; margin-top:12px;">${m.note}</div>` : `<div style="color:#5ef2b3; margin-top:12px; opacity:0.85;">   Clean typing (0 typos) + clean push = FLOW STATE (+$50)!</div>`}
+      `;
+    }
+
+    function renderTypingStage() {
+      elStageBadge.textContent = `1/2 · TYPE (${lineIdx + 1}/${activeSprint.lines.length})`;
+      elStageBadge.style.color = '#5ef2b3';
+      elTrack.style.opacity = '0.35';
+      elBarLabel.textContent = exactTyping
+        ? 'Type the semi-transparent text above to unlock git push'
+        : 'Press any keys to "hacker-type" the code above!';
+
+      const doneChars = activeSprint.lines.slice(0, lineIdx).reduce((a, s) => a + s.length, 0) + charIdx;
+      const pct = Math.round((doneChars / totalChars) * 100);
+      elMetaReadout.textContent = `Typed: ${pct}%`;
+      elTypoMsg.textContent = exactTyping ? `Typos: ${typos}` : 'Hacker Mode';
+
+      const rows = activeSprint.lines.map((line, i) => {
+        if (i < lineIdx) {
+          return `<div class="line-row"><span style="color:#6c7fa6;">${i + 1}  </span><span style="color:#5ef2b3;">${escapeHtml(line)}</span> <span style="color:#47f5ff;">✓</span></div>`;
+        }
+        if (i === lineIdx) {
+          const typed = line.slice(0, charIdx);
+          const curr = line[charIdx] ?? '';
+          const rest = line.slice(charIdx + 1);
+          const caretBg = wrongFlash ? '#ff4d6d' : '#ff4db2';
+          const currHtml = curr
+            ? `<span class="caret" style="background:${caretBg};">${escapeHtml(curr)}</span>`
+            : '';
+          return `<div class="line-row"><span style="color:#6c7fa6;">${i + 1}  </span><span style="color:#5ef2b3;">${escapeHtml(typed)}</span>${currHtml}<span class="ghost">${escapeHtml(rest)}</span></div>`;
+        }
+        return `<div class="line-row"><span style="color:#6c7fa6;">${i + 1}  </span><span class="ghost-dim">${escapeHtml(line)}</span></div>`;
+      }).join('');
+
+      elStage.innerHTML = `
+        <div style="color:#ffe066; font-weight:700; margin-bottom:10px;">${escapeHtml(activeSprint.ticket)}</div>
+        ${rows}
+        <div style="color:rgba(157,178,212,0.55); font-size:12px; margin-top:12px;">${escapeHtml(activeSprint.pushCmd)}  (locked)</div>
+      `;
+
+      if (lineIdx === 1 && !mochiShown && Math.random() < 0.45) {
+        mochiShown = true;
+        elInterrupt.classList.remove('hidden');
+      }
+    }
+
+    function enterPushStage() {
+      phase = 'push';
+      cursorT = 0;
+      cursorDir = 1;
+      elStageBadge.textContent = '2/2 · PUSH!';
+      elStageBadge.style.color = '#ffe066';
+      elTrack.style.opacity = '1';
+      elBarLabel.textContent = 'Press [SPACE] or click PUSH inside Cyan/Gold!';
+      elActionBtn.textContent = 'PUSH [SPACE]';
+      elActionBtn.style.backgroundColor = '#ffe066';
+      elActionBtn.style.color = '#0d0f21';
+      elMetaReadout.textContent = mochiBonus ? `Mochi: +$${mochiBonus}` : 'Ready to deploy';
+      elStatusMsg.textContent = 'Code typed! Now time [SPACE] to push to prod!';
+      updatePushZones();
+
+      const completed = activeSprint.lines.map((line, i) =>
+        `<div class="line-row"><span style="color:#6c7fa6;">${i + 1}  </span><span style="color:#5ef2b3;">${escapeHtml(line)}</span> <span style="color:#47f5ff;">✓</span></div>`
+      ).join('');
+      elStage.innerHTML = `
+        <div style="color:#ffe066; font-weight:700; margin-bottom:10px;">${escapeHtml(activeSprint.ticket)}</div>
+        ${completed}
+        <div style="color:#47f5ff; font-weight:700; margin-top:12px;">${escapeHtml(activeSprint.pushCmd)}  <span style="color:#ffe066;">← HIT [SPACE] TO PUSH!</span></div>
+      `;
+
+      lastTime = performance.now();
+      if (rafId) cancelAnimationFrame(rafId);
+      rafId = requestAnimationFrame(tick);
+    }
+
+    function finishSprint() {
+      if (rafId) cancelAnimationFrame(rafId);
+      rafId = null;
+      phase = 'summary';
+
+      const gig = GIGS[selectedGigKey];
+      const m = MOODS[moodIdx];
+      const cyanEnd = cyanStart + m.cyanW;
+      const goldStart = cyanStart + (m.cyanW - m.goldW) / 2;
+      const goldEnd = goldStart + m.goldW;
+
+      let tier, pushBonus, color, msg;
+      if (cursorT >= goldStart && cursorT <= goldEnd) {
+        tier = '10x DEV';
+        pushBonus = 60;
+        color = '#ffe066';
+        msg = pick(PUSH_OUTCOMES.gold);
+        elTerminal.classList.remove('shake');
+        void elTerminal.offsetWidth;
+        elTerminal.classList.add('shake');
+      } else if (cursorT >= cyanStart && cursorT <= cyanEnd) {
+        tier = 'SHIPPED';
+        pushBonus = 35;
+        color = '#47f5ff';
+        msg = pick(PUSH_OUTCOMES.cyan);
+      } else {
+        tier = 'HOTFIX';
+        pushBonus = 0;
+        color = '#ffc45c';
+        msg = pick(PUSH_OUTCOMES.miss);
+      }
+
+      const cleanTypeBonus = typos === 0 ? 25 : 0;
+      const flowBonus = (typos === 0 && pushBonus > 0) ? 50 : 0;
+      const total = gig.basePayout + pushBonus + cleanTypeBonus + mochiBonus + flowBonus;
+      wallet += total;
+      elWallet.textContent = '$' + wallet.toLocaleString();
+
+      elInterrupt.classList.add('hidden');
+      elCancelBtn.classList.add('hidden');
+      elActionBtn.textContent = 'SHIP ANOTHER';
+      elActionBtn.style.backgroundColor = flowBonus ? '#ffe066' : '#5ef2b3';
+      elActionBtn.style.color = '#0d0f21';
+      elStageBadge.textContent = flowBonus ? 'FLOW STATE!' : tier;
+      elStageBadge.style.color = color;
+      elBarLabel.textContent = 'Deploy receipt ready';
+      elMetaReadout.textContent = `Total: +$${total}`;
+
+      if (flowBonus) {
+        elTerminal.classList.add('flow-glow');
+        elTerminal.style.borderColor = '#ffe066';
+      }
+
+      elStage.innerHTML = `
+        <div style="color:${flowBonus ? '#ffe066' : color}; font-weight:700; font-size:15px;">&gt;&gt; ${tier}: ${escapeHtml(msg)}</div>
+        <div style="color:#9db2d4; margin-top:10px; font-size:13px;">
+          <div>  Base Gig: <span style="color:#e6eefc;">$${gig.basePayout}</span></div>
+          <div>  Push Timing (${tier}): <span style="color:${color};">+$${pushBonus}</span></div>
+          <div>  Typing (${typos} typo${typos === 1 ? '' : 's'}): <span style="color:${cleanTypeBonus ? '#5ef2b3' : '#9db2d4'};">+$${cleanTypeBonus}</span>${mochiBonus ? `  •  Mochi Commit: <span style="color:#ff4db2;">+$${mochiBonus}</span>` : ''}</div>
+          ${flowBonus ? `<div style="color:#ffe066; font-weight:700;">  FLOW STATE BONUS (clean type + clean push): +$${flowBonus}</div>` : ''}
+        </div>
+        <div style="margin-top:12px; padding-top:8px; border-top:1px solid #263259; display:flex; justify-content:space-between; font-weight:700;">
+          <span style="color:#9db2d4;">Total Earned</span>
+          <span style="color:#5ef2b3;">+$${total} (+${gig.rep} rep)</span>
+        </div>
+      `;
+      elStatusMsg.textContent = `Credited +$${total}. Press [ENTER] or click Ship Another to play again!`;
+    }
+
+    function startSprint() {
+      const gig = GIGS[selectedGigKey];
+      activeSprint = pick(gig.sprints);
+      phase = 'typing';
+      lineIdx = 0;
+      charIdx = 0;
+      typos = 0;
+      wrongFlash = false;
+      mochiBonus = 0;
+      mochiShown = false;
+      totalChars = activeSprint.lines.reduce((a, s) => a + s.length, 0);
+
+      elTerminal.classList.remove('flow-glow');
+      elTerminal.style.borderColor = '#5ef2b3';
+      elCancelBtn.classList.remove('hidden');
+      elActionBtn.textContent = 'SKIP TO PUSH';
+      elActionBtn.style.backgroundColor = '#1f2848';
+      elActionBtn.style.color = '#9db2d4';
+      elStatusMsg.textContent = exactTyping
+        ? 'Type directly on the terminal! Wrong keys never break your flow.'
+        : 'Mash any letter/space key to hacker-type the ghost code!';
+
+      renderTypingStage();
+      elHiddenInput.focus();
+    }
+
+    function cancelSprint() {
+      if (rafId) cancelAnimationFrame(rafId);
+      rafId = null;
+      phase = 'idle';
+      elStatusMsg.textContent = 'Sprint cancelled cleanly (no energy deducted).';
+      renderIdle();
+    }
+
+    function handleTypedChar(ch) {
+      if (phase !== 'typing') return;
+      const line = activeSprint.lines[lineIdx];
+      const expected = line[charIdx];
+      if (!exactTyping || ch === expected) {
+        wrongFlash = false;
+        charIdx += 1;
+        if (charIdx >= line.length) {
+          lineIdx += 1;
+          charIdx = 0;
+          if (lineIdx >= activeSprint.lines.length) {
+            enterPushStage();
+            return;
+          }
+        }
+        renderTypingStage();
+      } else {
+        typos += 1;
+        wrongFlash = true;
+        renderTypingStage();
+        setTimeout(() => {
+          wrongFlash = false;
+          if (phase === 'typing') renderTypingStage();
+        }, 160);
+      }
+    }
+
+    function tick(now) {
+      if (phase !== 'push') return;
+      const dt = Math.min(0.05, (now - lastTime) / 1000);
+      lastTime = now;
+      const m = MOODS[moodIdx];
+      const jitter = m.jitter ? (Math.random() - 0.5) * m.jitter : 0;
+      cursorT += cursorDir * m.speed * dt + jitter;
+      if (cursorT >= 1) { cursorT = 1; cursorDir = -1; }
+      if (cursorT <= 0) { cursorT = 0; cursorDir = 1; }
+      elCursor.style.left = `calc(${cursorT * 100}% - 4px)`;
+      rafId = requestAnimationFrame(tick);
+    }
+
+    elTerminal.addEventListener('click', () => {
+      if (phase === 'typing') elHiddenInput.focus();
+    });
+    elGigFreelance.addEventListener('click', () => {
+      selectedGigKey = 'freelance';
+      renderTopBar();
+      if (phase !== 'typing' && phase !== 'push') renderIdle();
+    });
+    elGigStartup.addEventListener('click', () => {
+      selectedGigKey = 'startup';
+      renderTopBar();
+      if (phase !== 'typing' && phase !== 'push') renderIdle();
+    });
+    elTypeMode.addEventListener('click', () => {
+      exactTyping = !exactTyping;
+      renderTopBar();
+      if (phase === 'typing') renderTypingStage();
+    });
+    elMoodBtn.addEventListener('click', () => {
+      moodIdx = (moodIdx + 1) % MOODS.length;
+      renderTopBar();
+      if (phase === 'idle') renderIdle();
+      if (phase === 'push') updatePushZones();
+    });
+    elInterruptBtn.addEventListener('click', () => {
+      mochiBonus = 25;
+      elInterrupt.classList.add('hidden');
+      elStatusMsg.textContent = 'Committed Mochi\'s "asdfghjkl;;" — best commit of the sprint (+$25)!';
+    });
+    elActionBtn.addEventListener('click', () => {
+      if (phase === 'typing') enterPushStage();
+      else if (phase === 'push') finishSprint();
+      else startSprint();
+    });
+    elCancelBtn.addEventListener('click', cancelSprint);
+
+    elHiddenInput.addEventListener('input', () => {
+      const val = elHiddenInput.value;
+      if (val && phase === 'typing') {
+        handleTypedChar(val[val.length - 1]);
+      }
+      elHiddenInput.value = '';
+    });
+
+    window.addEventListener('keydown', (e) => {
+      if (e.code === 'Escape' && (phase === 'typing' || phase === 'push')) {
+        e.preventDefault();
+        cancelSprint();
+        return;
+      }
+      if (phase === 'typing') {
+        if (e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey) {
+          e.preventDefault();
+          handleTypedChar(e.key);
+        } else if (e.code === 'Backspace') {
+          e.preventDefault();
+        }
+        return;
+      }
+      if (phase === 'push' && e.code === 'Space') {
+        e.preventDefault();
+        finishSprint();
+        return;
+      }
+      if ((phase === 'idle' || phase === 'summary') && (e.code === 'Enter' || e.code === 'Space')) {
+        e.preventDefault();
+        startSprint();
+      }
+    });
+
+    renderTopBar();
+    renderIdle();
+  </script>
+</body>
+</html>
