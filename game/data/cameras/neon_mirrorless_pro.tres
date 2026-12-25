@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="CameraResource" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://src/resources/camera_resource.gd" id="1_cam"]
+
+[resource]
+script = ExtResource("1_cam")
+id = &"neon_mirrorless_pro"
+display_name = "Neon Mirrorless Pro"
+description = "Night-beast full-frame body. Ultra-low grain, rock-steady IBIS, huge client payouts."
+price = 6500
+min_iso = 100
+max_iso = 6400
+default_iso = 800
+sensor_sensitivity = 1.15
+noise_factor = 0.14
+sway_amplitude = 1.8
+sway_speed = 1.4
+focus_sweet_width = 0.38
+payout_multiplier = 1.85

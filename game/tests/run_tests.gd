@@ -4,6 +4,7 @@ extends SceneTree
 
 const ActivityRes = preload("res://src/resources/activity_resource.gd")
 const QuestRes = preload("res://src/resources/quest_resource.gd")
+const CameraRes = preload("res://src/resources/camera_resource.gd")
 
 var _failures: int = 0
 var _passed: int = 0
@@ -31,6 +32,9 @@ func _run_all() -> void:
 	_test_coding_sprint_bonus()
 	_test_photo_quest_loop()
 	_test_galata_quest_loop()
+	_test_survival_and_day_cycle()
+	_test_camera_progression_and_physics()
+	_test_networking_tiers()
 	_test_ui_overlays_instantiate()
 	_test_save_and_load_roundtrip()
 
@@ -44,6 +48,9 @@ func _test_resources_load() -> void:
 	var quest := load("res://data/quests/ferry_cat_photo.tres") as QuestRes
 	var skyline_quest := load("res://data/quests/rooftop_skyline_photo.tres") as QuestRes
 	var apt_quest := load("res://data/quests/apartment_skyline_photo.tres") as QuestRes
+	var starter_cam := load("res://data/cameras/starter_potato_cam.tres") as CameraRes
+	var thrift_cam := load("res://data/cameras/thrift_film_35mm.tres") as CameraRes
+	var pro_cam := load("res://data/cameras/neon_mirrorless_pro.tres") as CameraRes
 	var apt_scene := load("res://scenes/apartment.tscn") as PackedScene
 	var main_scene := load("res://scenes/main.tscn") as PackedScene
 	var galata_scene := load("res://scenes/galata_rooftop.tscn") as PackedScene
@@ -52,6 +59,9 @@ func _test_resources_load() -> void:
 	_assert_true(quest != null and quest.required_subject_tag == &"istanbul_cat", "Ferry cat QuestResource loads")
 	_assert_true(skyline_quest != null and skyline_quest.required_subject_tag == &"galata_tower", "Galata skyline QuestResource loads")
 	_assert_true(apt_quest != null and apt_quest.required_subject_tag == &"cyber_skyline", "Apartment skyline QuestResource loads")
+	_assert_true(starter_cam != null and starter_cam.price == 0, "Starter beat-up CameraResource loads")
+	_assert_true(thrift_cam != null and thrift_cam.price == 1200, "Thrift 35mm CameraResource loads")
+	_assert_true(pro_cam != null and pro_cam.price == 6500, "Pro mirrorless CameraResource loads")
 	_assert_true(apt_scene != null, "Lofi Apartment scene PackedScene loads cleanly")
 	_assert_true(main_scene != null, "Main scene PackedScene loads cleanly")
 	_assert_true(galata_scene != null, "Galata Rooftop PackedScene loads cleanly")
@@ -116,6 +126,58 @@ func _test_galata_quest_loop() -> void:
 	_assert_true(int(gs.earnings_by_source.get("quests", 0)) == before_quests + 450, "Quest earnings breakdown includes $450 reward")
 
 
+func _test_survival_and_day_cycle() -> void:
+	var gs: Node = root.get_node("/root/GameState")
+	gs.day = 1
+	gs.hour = 20
+	gs.minute = 0
+	gs.health = 100
+	gs.hunger = 50
+	gs.money = 200
+	# 10 real seconds = 16 game minutes (15 min = 900s = 1440 min)
+	gs.tick_simulation(10.0)
+	_assert_true(gs.minute == 16, "15-min real-time day clock advances 16 game mins in 10s")
+	# Eating restores hunger & health and deducts cost
+	_assert_true(gs.eat_food(25, 10, 12, "Simit"), "eat_food succeeds with enough cash")
+	_assert_true(gs.hunger == 75 and gs.money == 188, "eat_food restores hunger and deducts $12")
+	# Fainting on 0 HP triggers recovery + clinic fee + next morning
+	gs.apply_health_damage(120, "Test danger")
+	_assert_true(gs.day == 2 and gs.hour == 9 and gs.health == 60, "Fainting advances to Day 2 09:00 and recovers HP to 60")
+	_assert_true(gs.money == 188 - gs.FAINT_FEE, "Fainting applies clinic fee")
+
+
+func _test_camera_progression_and_physics() -> void:
+	var gs: Node = root.get_node("/root/GameState")
+	gs.owned_cameras.clear()
+	gs.owned_cameras.append("starter_potato_cam")
+	gs.equipped_camera_id = "starter_potato_cam"
+	gs.money = 100
+	_assert_true(not gs.buy_or_equip_camera("thrift_film_35mm"), "Cannot buy Thrift 35mm without $1200")
+	gs.money = 1500
+	_assert_true(gs.buy_or_equip_camera("thrift_film_35mm"), "Buys and equips Thrift 35mm when affordable")
+	_assert_true(gs.equipped_camera_id == "thrift_film_35mm" and gs.money == 300, "Camera purchase deducts $1200 and equips")
+
+	var photo_script := load("res://src/activities/photography_system.gd") as GDScript
+	var photo_node := CanvasLayer.new()
+	photo_node.set_script(photo_script)
+	photo_node.set("target_focus", 0.6)
+	photo_node.set("focus_value", 0.6)
+	var cam: CameraRes = gs.get_equipped_camera()
+	var focus_s: float = photo_node.compute_focus_score(cam)
+	_assert_true(focus_s >= 0.99, "Manual focus lock scores 100% when dialed onto target distance")
+	photo_node.free()
+
+
+func _test_networking_tiers() -> void:
+	var gs: Node = root.get_node("/root/GameState")
+	gs.networking = 0
+	_assert_true(gs.get_networking_tier() == 0, "Networking starts at Tier 0")
+	gs.add_networking(25)
+	_assert_true(gs.get_networking_tier() == 1 and gs.get_networking_payout_multiplier() > 1.0, "Networking >=20 reaches Tier 1 with payout boost")
+	gs.add_networking(80)
+	_assert_true(gs.get_networking_tier() == 3, "Networking >=100 reaches Tier 3")
+
+
 func _test_ui_overlays_instantiate() -> void:
 	var phone_script := load("res://src/ui/phone_ui.gd") as GDScript
 	var coding_script := load("res://src/ui/coding_minigame.gd") as GDScript
@@ -123,7 +185,7 @@ func _test_ui_overlays_instantiate() -> void:
 	phone_node.set_script(phone_script)
 	var coding_node := CanvasLayer.new()
 	coding_node.set_script(coding_script)
-	_assert_true(phone_script != null and phone_node.has_method("_on_refresh_networking_feed"), "PhoneUI script loads and exposes feed refresh")
+	_assert_true(phone_script != null and phone_node.has_method("_refresh_shop"), "PhoneUI script loads and exposes shop refresh")
 	_assert_true(coding_script != null and coding_node.has_method("_submit_commit"), "CodingMinigame script loads and exposes commit handler")
 	phone_node.free()
 	coding_node.free()
@@ -133,15 +195,27 @@ func _test_save_and_load_roundtrip() -> void:
 	var gs: Node = root.get_node("/root/GameState")
 	var tmp_save: String = "user://test_roundtrip_save.json"
 	var expected_money: int = gs.money
+	var expected_health: int = gs.health
+	var expected_hunger: int = gs.hunger
+	var expected_net: int = gs.networking
+	var expected_cam: String = gs.equipped_camera_id
 	var expected_coding: int = int(gs.earnings_by_source.get("coding", 0))
 	var expected_photo: int = int(gs.earnings_by_source.get("photography", 0))
 	var expected_quests: int = int(gs.earnings_by_source.get("quests", 0))
 	var err: Error = gs.save_game(tmp_save)
 	_assert_true(err == OK, "JSON save writes cleanly")
 	gs.money = 0
+	gs.health = 1
+	gs.hunger = 1
+	gs.networking = 0
+	gs.equipped_camera_id = "starter_potato_cam"
 	gs.earnings_by_source = {"photography": 0, "coding": 0, "quests": 0}
 	var loaded: bool = gs.load_game(tmp_save)
 	_assert_true(loaded and gs.money == expected_money, "JSON load restores wallet and state")
+	_assert_true(
+		gs.health == expected_health and gs.hunger == expected_hunger and gs.networking == expected_net and gs.equipped_camera_id == expected_cam,
+		"JSON load restores health, hunger, networking, and equipped camera"
+	)
 	_assert_true(
 		int(gs.earnings_by_source.get("coding", -1)) == expected_coding
 		and int(gs.earnings_by_source.get("photography", -1)) == expected_photo

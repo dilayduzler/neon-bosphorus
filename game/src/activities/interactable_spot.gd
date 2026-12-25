@@ -45,13 +45,11 @@ func interact(_player: Node) -> void:
 				GameState.accept_quest(q)
 		Kind.ENERGY_REFILL:
 			if full_rest:
-				GameState.restore_energy(GameState.max_energy)
-				GameState.advance_minutes(360)
-				GameState.save_game()
+				GameState.sleep_to_next_day()
 			else:
 				GameState.restore_energy(35)
 				GameState.advance_minutes(15)
-			EventBus.toast_requested.emit(refill_message, Color(1.0, 0.77, 0.36))
+				EventBus.toast_requested.emit(refill_message, Color(1.0, 0.77, 0.36))
 		Kind.ZONE_PORTAL:
 			if not target_scene_path.is_empty():
 				EventBus.zone_change_requested.emit(target_scene_path, target_spawn_pos)

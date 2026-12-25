@@ -6,15 +6,23 @@ enum Tab {
 	ALBUM,
 	QUESTS,
 	GOAL,
+	SHOP,
 }
 
 const QuestRes = preload("res://src/resources/quest_resource.gd")
+const CameraRes = preload("res://src/resources/camera_resource.gd")
 const HERO_PORTRAIT: Texture2D = preload("res://assets/textures/portrait_hero.png")
 
 const QUEST_POOL: Array[String] = [
 	"res://data/quests/apartment_skyline_photo.tres",
 	"res://data/quests/ferry_cat_photo.tres",
 	"res://data/quests/rooftop_skyline_photo.tres",
+]
+
+const FOOD_ITEMS: Array[Dictionary] = [
+	{"label": "Street Simit", "cost": 12, "hunger": 22, "health": 4},
+	{"label": "Midnight Ramen", "cost": 18, "hunger": 40, "health": 10},
+	{"label": "Warm Meal Box", "cost": 35, "hunger": 65, "health": 25},
 ]
 
 var is_open: bool = false
@@ -29,6 +37,8 @@ var goal_view: Control
 var goal_summary: Label
 var goal_progress_bar: ProgressBar
 var goal_breakdown: Label
+var shop_view: Control
+var shop_list: VBoxContainer
 var tab_buttons: Array[Button] = []
 
 
@@ -40,6 +50,7 @@ func _ready() -> void:
 	EventBus.photo_captured.connect(_on_state_changed)
 	EventBus.quest_accepted.connect(_on_state_changed)
 	EventBus.quest_completed.connect(_on_state_changed)
+	EventBus.camera_equipped.connect(_on_state_changed)
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -67,6 +78,9 @@ func _unhandled_input(event: InputEvent) -> void:
 			get_viewport().set_input_as_handled()
 		elif key_ev.physical_keycode == KEY_3:
 			_switch_tab(Tab.GOAL)
+			get_viewport().set_input_as_handled()
+		elif key_ev.physical_keycode == KEY_4:
+			_switch_tab(Tab.SHOP)
 			get_viewport().set_input_as_handled()
 
 
@@ -128,7 +142,7 @@ func _build_ui() -> void:
 	tabs_row.add_theme_constant_override("separation", 6)
 	main_col.add_child(tabs_row)
 
-	var tab_titles: Array[String] = ["[1] Album", "[2] Quests", "[3] $1M Goal"]
+	var tab_titles: Array[String] = ["[1] Album", "[2] Quests", "[3] $1M", "[4] Shop"]
 	for i: int in range(tab_titles.size()):
 		var btn := Button.new()
 		btn.text = tab_titles[i]
@@ -221,6 +235,18 @@ func _build_ui() -> void:
 	save_btn.pressed.connect(func() -> void: GameState.save_game())
 	goal_col.add_child(save_btn)
 
+	# Tab 4: Shop (Food Delivery & Camera Upgrades)
+	var shop_scroll := ScrollContainer.new()
+	shop_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	shop_scroll.custom_minimum_size = Vector2(336, 180)
+	main_col.add_child(shop_scroll)
+	shop_view = shop_scroll
+
+	shop_list = VBoxContainer.new()
+	shop_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	shop_list.add_theme_constant_override("separation", 4)
+	shop_scroll.add_child(shop_list)
+
 	_switch_tab(Tab.ALBUM)
 
 
@@ -229,6 +255,7 @@ func _switch_tab(tab: Tab) -> void:
 	album_view.visible = tab == Tab.ALBUM
 	quests_view.visible = tab == Tab.QUESTS
 	goal_view.visible = tab == Tab.GOAL
+	shop_view.visible = tab == Tab.SHOP
 	for i: int in range(tab_buttons.size()):
 		tab_buttons[i].disabled = (i == int(tab))
 	if is_open:
@@ -244,6 +271,7 @@ func _refresh_all() -> void:
 	_refresh_album()
 	_refresh_quests()
 	_refresh_goal()
+	_refresh_shop()
 
 
 func _refresh_album() -> void:
@@ -345,9 +373,70 @@ func _refresh_goal() -> void:
 		+ "• Photography:  $%d\n" % photo_earn
 		+ "• Coding Gigs:  $%d\n" % code_earn
 		+ "• Side Quests:  $%d\n\n" % quest_earn
-		+ "Reputation: %d   •   Photos: %d   •   Day %d"
-		% [GameState.reputation, GameState.photo_album.size(), GameState.day]
+		+ "Net: %d (T%d, %.2fx)  •  Rep: %d  •  Day %d"
+		% [
+			GameState.networking,
+			GameState.get_networking_tier(),
+			GameState.get_networking_payout_multiplier(),
+			GameState.reputation,
+			GameState.day,
+		]
 	)
+
+
+func _refresh_shop() -> void:
+	for child: Node in shop_list.get_children():
+		child.queue_free()
+
+	var food_hdr := Label.new()
+	food_hdr.text = "LATE-NIGHT FOOD DELIVERY"
+	food_hdr.add_theme_font_size_override("font_size", 8)
+	food_hdr.add_theme_color_override("font_color", Color(1.0, 0.77, 0.36))
+	shop_list.add_child(food_hdr)
+
+	for item: Dictionary in FOOD_ITEMS:
+		var btn := Button.new()
+		btn.text = "%s ($%d)  +%d Food / +%d HP" % [
+			String(item["label"]),
+			int(item["cost"]),
+			int(item["hunger"]),
+			int(item["health"]),
+		]
+		btn.add_theme_font_size_override("font_size", 8)
+		btn.pressed.connect(func() -> void:
+			GameState.eat_food(int(item["hunger"]), int(item["health"]), int(item["cost"]), String(item["label"]))
+		)
+		shop_list.add_child(btn)
+
+	var cam_hdr := Label.new()
+	cam_hdr.text = "CAMERA GEAR & SECOND-HAND FINDS"
+	cam_hdr.add_theme_font_size_override("font_size", 8)
+	cam_hdr.add_theme_color_override("font_color", Color(0.28, 0.96, 1.0))
+	shop_list.add_child(cam_hdr)
+
+	for cam_id: String in GameState.CAMERA_CATALOG.keys():
+		var path: String = String(GameState.CAMERA_CATALOG[cam_id])
+		if not ResourceLoader.exists(path):
+			continue
+		var cam := load(path) as CameraRes
+		if cam == null:
+			continue
+		var owned: bool = GameState.owned_cameras.has(cam_id)
+		var equipped: bool = GameState.equipped_camera_id == cam_id
+		var btn := Button.new()
+		if equipped:
+			btn.text = "★ %s (Equipped • %.2fx)" % [cam.display_name, cam.payout_multiplier]
+			btn.disabled = true
+		elif owned:
+			btn.text = "Equip: %s (%.2fx)" % [cam.display_name, cam.payout_multiplier]
+		else:
+			btn.text = "Buy: %s ($%d • %.2fx)" % [cam.display_name, cam.price, cam.payout_multiplier]
+		btn.add_theme_font_size_override("font_size", 8)
+		btn.pressed.connect(func() -> void:
+			GameState.buy_or_equip_camera(cam_id)
+			_refresh_shop()
+		)
+		shop_list.add_child(btn)
 
 
 func _on_refresh_networking_feed() -> void:

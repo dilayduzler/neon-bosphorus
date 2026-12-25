@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="CameraResource" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://src/resources/camera_resource.gd" id="1_cam"]
+
+[resource]
+script = ExtResource("1_cam")
+id = &"starter_potato_cam"
+display_name = "Beat-Up Starter Cam"
+description = "Dark sensor, heavy grain, shaky hands, fussy focus. Gotta start somewhere."
+price = 0
+min_iso = 100
+max_iso = 1600
+default_iso = 200
+sensor_sensitivity = 0.55
+noise_factor = 0.80
+sway_amplitude = 10.0
+sway_speed = 2.4
+focus_sweet_width = 0.16
+payout_multiplier = 0.85
