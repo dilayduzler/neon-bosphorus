@@ -61,6 +61,9 @@ var owned_wardrobe_ids: Array[String] = [
 	"bottom_red_tartan_skirt",
 ]
 
+var coding_skill_xp: int = 0
+var coding_cooldown_remaining_mins: int = 0
+
 var active_quests: Dictionary = {}       # quest_id (String) -> Dictionary
 var completed_quests: Array[String] = []
 var photo_album: Array[Dictionary] = []  # [{id, subject_tag, score, payout, path, day}]
@@ -310,6 +313,8 @@ func buy_or_equip_camera(camera_id: String) -> bool:
 
 
 func advance_minutes(delta_minutes: int) -> void:
+	if coding_cooldown_remaining_mins > 0 and delta_minutes > 0:
+		coding_cooldown_remaining_mins = maxi(0, coding_cooldown_remaining_mins - delta_minutes)
 	var total: int = hour * 60 + minute + delta_minutes
 	while total >= 24 * 60:
 		total -= 24 * 60
@@ -347,6 +352,46 @@ func complete_activity(activity: ActivityRes) -> bool:
 	add_money(activity.base_payout, activity.display_name)
 	EventBus.activity_completed.emit(activity.id, activity.base_payout)
 	return true
+
+
+func get_coding_skill_level() -> int:
+	if coding_skill_xp >= 200:
+		return 5
+	elif coding_skill_xp >= 120:
+		return 4
+	elif coding_skill_xp >= 65:
+		return 3
+	elif coding_skill_xp >= 25:
+		return 2
+	return 1
+
+
+func complete_coding_sprint_v2(activity: ActivityRes, bonus_payout: int, failed: bool) -> int:
+	if activity == null:
+		return 0
+	if not spend_energy(activity.energy_cost):
+		return 0
+	advance_minutes(activity.duration_minutes)
+	var key: String = String(activity.id)
+	completed_activities[key] = int(completed_activities.get(key, 0)) + 1
+
+	var paid: int = 0
+	if failed:
+		# Dilay Option B: 35% kill-fee on missed git push, $0 bonus/rep, 90 min cooldown
+		paid = int(round(float(activity.base_payout) * 0.35))
+		coding_skill_xp += 5
+		coding_cooldown_remaining_mins = 90
+	else:
+		var skill_mult: float = 1.0 + float(get_coding_skill_level() - 1) * 0.08
+		paid = int(round(float(activity.base_payout + bonus_payout) * skill_mult))
+		reputation += activity.reputation_reward
+		coding_skill_xp += 20 if bonus_payout >= 80 else 12
+		coding_cooldown_remaining_mins = 60
+
+	_record_earning("coding", paid)
+	add_money(paid, activity.display_name + (" (Kill-Fee)" if failed else " (Shipped!)"))
+	EventBus.activity_completed.emit(activity.id, paid)
+	return paid
 
 
 func complete_coding_sprint(activity: ActivityRes, bonus_payout: int) -> bool:
@@ -482,6 +527,8 @@ func to_save_dict() -> Dictionary:
 		"equipped_camera_id": equipped_camera_id,
 		"appearance": appearance.duplicate(true),
 		"owned_wardrobe_ids": owned_wardrobe_ids.duplicate(),
+		"coding_skill_xp": coding_skill_xp,
+		"coding_cooldown_remaining_mins": coding_cooldown_remaining_mins,
 		"active_quests": active_quests.duplicate(true),
 		"completed_quests": completed_quests.duplicate(),
 		"photo_album": photo_album.duplicate(true),
@@ -527,6 +574,8 @@ func load_from_dict(data: Dictionary) -> bool:
 			var ws: String = String(wid)
 			if not owned_wardrobe_ids.has(ws):
 				owned_wardrobe_ids.append(ws)
+	coding_skill_xp = int(data.get("coding_skill_xp", 0))
+	coding_cooldown_remaining_mins = maxi(0, int(data.get("coding_cooldown_remaining_mins", 0)))
 
 	active_quests = Dictionary(data.get("active_quests", {})).duplicate(true)
 	completed_quests.clear()
