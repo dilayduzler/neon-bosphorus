@@ -100,6 +100,11 @@ var inventory: Array[Dictionary] = [
 	{"id": "mochi_treat", "qty": 2},
 	{"id": "usb_drive", "qty": 1},
 ]
+var npc_hearts: Dictionary = {
+	"mochi": 3,
+	"kaan": 1,
+	"barista": 1,
+}
 
 enum InputMode {
 	EXPLORE,
@@ -185,16 +190,29 @@ func _ensure_input_actions() -> void:
 		"camera_shutter": [KEY_SPACE],
 		"phone_toggle": [KEY_TAB, KEY_P],
 		"quick_save": [KEY_F5],
+		"wardrobe_toggle": [KEY_O],
+		"build_toggle": [KEY_B],
+		"rotate_item": [KEY_R],
+		"cancel_action": [KEY_ESCAPE],
+		"hub_toggle": [KEY_H],
+		"bag_toggle": [KEY_I],
+		"npc_toggle": [KEY_N],
+		"map_toggle": [KEY_M],
 	}
 	for action_name: String in bindings.keys():
 		if not InputMap.has_action(action_name):
 			InputMap.add_action(action_name)
 		var keys: Array = bindings[action_name]
 		for keycode: int in keys:
-			var ev := InputEventKey.new()
-			ev.physical_keycode = keycode as Key
-			if not InputMap.action_has_event(action_name, ev):
-				InputMap.action_add_event(action_name, ev)
+			var ev_phys := InputEventKey.new()
+			ev_phys.physical_keycode = keycode as Key
+			if not InputMap.action_has_event(action_name, ev_phys):
+				InputMap.action_add_event(action_name, ev_phys)
+			# Also bind logical keycode so Turkish-Q/F & non-US macOS layouts work seamlessly
+			var ev_log := InputEventKey.new()
+			ev_log.keycode = keycode as Key
+			if not InputMap.action_has_event(action_name, ev_log):
+				InputMap.action_add_event(action_name, ev_log)
 
 
 func add_money(amount: int, reason: String = "") -> void:
@@ -568,6 +586,7 @@ func to_save_dict() -> Dictionary:
 		"bag_slots": bag_slots,
 		"inventory": inventory.duplicate(true),
 		"photo_skill_xp": photo_skill_xp,
+		"npc_hearts": npc_hearts.duplicate(true),
 	}
 
 
@@ -670,10 +689,23 @@ func use_item(slot_index: int) -> bool:
 		EventBus.inventory_changed.emit()
 		return true
 	elif kind == "gift":
-		EventBus.toast_requested.emit("Save %s for Mochi! (WIP gift action)" % String(def.get("name", iid)), Color(1.0, 0.62, 0.80))
-		return false
+		return give_gift(iid, "mochi")
 	EventBus.toast_requested.emit("%s (WIP / key item)" % String(def.get("name", iid)), Color(0.60, 0.85, 1.0))
 	return false
+
+
+func give_gift(item_id: String, npc_id: String) -> bool:
+	if not npc_hearts.has(npc_id):
+		return false
+	if not remove_item(item_id, 1):
+		EventBus.toast_requested.emit("No %s in your Bag!" % item_id, Color(1.0, 0.45, 0.65))
+		return false
+	var cur: int = int(npc_hearts.get(npc_id, 0))
+	npc_hearts[npc_id] = clampi(cur + 1, 0, 5)
+	add_networking(5)
+	var item_label: String = String(Dictionary(ITEM_CATALOG.get(item_id, {})).get("name", item_id))
+	EventBus.toast_requested.emit("Gave %s to %s! (+1 Heart, +5 Net)" % [item_label, npc_id.capitalize()], Color(1.0, 0.62, 0.82))
+	return true
 
 
 func complete_photo_edit(match_pct: float) -> int:
@@ -762,6 +794,10 @@ func load_from_dict(data: Dictionary) -> bool:
 		room_layouts = {}
 	bag_slots = clampi(int(data.get("bag_slots", 8)), 8, 24)
 	photo_skill_xp = maxi(0, int(data.get("photo_skill_xp", 0)))
+	var saved_hearts: Variant = data.get("npc_hearts", null)
+	if saved_hearts is Dictionary:
+		for hk: Variant in (saved_hearts as Dictionary).keys():
+			npc_hearts[String(hk)] = clampi(int((saved_hearts as Dictionary)[hk]), 0, 5)
 	var saved_inv: Variant = data.get("inventory", null)
 	if saved_inv is Array:
 		inventory.clear()
