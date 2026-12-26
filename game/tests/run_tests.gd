@@ -205,6 +205,8 @@ func _test_paper_doll_and_wardrobe() -> void:
 	var doll_script := load("res://src/player/paper_doll.gd") as GDScript
 	var doll := Node2D.new()
 	doll.set_script(doll_script)
+	_assert_true(String(doll.get("BASE_SPRITE_DIR")).ends_with("sprites/new/"), "PaperDoll loads strictly from sprites/new/")
+	_assert_true(String(gs.appearance.get("accessory_body", "")) == "", "Default accessory_body empty until v4 AI regeneration")
 	doll._ready()
 	doll.call("set_facing_direction", 3) # UP / back view
 	var hair_back_sp: Sprite2D = doll.layers.get("hair_back", null) as Sprite2D

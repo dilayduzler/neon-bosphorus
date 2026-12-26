@@ -12,6 +12,8 @@ At the **beginning of every new session** (do **not** repeat this on every indiv
    - Check for any **file conflicts** or overlapping active branches (`git status`, `git branch -a`, `gh pr list`).
    - Check whether any **GitHub Issues** or **`NEXT_STEPS.md`** entries need updating before or after your session's work.
 3. **Respect design status tags:** Only implement specs in `docs/design/` marked `Status: READY_FOR_DEV` — ignore `DRAFT` docs waiting for review.
+4. **Kanban Board Ownership (Murat's job):** Updating the shared GitHub Kanban board (`https://github.com/users/dilayduzler/projects/1/views/1`) — dragging cards across columns and keeping board state synced with PRs/Issues — is **Murat's (and Murat's agent's) responsibility**. Dilay's remote agent posts Issue comments/labels only (token lacks `user.projectV2` scope).
+5. **Paper-Doll v4 Asset Isolation:** Never mix legacy sprites into `game/assets/paper_doll/sprites/new/`. Follow [`docs/art/paper_doll_v4/NEXT_GENERATION_INSTRUCTIONS.md`](docs/art/paper_doll_v4/NEXT_GENERATION_INSTRUCTIONS.md) when generating the remaining 23 AI 3-view turnarounds.
 
 ## 1. Non-Negotiable Technical Constraints
 - **Engine:** Godot **4.8-stable**, GDScript only (no C#).

@@ -7,7 +7,10 @@ extends Node2D
 ##   - eyes_iris (z=22): greyscale iris mask tinted by eye_color hex
 ## Direction-aware z-order: hair_back shifts from z=10 to z=65 on UP/back view.
 
-const BASE_SPRITE_DIR: String = "res://assets/paper_doll/sprites/"
+## Runtime loads ONLY from sprites/new/ (canonical v4 true 4-dir assets).
+## Older un-regenerated items are archived in sprites/legacy_ref/ (.gdignore)
+## for reference when generating future AI 3-view sheets — never mix them here.
+const BASE_SPRITE_DIR: String = "res://assets/paper_doll/sprites/new/"
 
 const SLOT_FOLDER: Dictionary = {
 	"hair_back": "hair_back",
