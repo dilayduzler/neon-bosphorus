@@ -1,16 +1,27 @@
 extends CanvasLayer
-## Crisp HD pixel HUD for Neon Bosphorus (640x360).
-## Shows Road to $1,000,000 progress, Zone/Day/Time, Survival/Networking,
-## Clickable Quick-Dock pixel buttons (Bag, Look, Skills, NPCs, Map, Phone),
-## VA-11 Hall-A style 96x96 Portrait Dialogue Box, and top-layer Toasts.
+## Crisp HD pixel HUD for Neon Bosphorus (640x360) — UI v3
+## - Bottom-center Stardew-style Inventory Hotbar (clickable live Bag slots!)
+## - Minimal, non-distracting vertical quick-link list tucked under wallet
+## - Clean world chrome hiding when Cyberpunk Phone Hub or Bosphorus OS is open
+## - Top-layer Toasts (layer 30) and VA-11 Hall-A style Dialogue Box
 
-const DOCK_ITEMS: Array[Dictionary] = [
-	{"tab": 0, "icon": "res://assets/ui/icons/tab_bag.png", "tip": "Bag [I]", "key": "I"},
-	{"tab": 1, "icon": "res://assets/ui/icons/tab_wardrobe.png", "tip": "Wardrobe / Look [O]", "key": "O"},
-	{"tab": 2, "icon": "res://assets/ui/icons/tab_skills.png", "tip": "Skills [H]", "key": "H"},
-	{"tab": 3, "icon": "res://assets/ui/icons/tab_npcs.png", "tip": "NPCs [N]", "key": "N"},
-	{"tab": 4, "icon": "res://assets/ui/icons/tab_map.png", "tip": "Map [M]", "key": "M"},
-	{"tab": 5, "icon": "res://assets/ui/icons/tab_phone.png", "tip": "Phone [TAB]", "key": "P"},
+const ITEM_ICON_PATHS: Dictionary = {
+	"simit": "res://assets/ui/items/item_simit.png",
+	"cay_cup": "res://assets/ui/items/item_cay_cup.png",
+	"midnight_ramen": "res://assets/ui/items/item_midnight_ramen.png",
+	"film_roll": "res://assets/ui/items/item_film_roll.png",
+	"mochi_treat": "res://assets/ui/items/item_mochi_treat.png",
+	"usb_drive": "res://assets/ui/items/item_usb_drive.png",
+}
+
+const PHONE_LINKS: Array[Dictionary] = [
+	{"tab": 0, "label": "Bag [I]"},
+	{"tab": 1, "label": "Look [O]"},
+	{"tab": 2, "label": "Skills [H]"},
+	{"tab": 3, "label": "NPCs [N]"},
+	{"tab": 4, "label": "Quests [Q]"},
+	{"tab": 5, "label": "Album"},
+	{"tab": 6, "label": "Map [M]"},
 ]
 
 var hud_chrome: Control
@@ -19,10 +30,12 @@ var money_label: Label
 var goal_bar: ProgressBar
 var stats_label: Label
 var quest_label: Label
-var hint_label: Label
+var hotbar_row: HBoxContainer
 var toast_label: Label
 var toast_panel: PanelContainer
 var toast_timer: float = 0.0
+var selected_hotbar_slot: int = 0
+var _item_tex: Dictionary = {}
 
 var dialogue_panel: PanelContainer
 var dialogue_portrait: TextureRect
@@ -34,6 +47,10 @@ var line_index: int = 0
 
 func _ready() -> void:
 	layer = 10
+	for k: String in ITEM_ICON_PATHS.keys():
+		var p: String = String(ITEM_ICON_PATHS[k])
+		if ResourceLoader.exists(p):
+			_item_tex[k] = load(p) as Texture2D
 	_build_hud()
 	EventBus.money_changed.connect(_on_money_changed)
 	EventBus.energy_changed.connect(_on_energy_changed)
@@ -43,6 +60,7 @@ func _ready() -> void:
 	EventBus.day_time_changed.connect(_on_day_time_changed)
 	EventBus.quest_accepted.connect(_on_quests_updated)
 	EventBus.quest_completed.connect(_on_quests_updated)
+	EventBus.inventory_changed.connect(_refresh_hotbar)
 	EventBus.toast_requested.connect(_show_toast)
 	EventBus.dialogue_requested.connect(_open_dialogue)
 	EventBus.input_mode_changed.connect(_on_input_mode_changed)
@@ -69,9 +87,9 @@ func _build_hud() -> void:
 	root.add_child(hud_chrome)
 
 	# Top-left: Road to $1M wallet card
-	var wallet_panel := _make_card(Color(0.06, 0.05, 0.14, 0.90), Color("#45f0ff"))
+	var wallet_panel := _make_card(Color(0.06, 0.05, 0.14, 0.88), Color("#45f0ff"))
 	wallet_panel.position = Vector2(10, 8)
-	wallet_panel.custom_minimum_size = Vector2(210, 32)
+	wallet_panel.custom_minimum_size = Vector2(206, 30)
 	hud_chrome.add_child(wallet_panel)
 
 	var wbox := VBoxContainer.new()
@@ -79,14 +97,14 @@ func _build_hud() -> void:
 	wallet_panel.add_child(wbox)
 
 	money_label = Label.new()
-	money_label.add_theme_font_size_override("font_size", 10)
+	money_label.add_theme_font_size_override("font_size", 9)
 	money_label.add_theme_color_override("font_color", Color("#5ef2b3"))
 	wbox.add_child(money_label)
 
 	goal_bar = ProgressBar.new()
 	goal_bar.max_value = 100.0
 	goal_bar.show_percentage = false
-	goal_bar.custom_minimum_size = Vector2(194, 5)
+	goal_bar.custom_minimum_size = Vector2(190, 4)
 	var bar_bg := StyleBoxFlat.new()
 	bar_bg.bg_color = Color("#18132e")
 	var bar_fill := StyleBoxFlat.new()
@@ -95,10 +113,45 @@ func _build_hud() -> void:
 	goal_bar.add_theme_stylebox_override("fill", bar_fill)
 	wbox.add_child(goal_bar)
 
+	# Minimal, non-distracting vertical phone link list (left margin, whisper-clean!)
+	var link_col := VBoxContainer.new()
+	link_col.position = Vector2(10, 42)
+	link_col.add_theme_constant_override("separation", 1)
+	hud_chrome.add_child(link_col)
+
+	for entry: Dictionary in PHONE_LINKS:
+		var lb := Button.new()
+		lb.text = "› " + String(entry["label"])
+		lb.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		lb.add_theme_font_size_override("font_size", 7)
+		var norm := StyleBoxFlat.new()
+		norm.bg_color = Color(0.05, 0.04, 0.13, 0.68)
+		norm.content_margin_left = 4
+		norm.content_margin_right = 6
+		norm.content_margin_top = 1
+		norm.content_margin_bottom = 1
+		var hov := StyleBoxFlat.new()
+		hov.bg_color = Color(0.18, 0.11, 0.34, 0.80)
+		hov.border_color = Color("#45f0ff")
+		hov.border_width_left = 2
+		hov.content_margin_left = 4
+		hov.content_margin_right = 6
+		hov.content_margin_top = 1
+		hov.content_margin_bottom = 1
+		lb.add_theme_stylebox_override("normal", norm)
+		lb.add_theme_stylebox_override("hover", hov)
+		lb.add_theme_stylebox_override("pressed", hov)
+		lb.add_theme_stylebox_override("focus", norm)
+		lb.add_theme_color_override("font_color", Color(0.84, 0.80, 0.96, 0.78))
+		lb.add_theme_color_override("font_hover_color", Color("#45f0ff"))
+		var target_tab: int = int(entry["tab"])
+		lb.pressed.connect(func() -> void: EventBus.hub_toggled.emit(target_tab))
+		link_col.add_child(lb)
+
 	# Top-right: Zone clock, survival & networking card
-	var stats_panel := _make_card(Color(0.06, 0.05, 0.14, 0.90), Color("#ff529d"))
-	stats_panel.position = Vector2(416, 8)
-	stats_panel.custom_minimum_size = Vector2(214, 32)
+	var stats_panel := _make_card(Color(0.06, 0.05, 0.14, 0.88), Color("#ff529d"))
+	stats_panel.position = Vector2(418, 8)
+	stats_panel.custom_minimum_size = Vector2(212, 30)
 	hud_chrome.add_child(stats_panel)
 
 	stats_label = Label.new()
@@ -106,90 +159,46 @@ func _build_hud() -> void:
 	stats_label.add_theme_color_override("font_color", Color("#fff4fc"))
 	stats_panel.add_child(stats_label)
 
-	# Bottom-left quest tracker pill
-	var quest_pill := _make_card(Color(0.06, 0.05, 0.14, 0.85), Color("#ffd166"))
-	quest_pill.position = Vector2(10, 312)
-	hud_chrome.add_child(quest_pill)
-
+	# Subtle bottom-left quest note (only shows when a quest is active or short hint)
 	quest_label = Label.new()
-	quest_label.add_theme_font_size_override("font_size", 8)
-	quest_label.add_theme_color_override("font_color", Color("#ffd166"))
-	quest_pill.add_child(quest_label)
+	quest_label.position = Vector2(10, 336)
+	quest_label.add_theme_font_size_override("font_size", 7)
+	quest_label.add_theme_color_override("font_color", Color(1.0, 0.82, 0.42, 0.85))
+	quest_label.add_theme_color_override("font_shadow_color", Color(0.02, 0.02, 0.06, 0.9))
+	quest_label.add_theme_constant_override("shadow_offset_y", 1)
+	hud_chrome.add_child(quest_label)
 
-	# Bottom-right CLICKABLE Quick-Dock (pixel icons for Bag / Look / Skills / NPCs / Map / Phone!)
-	var dock_card := PanelContainer.new()
-	dock_card.position = Vector2(422, 304)
-	var ds := StyleBoxFlat.new()
-	ds.bg_color = Color(0.09, 0.07, 0.20, 0.94)
-	ds.border_color = Color("#ff529d")
-	ds.set_border_width_all(1)
-	ds.content_margin_left = 4
-	ds.content_margin_right = 4
-	ds.content_margin_top = 3
-	ds.content_margin_bottom = 3
-	dock_card.add_theme_stylebox_override("panel", ds)
-	hud_chrome.add_child(dock_card)
+	# Bottom-center Stardew-style Live Inventory Hotbar (centered horizontally at x=320!)
+	var hotbar_panel := PanelContainer.new()
+	var hs := StyleBoxFlat.new()
+	hs.bg_color = Color(0.08, 0.06, 0.19, 0.92)
+	hs.border_color = Color("#ff529d")
+	hs.set_border_width_all(1)
+	hs.content_margin_left = 4
+	hs.content_margin_right = 4
+	hs.content_margin_top = 4
+	hs.content_margin_bottom = 4
+	hotbar_panel.add_theme_stylebox_override("panel", hs)
+	hotbar_panel.position = Vector2(190, 314)
+	hotbar_panel.size = Vector2(260, 38)
+	hud_chrome.add_child(hotbar_panel)
 
-	var dock_row := HBoxContainer.new()
-	dock_row.add_theme_constant_override("separation", 3)
-	dock_card.add_child(dock_row)
+	hotbar_row = HBoxContainer.new()
+	hotbar_row.add_theme_constant_override("separation", 3)
+	hotbar_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	hotbar_panel.add_child(hotbar_row)
 
-	for d: Dictionary in DOCK_ITEMS:
-		var btn := Button.new()
-		btn.custom_minimum_size = Vector2(31, 28)
-		btn.tooltip_text = String(d["tip"])
-		var b_norm := StyleBoxFlat.new()
-		b_norm.bg_color = Color("#241a42")
-		b_norm.border_color = Color("#704ca8")
-		b_norm.set_border_width_all(1)
-		var b_hov := StyleBoxFlat.new()
-		b_hov.bg_color = Color("#3e286b")
-		b_hov.border_color = Color("#45f0ff")
-		b_hov.set_border_width_all(1)
-		btn.add_theme_stylebox_override("normal", b_norm)
-		btn.add_theme_stylebox_override("hover", b_hov)
-		btn.add_theme_stylebox_override("pressed", b_hov)
-		btn.add_theme_stylebox_override("focus", b_hov)
-		var p: String = String(d["icon"])
-		if ResourceLoader.exists(p):
-			var ir := TextureRect.new()
-			ir.texture = load(p) as Texture2D
-			ir.position = Vector2(7, 2)
-			ir.size = Vector2(16, 16)
-			ir.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-			ir.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-			ir.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-			ir.mouse_filter = Control.MOUSE_FILTER_IGNORE
-			btn.add_child(ir)
-		var kl := Label.new()
-		kl.text = String(d["key"])
-		kl.position = Vector2(1, 16)
-		kl.size = Vector2(29, 11)
-		kl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		kl.add_theme_font_size_override("font_size", 6)
-		kl.add_theme_color_override("font_color", Color("#ffd166"))
-		kl.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		btn.add_child(kl)
-		var target_tab: int = int(d["tab"])
-		btn.pressed.connect(func() -> void: EventBus.hub_toggled.emit(target_tab))
-		dock_row.add_child(btn)
+	# Subtle bottom-right controls micro-hint
+	var micro_hint := Label.new()
+	micro_hint.position = Vector2(462, 336)
+	micro_hint.size = Vector2(168, 14)
+	micro_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	micro_hint.text = "[WASD] Move  [E] Use  [B] Move Obj  [C] Cam"
+	micro_hint.add_theme_font_size_override("font_size", 6)
+	micro_hint.add_theme_color_override("font_color", Color(0.76, 0.72, 0.90, 0.75))
+	hud_chrome.add_child(micro_hint)
 
-	# Bottom bar: compact controls hint
-	var hint_bg := ColorRect.new()
-	hint_bg.position = Vector2(0, 340)
-	hint_bg.size = Vector2(640, 20)
-	hint_bg.color = Color(0.04, 0.03, 0.10, 0.80)
-	hint_bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	hud_chrome.add_child(hint_bg)
-
-	hint_label = Label.new()
-	hint_label.position = Vector2(12, 343)
-	hint_label.text = "[WASD] Move  [E] Use  [B] Arrange  [C] Camera   •   Click icons → Bag [I] / Look [O] / Hub [H] / NPCs [N] / Map [M]"
-	hint_label.add_theme_font_size_override("font_size", 8)
-	hint_label.add_theme_color_override("font_color", Color(0.86, 0.88, 0.98, 0.95))
-	hud_chrome.add_child(hint_label)
-
-	# Separate high-layer Toast Banner so feedback shows cleanly ABOVE HubUI & PCDesktopUI!
+	# High-layer Toast Banner (layer 30 so feedback shows cleanly over Phone & PC OS)
 	toast_layer = CanvasLayer.new()
 	toast_layer.layer = 30
 	add_child(toast_layer)
@@ -248,6 +257,66 @@ func _build_hud() -> void:
 	dcol.add_child(cont_lbl)
 
 
+func _refresh_hotbar() -> void:
+	if hotbar_row == null:
+		return
+	for c: Node in hotbar_row.get_children():
+		c.queue_free()
+	var shown: int = 8
+	for i: int in range(shown):
+		var slot := Button.new()
+		slot.custom_minimum_size = Vector2(28, 28)
+		var is_sel: bool = (i == selected_hotbar_slot)
+		var st := StyleBoxFlat.new()
+		st.bg_color = Color("#34245e") if is_sel else Color("#1c1438")
+		st.border_color = Color("#45f0ff") if is_sel else Color("#5e438f")
+		st.set_border_width_all(2 if is_sel else 1)
+		slot.add_theme_stylebox_override("normal", st)
+		slot.add_theme_stylebox_override("hover", st)
+		slot.add_theme_stylebox_override("pressed", st)
+		slot.add_theme_stylebox_override("focus", st)
+
+		if i < GameState.inventory.size():
+			var entry: Dictionary = GameState.inventory[i]
+			var iid: String = String(entry.get("id", ""))
+			var qty: int = int(entry.get("qty", 1))
+			var tex: Texture2D = _item_tex.get(iid, null) as Texture2D
+			if tex != null:
+				var ir := TextureRect.new()
+				ir.texture = tex
+				ir.position = Vector2(5, 5)
+				ir.size = Vector2(18, 18)
+				ir.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+				ir.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+				ir.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+				ir.mouse_filter = Control.MOUSE_FILTER_IGNORE
+				slot.add_child(ir)
+			if qty > 1:
+				var ql := Label.new()
+				ql.text = str(qty)
+				ql.position = Vector2(13, 15)
+				ql.size = Vector2(13, 11)
+				ql.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+				ql.add_theme_font_size_override("font_size", 7)
+				ql.add_theme_color_override("font_color", Color("#ffd166"))
+				ql.add_theme_color_override("font_shadow_color", Color.BLACK)
+				ql.add_theme_constant_override("shadow_offset_x", 1)
+				ql.add_theme_constant_override("shadow_offset_y", 1)
+				ql.mouse_filter = Control.MOUSE_FILTER_IGNORE
+				slot.add_child(ql)
+			var def: Dictionary = Dictionary(GameState.ITEM_CATALOG.get(iid, {}))
+			slot.tooltip_text = "%s (x%d) — Click to use/inspect" % [String(def.get("name", iid)), qty]
+		var idx: int = i
+		slot.pressed.connect(func() -> void:
+			if selected_hotbar_slot == idx and idx < GameState.inventory.size():
+				GameState.use_item(idx)
+			else:
+				selected_hotbar_slot = idx
+				_refresh_hotbar()
+		)
+		hotbar_row.add_child(slot)
+
+
 func _make_card(bg: Color, border: Color) -> PanelContainer:
 	var panel := PanelContainer.new()
 	var style := StyleBoxFlat.new()
@@ -290,6 +359,7 @@ func _refresh_all() -> void:
 	_on_energy_changed(GameState.energy, GameState.max_energy)
 	_on_day_time_changed(GameState.day, GameState.hour, GameState.minute)
 	_refresh_quest_label()
+	_refresh_hotbar()
 
 
 func _on_money_changed(new_total: int, _delta: int) -> void:
@@ -347,11 +417,11 @@ func _on_quests_updated(_a: Variant = null, _b: Variant = null) -> void:
 
 func _refresh_quest_label() -> void:
 	if GameState.active_quests.is_empty():
-		quest_label.text = "Walk to PC desk [E] or click icons →"
+		quest_label.text = "PC Desk [E] • Click slot twice to use"
 	else:
 		var first_key: String = String(GameState.active_quests.keys()[0])
 		var q: Dictionary = GameState.active_quests[first_key]
-		quest_label.text = "Quest: %s ($%d)" % [String(q.get("title", "")), int(q.get("reward_money", 0))]
+		quest_label.text = "★ %s ($%d)" % [String(q.get("title", "")), int(q.get("reward_money", 0))]
 
 
 func _show_toast(message: String, accent_color: Color) -> void:
