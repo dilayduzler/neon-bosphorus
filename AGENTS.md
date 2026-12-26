@@ -12,8 +12,8 @@ At the **beginning of every new session** (do **not** repeat this on every indiv
    - Check for any **file conflicts** or overlapping active branches (`git status`, `git branch -a`, `gh pr list`).
    - Check whether any **GitHub Issues** or **`NEXT_STEPS.md`** entries need updating before or after your session's work.
 3. **Respect design status tags:** Only implement specs in `docs/design/` marked `Status: READY_FOR_DEV` — ignore `DRAFT` docs waiting for review.
-4. **Kanban Board Ownership (Murat's job):** Updating the shared GitHub Kanban board (`https://github.com/users/dilayduzler/projects/1/views/1`) — dragging cards across columns and keeping board state synced with PRs/Issues — is **Murat's (and Murat's agent's) responsibility**. Dilay's remote agent posts Issue comments/labels only (token lacks `user.projectV2` scope).
-5. **Paper-Doll v4 Asset Isolation:** Never mix legacy sprites into `game/assets/paper_doll/sprites/new/`. Follow [`docs/art/paper_doll_v4/NEXT_GENERATION_INSTRUCTIONS.md`](docs/art/paper_doll_v4/NEXT_GENERATION_INSTRUCTIONS.md) when generating the remaining 23 AI 3-view turnarounds.
+4. **Tracking & Notion Sync (Murat's job):** Task tracking moved from GitHub Kanban to the Notion page **`Neon Bosphorus — Dev Hub`**. Keeping Notion updated is **Murat's (and Murat's agent's) responsibility**. *(Current blocker 2026-12-26: Dilay's `Notion MCP` cannot see the page yet despite being connected to `Dilay's Notion`, so Dilay's agent logs all updates & TODOs directly in [`NEXT_STEPS.md`](NEXT_STEPS.md) and GitHub Issue comments for Murat's agent to sync.)*
+5. **Paper-Doll v4 Asset Isolation:** Never mix legacy sprites into `game/assets/paper_doll/sprites/new/`. Follow [`docs/art/paper_doll_v4/NEXT_GENERATION_INSTRUCTIONS.md`](docs/art/paper_doll_v4/NEXT_GENERATION_INSTRUCTIONS.md) when generating the remaining **11/36** AI 3-view turnarounds (25/36 already live).
 
 ## 1. Non-Negotiable Technical Constraints
 - **Engine:** Godot **4.8-stable**, GDScript only (no C#).
