@@ -301,7 +301,7 @@
         "punk_vkei",
         "updo"
       ],
-      "price_usd": 65,
+      "price_usd": 0,
       "path": "sprites/hair/hair_goth_updo.png",
       "view_status": "front_standalone_png",
       "status": "new_v4"
@@ -316,7 +316,7 @@
         "street_vkei",
         "cyberpunk"
       ],
-      "price_usd": 80,
+      "price_usd": 0,
       "path": "sprites/hair/hair_vkei_wolfcut.png",
       "view_status": "front_standalone_png",
       "status": "new_v4"
@@ -330,7 +330,7 @@
       "style_tags": [
         "goth_lolita"
       ],
-      "price_usd": 75,
+      "price_usd": 0,
       "path": "sprites/hair/hair_hime_cut.png",
       "view_status": "front_standalone_png",
       "status": "new_v4"
@@ -360,7 +360,7 @@
         "male_vkei",
         "punk_vkei"
       ],
-      "price_usd": 70,
+      "price_usd": 0,
       "path": "sprites/hair/hair_punk_crimson_mullet.png",
       "view_status": "front_standalone_png",
       "status": "new_v4"
@@ -375,7 +375,7 @@
         "male_vkei",
         "cyberpunk"
       ],
-      "price_usd": 85,
+      "price_usd": 0,
       "path": "sprites/hair/hair_cyber_curtain_cyan.png",
       "view_status": "front_standalone_png",
       "status": "new_v4"
@@ -390,7 +390,7 @@
         "male_vkei",
         "updo"
       ],
-      "price_usd": 90,
+      "price_usd": 0,
       "path": "sprites/hair/hair_ash_half_ponytail.png",
       "view_status": "front_standalone_png",
       "status": "new_v4"
@@ -418,7 +418,7 @@
         "goth_lolita",
         "romantic"
       ],
-      "price_usd": 140,
+      "price_usd": 0,
       "path": "sprites/tops/top_goth_lace_blouse.png",
       "view_status": "front_standalone_png",
       "status": "new_v4"
@@ -432,7 +432,7 @@
         "punk_vkei",
         "cozy"
       ],
-      "price_usd": 95,
+      "price_usd": 0,
       "path": "sprites/tops/top_striped_punk_knit.png",
       "view_status": "front_standalone_png",
       "status": "new_v4"
@@ -446,7 +446,7 @@
         "vkei",
         "goth_lolita"
       ],
-      "price_usd": 160,
+      "price_usd": 0,
       "path": "sprites/tops/top_goth_vest_shirt.png",
       "view_status": "front_standalone_png",
       "status": "new_v4"
@@ -460,7 +460,7 @@
         "cozy",
         "cyberpunk"
       ],
-      "price_usd": 75,
+      "price_usd": 0,
       "path": "sprites/tops/top_lofi_cyber_hoodie.png",
       "view_status": "front_standalone_png",
       "status": "new_v4"
@@ -474,7 +474,7 @@
         "punk_vkei",
         "concert"
       ],
-      "price_usd": 110,
+      "price_usd": 0,
       "path": "sprites/tops/top_fishnet_punk_tank.png",
       "view_status": "front_standalone_png",
       "status": "new_v4"
@@ -488,7 +488,7 @@
         "street_vkei",
         "high_fashion"
       ],
-      "price_usd": 240,
+      "price_usd": 0,
       "path": "sprites/tops/top_vkei_belted_trench.png",
       "view_status": "front_standalone_png",
       "status": "new_v4"
@@ -502,7 +502,7 @@
         "grunge",
         "cozy"
       ],
-      "price_usd": 115,
+      "price_usd": 0,
       "path": "sprites/tops/top_grunge_chain_cardigan.png",
       "view_status": "front_standalone_png",
       "status": "new_v4"
@@ -515,7 +515,7 @@
       "style_tags": [
         "punk_vkei"
       ],
-      "price_usd": 110,
+      "price_usd": 0,
       "path": "sprites/bottoms/bottom_red_tartan_skirt.png",
       "view_status": "front_standalone_png",
       "status": "new_v4"
@@ -528,7 +528,7 @@
       "style_tags": [
         "street_vkei"
       ],
-      "price_usd": 150,
+      "price_usd": 0,
       "path": "sprites/bottoms/bottom_ruffle_skirt_pants.png",
       "view_status": "front_standalone_png",
       "status": "new_v4"
@@ -542,7 +542,7 @@
         "street_vkei",
         "grunge"
       ],
-      "price_usd": 120,
+      "price_usd": 0,
       "path": "sprites/bottoms/bottom_grunge_cargos.png",
       "view_status": "front_standalone_png",
       "status": "new_v4"
@@ -555,7 +555,7 @@
       "style_tags": [
         "goth_lolita"
       ],
-      "price_usd": 105,
+      "price_usd": 0,
       "path": "sprites/bottoms/bottom_black_tiered_skirt.png",
       "view_status": "front_standalone_png",
       "status": "new_v4"
@@ -583,7 +583,7 @@
         "cyberpunk",
         "street_vkei"
       ],
-      "price_usd": 175,
+      "price_usd": 0,
       "path": "sprites/bottoms/bottom_cyber_bondage_pants.png",
       "view_status": "front_standalone_png",
       "status": "new_v4"
@@ -596,7 +596,7 @@
       "style_tags": [
         "punk_vkei"
       ],
-      "price_usd": 95,
+      "price_usd": 0,
       "path": "sprites/bottoms/bottom_striped_tights_shorts.png",
       "view_status": "front_standalone_png",
       "status": "legacy_pending_v4"
@@ -609,7 +609,7 @@
       "style_tags": [
         "goth_lolita"
       ],
-      "price_usd": 125,
+      "price_usd": 0,
       "path": "sprites/bottoms/bottom_dagger_tights_shorts.png",
       "view_status": "front_standalone_png",
       "status": "new_v4"
@@ -637,7 +637,7 @@
         "street_vkei",
         "grunge"
       ],
-      "price_usd": 145,
+      "price_usd": 0,
       "path": "sprites/footwear/shoes_tall_buckled_boots.png",
       "view_status": "front_standalone_png",
       "status": "legacy_pending_v4"
@@ -664,7 +664,7 @@
       "style_tags": [
         "goth_lolita"
       ],
-      "price_usd": 85,
+      "price_usd": 0,
       "path": "sprites/headwear/hat_goth_headdress.png",
       "view_status": "front_standalone_png",
       "status": "legacy_pending_v4"
@@ -678,7 +678,7 @@
         "punk_vkei",
         "cozy"
       ],
-      "price_usd": 55,
+      "price_usd": 0,
       "path": "sprites/headwear/hat_spiked_punk_beanie.png",
       "view_status": "front_standalone_png",
       "status": "legacy_pending_v4"
@@ -692,7 +692,7 @@
         "cozy",
         "cyberpunk"
       ],
-      "price_usd": 120,
+      "price_usd": 0,
       "path": "sprites/headwear/hat_lofi_headphones.png",
       "view_status": "front_standalone_png",
       "status": "legacy_pending_v4"
@@ -705,7 +705,7 @@
       "style_tags": [
         "punk_vkei"
       ],
-      "price_usd": 45,
+      "price_usd": 0,
       "path": "sprites/gloves/gloves_fingerless_studded.png",
       "view_status": "front_standalone_png",
       "status": "legacy_pending_v4"
@@ -733,7 +733,7 @@
         "photography",
         "upgrade"
       ],
-      "price_usd": 2400,
+      "price_usd": 0,
       "path": "sprites/accessories/acc_pro_neon_camera.png",
       "view_status": "front_standalone_png",
       "status": "legacy_pending_v4"
@@ -747,7 +747,7 @@
         "punk_vkei",
         "goth_lolita"
       ],
-      "price_usd": 130,
+      "price_usd": 0,
       "path": "sprites/accessories/acc_goth_star_bag.png",
       "view_status": "front_standalone_png",
       "status": "legacy_pending_v4"
@@ -760,7 +760,7 @@
       "style_tags": [
         "punk_vkei"
       ],
-      "price_usd": 60,
+      "price_usd": 0,
       "path": "sprites/accessories/acc_padlock_cross_choker.png",
       "view_status": "front_standalone_png",
       "status": "legacy_pending_v4"
@@ -774,7 +774,7 @@
         "goth_lolita",
         "rain"
       ],
-      "price_usd": 155,
+      "price_usd": 0,
       "path": "sprites/accessories/acc_goth_lace_parasol.png",
       "view_status": "front_standalone_png",
       "status": "legacy_pending_v4"

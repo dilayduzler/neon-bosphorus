@@ -96,6 +96,46 @@ var match_bar: ProgressBar
 var est_lbl: Label
 var _tex: Dictionary = {}
 
+# Inline Coding Sprint v2 state (runs directly inside TERMINAL CRT window!)
+const FREELANCE_GIGS: Array[Dictionary] = [
+	{"ticket": "TICKET #104: client says 'make the logo pop'", "lines": ["print(\"hello world\")", "if vibes == \"mid\": vibes = \"neon\""], "push_cmd": "$ git push --force origin main"},
+	{"ticket": "PR #44: rename 'data' -> 'data2' (0 tests)", "lines": ["print(\"fixed bug\") # trust me", "LGTM! squash merge"], "push_cmd": "$ npm run ship-and-pray"},
+	{"ticket": "TICKET #207: center a div before sunrise", "lines": ["display: please-center;", "print(\"works on my machine\")"], "push_cmd": "$ git push --no-verify origin main"},
+]
+const AI_GIGS: Array[Dictionary] = [
+	{"ticket": "KAAN: 'add AI to the navbar before pitch'", "lines": ["title = \"App (AI-Powered)\"", "sleep(3) # feels enterprise"], "push_cmd": "$ python neural_core_v4.py --demo"},
+	{"ticket": "PR #404: replace if-statement with LLM prompt", "lines": ["ask_llm(\"what is 2 + 2?\")", "LGTM! scales to 1B users"], "push_cmd": "$ git commit -m \"final tweaks lol\""},
+	{"ticket": "DEMO DAY: VC staring at your terminal...", "lines": ["hardcoded_backup = True", "print(\"calibrating neon tensors\")"], "push_cmd": "$ deploy --friday-23:58"},
+]
+const TERM_BAR_W: float = 382.0
+
+enum CodingPhase { IDLE, TYPING, PUSH, RECEIPT }
+var coding_phase: CodingPhase = CodingPhase.IDLE
+var coding_activity: ActivityRes = null
+var coding_gig: Dictionary = {}
+var coding_line_idx: int = 0
+var coding_typed_len: int = 0
+var coding_typos: int = 0
+var coding_typo_flash: float = 0.0
+var coding_any_key: bool = true
+var coding_mochi_avail: bool = false
+var coding_mochi_bonus: int = 0
+var coding_cursor_t: float = 0.0
+var coding_cursor_dir: float = 1.0
+var coding_cursor_speed: float = 1.05
+var coding_cyan_w: float = 0.24
+var coding_gold_w: float = 0.075
+var coding_jitter: float = 0.0
+
+var term_code_lbl: RichTextLabel
+var term_mochi_lbl: Label
+var term_feedback_lbl: Label
+var term_hint_lbl: Label
+var term_bar_wrap: Control
+var term_cyan_zone: ColorRect
+var term_gold_zone: ColorRect
+var term_cursor: ColorRect
+
 
 func _ready() -> void:
 	layer = 21
@@ -120,8 +160,69 @@ func _preload_tex() -> void:
 			_tex["i_" + k] = load(p) as Texture2D
 
 
+func _process(delta: float) -> void:
+	if not root_ctrl.visible or coding_phase == CodingPhase.IDLE:
+		return
+	if coding_typo_flash > 0.0:
+		coding_typo_flash = maxf(0.0, coding_typo_flash - delta)
+		if coding_phase == CodingPhase.TYPING:
+			_refresh_term_code()
+	if coding_phase == CodingPhase.PUSH and term_cursor != null:
+		coding_cursor_t += coding_cursor_dir * coding_cursor_speed * delta
+		if coding_cursor_t >= 1.0:
+			coding_cursor_t = 1.0
+			coding_cursor_dir = -1.0
+		elif coding_cursor_t <= 0.0:
+			coding_cursor_t = 0.0
+			coding_cursor_dir = 1.0
+		var j: float = randf_range(-coding_jitter, coding_jitter) if coding_jitter > 0.0 else 0.0
+		var vt: float = clampf(coding_cursor_t + j, 0.0, 1.0)
+		term_cursor.position.x = vt * (TERM_BAR_W - term_cursor.size.x)
+
+
 func _unhandled_input(event: InputEvent) -> void:
 	if not root_ctrl.visible:
+		return
+	if coding_phase != CodingPhase.IDLE and event is InputEventKey:
+		var ke := event as InputEventKey
+		if ke.pressed and not ke.echo:
+			var k: Key = ke.keycode if ke.keycode != KEY_NONE else ke.physical_keycode
+			if k == KEY_ESCAPE:
+				coding_phase = CodingPhase.IDLE
+				_open_terminal()
+				get_viewport().set_input_as_handled()
+				return
+			if coding_phase == CodingPhase.RECEIPT:
+				if k == KEY_SPACE or k == KEY_ENTER:
+					coding_phase = CodingPhase.IDLE
+					_open_terminal()
+					get_viewport().set_input_as_handled()
+				return
+			if k == KEY_F2 and coding_phase == CodingPhase.TYPING:
+				coding_any_key = not coding_any_key
+				if term_hint_lbl != null:
+					term_hint_lbl.text = "Mode: %s [F2]   [ESC] Back" % ("Any Key" if coding_any_key else "Exact")
+				get_viewport().set_input_as_handled()
+				return
+			if coding_mochi_avail and k == KEY_E:
+				coding_mochi_avail = false
+				coding_mochi_bonus = 25
+				if term_mochi_lbl != null:
+					term_mochi_lbl.visible = false
+				if term_feedback_lbl != null:
+					term_feedback_lbl.text = "Mochi committed purr-fect code! +$25 bonus!"
+				get_viewport().set_input_as_handled()
+				return
+			if coding_phase == CodingPhase.TYPING:
+				if ke.unicode >= 32 and ke.unicode <= 126:
+					_handle_term_char(char(ke.unicode))
+					get_viewport().set_input_as_handled()
+				return
+			elif coding_phase == CodingPhase.PUSH:
+				if k == KEY_SPACE or k == KEY_ENTER:
+					_submit_term_commit()
+					get_viewport().set_input_as_handled()
+				return
 		return
 	if event.is_action_pressed("ui_cancel"):
 		if start_menu.visible:
@@ -135,6 +236,7 @@ func _unhandled_input(event: InputEvent) -> void:
 
 func _set_open(open: bool) -> void:
 	root_ctrl.visible = open
+	coding_phase = CodingPhase.IDLE
 	if open:
 		GameState.set_input_mode(GameState.InputMode.PC_DESKTOP)
 		app_window.visible = false
@@ -536,16 +638,18 @@ func _open_app(title_text: String, short_name: String) -> void:
 
 
 func _close_app() -> void:
+	coding_phase = CodingPhase.IDLE
 	app_window.visible = false
 	active_app_pill.visible = false
 	active_app_name = ""
 
 
 # ---------------------------------------------------------------------------
-# APP 1: TERMINAL — Coding Sprint v2 Launcher Console
+# APP 1: TERMINAL — Coding Sprint v2 Runs DIRECTLY Inside This Window!
 # ---------------------------------------------------------------------------
 
 func _open_terminal() -> void:
+	coding_phase = CodingPhase.IDLE
 	_open_app("TERMINAL // DEV WORKSTATION", "TERMINAL")
 	var lv: int = GameState.get_coding_skill_level()
 	var cd: int = GameState.coding_cooldown_remaining_mins
@@ -574,11 +678,184 @@ func _open_terminal() -> void:
 		gb.custom_minimum_size = Vector2(0, 30)
 		gb.add_theme_font_size_override("font_size", 8)
 		_style_btn(gb, Color("#1b333a"), COL_MINT, COL_MINT, 1)
-		gb.pressed.connect(func() -> void:
-			_set_open(false)
-			EventBus.coding_minigame_requested.emit(act)
-		)
+		gb.pressed.connect(func() -> void: _start_term_sprint(act))
 		app_body.add_child(gb)
+
+
+func _start_term_sprint(activity: ActivityRes) -> void:
+	if activity == null:
+		return
+	if GameState.coding_cooldown_remaining_mins > 0:
+		EventBus.toast_requested.emit(
+			"Brain cooldown: wait %d game min before coding again!" % GameState.coding_cooldown_remaining_mins,
+			COL_GOLD
+		)
+		return
+	if GameState.energy < activity.energy_cost:
+		EventBus.toast_requested.emit(
+			"Too tired (%d/%d EN)! Rest or eat from Bag." % [GameState.energy, activity.energy_cost],
+			COL_PINK
+		)
+		return
+	if get_viewport() != null:
+		get_viewport().gui_release_focus()
+
+	coding_activity = activity
+	var pool: Array[Dictionary] = AI_GIGS if String(activity.id) == "ai_prototype_gig" else FREELANCE_GIGS
+	coding_gig = pool[randi() % pool.size()]
+	coding_line_idx = 0
+	coding_typed_len = 0
+	coding_typos = 0
+	coding_typo_flash = 0.0
+	coding_mochi_avail = false
+	coding_mochi_bonus = 0
+	coding_cursor_t = 0.0
+	coding_cursor_dir = 1.0
+	coding_phase = CodingPhase.TYPING
+
+	var lv: int = GameState.get_coding_skill_level()
+	var sb: float = float(lv - 1) * 0.025
+	if GameState.energy < 30:
+		coding_cyan_w = 0.19 + sb
+		coding_gold_w = 0.055 + sb * 0.4
+		coding_cursor_speed = maxf(0.85, 1.25 - float(lv - 1) * 0.05)
+		coding_jitter = 0.012
+	else:
+		coding_cyan_w = 0.24 + sb
+		coding_gold_w = 0.075 + sb * 0.4
+		coding_cursor_speed = maxf(0.80, 1.05 - float(lv - 1) * 0.05)
+		coding_jitter = 0.0
+
+	_open_app("TERMINAL // %s (LV.%d)" % [activity.display_name.to_upper(), lv], "TERMINAL")
+
+	var console := PanelContainer.new()
+	console.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	console.add_theme_stylebox_override("panel", _box(Color("#0c0819"), COL_MINT, 1, 10, 8))
+	app_body.add_child(console)
+
+	var cv := VBoxContainer.new()
+	cv.add_theme_constant_override("separation", 8)
+	console.add_child(cv)
+
+	cv.add_child(_lbl("> " + String(coding_gig["ticket"]), 8, COL_CYAN))
+
+	term_code_lbl = RichTextLabel.new()
+	term_code_lbl.bbcode_enabled = true
+	term_code_lbl.fit_content = false
+	term_code_lbl.scroll_active = false
+	term_code_lbl.custom_minimum_size = Vector2(TERM_BAR_W, 56)
+	term_code_lbl.add_theme_font_size_override("normal_font_size", 11)
+	cv.add_child(term_code_lbl)
+
+	term_mochi_lbl = _lbl("MOCHI ON KEYBOARD: \"asdfghjkl;;\"  [E] Commit (+$25)", 8, COL_GOLD)
+	term_mochi_lbl.visible = false
+	cv.add_child(term_mochi_lbl)
+
+	term_bar_wrap = Control.new()
+	term_bar_wrap.custom_minimum_size = Vector2(TERM_BAR_W, 24)
+	term_bar_wrap.size = Vector2(TERM_BAR_W, 24)
+	term_bar_wrap.visible = false
+	cv.add_child(term_bar_wrap)
+
+	var bg := ColorRect.new(); bg.size = Vector2(TERM_BAR_W, 24); bg.color = Color("#18122d"); term_bar_wrap.add_child(bg)
+	var cw: float = clampf(coding_cyan_w, 0.14, 0.48) * TERM_BAR_W
+	var gw: float = clampf(coding_gold_w, 0.04, 0.18) * TERM_BAR_W
+	term_cyan_zone = ColorRect.new(); term_cyan_zone.position = Vector2((TERM_BAR_W - cw) * 0.5, 0); term_cyan_zone.size = Vector2(cw, 24); term_cyan_zone.color = Color(0.27, 0.94, 1.0, 0.45); term_bar_wrap.add_child(term_cyan_zone)
+	term_gold_zone = ColorRect.new(); term_gold_zone.position = Vector2((TERM_BAR_W - gw) * 0.5, 0); term_gold_zone.size = Vector2(gw, 24); term_gold_zone.color = Color(1.0, 0.85, 0.35, 0.88); term_bar_wrap.add_child(term_gold_zone)
+	term_cursor = ColorRect.new(); term_cursor.size = Vector2(6, 24); term_cursor.color = COL_PINK; term_bar_wrap.add_child(term_cursor)
+
+	term_feedback_lbl = _lbl("Type the ghost code line to ship!  (Low EN = shaky bar)", 8, COL_TEXT)
+	term_feedback_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	cv.add_child(term_feedback_lbl)
+
+	var sp := Control.new(); sp.size_flags_vertical = Control.SIZE_EXPAND_FILL; cv.add_child(sp)
+	term_hint_lbl = _lbl("Mode: %s [F2]   [ESC] Back to prompt" % ("Any Key" if coding_any_key else "Exact"), 7, COL_MUTED)
+	cv.add_child(term_hint_lbl)
+	_refresh_term_code()
+
+
+func _refresh_term_code() -> void:
+	if term_code_lbl == null:
+		return
+	var lines: Array = Array(coding_gig.get("lines", ["print(\"hi\")"]))
+	var target: String = String(lines[coding_line_idx])
+	var typed: String = target.substr(0, coding_typed_len)
+	var caret_ch: String = target.substr(coding_typed_len, 1) if coding_typed_len < target.length() else " "
+	var rest: String = target.substr(coding_typed_len + 1) if coding_typed_len + 1 < target.length() else ""
+	var ccol: String = "#ff4d6d" if coding_typo_flash > 0.0 else "#ff4db2"
+	term_code_lbl.text = "[color=#5ef2b3]%s[/color][bgcolor=%s][color=#0d091c]%s[/color][/bgcolor][color=#a5bce660]%s[/color]" % [typed, ccol, caret_ch, rest]
+
+
+func _handle_term_char(ch: String) -> void:
+	var lines: Array = Array(coding_gig.get("lines", ["print(\"hi\")"]))
+	var target: String = String(lines[coding_line_idx])
+	if coding_typed_len >= target.length():
+		return
+	var expected: String = target.substr(coding_typed_len, 1)
+	if coding_any_key or ch == expected:
+		coding_typed_len += 1
+		if coding_typed_len >= target.length():
+			if coding_line_idx + 1 < lines.size():
+				coding_line_idx += 1
+				coding_typed_len = 0
+				if randf() < 0.42:
+					coding_mochi_avail = true
+					if term_mochi_lbl != null:
+						term_mochi_lbl.visible = true
+			else:
+				coding_phase = CodingPhase.PUSH
+				if term_bar_wrap != null:
+					term_bar_wrap.visible = true
+				if term_mochi_lbl != null:
+					term_mochi_lbl.visible = false
+				coding_mochi_avail = false
+				if term_code_lbl != null:
+					term_code_lbl.text = "[color=#45f0ff]%s[/color]" % String(coding_gig.get("push_cmd", "$ git push"))
+				if term_feedback_lbl != null:
+					term_feedback_lbl.text = "Hit [SPACE] in CYAN (+$35) or GOLD (+$60)! Miss = 35% kill-fee."
+				if term_hint_lbl != null:
+					term_hint_lbl.text = "[SPACE] Deploy to prod!   [ESC] Cancel"
+				return
+		_refresh_term_code()
+	else:
+		coding_typos += 1
+		coding_typo_flash = 0.16
+		_refresh_term_code()
+
+
+func _submit_term_commit() -> void:
+	var dist: float = absf(coding_cursor_t - 0.5)
+	var clean_b: int = 25 if coding_typos == 0 else 0
+	var push_b: int = 0
+	var flow_b: int = 0
+	var failed: bool = false
+	var verdict: String = ""
+	if dist <= coding_gold_w * 0.5:
+		push_b = 60; flow_b = 50 if coding_typos == 0 else 0
+		verdict = "10x DEV! CI turned green. Nobody knows why."
+	elif dist <= coding_cyan_w * 0.5:
+		push_b = 35; flow_b = 50 if coding_typos == 0 else 0
+		verdict = "SHIPPED! Works on my machine."
+	else:
+		failed = true
+		verdict = "HOTFIX / FAIL! Pushed to main. 35% kill-fee only."
+
+	var bonus: int = 0 if failed else (push_b + clean_b + coding_mochi_bonus + flow_b)
+	var paid: int = GameState.complete_coding_sprint_v2(coding_activity, bonus, failed)
+	coding_phase = CodingPhase.RECEIPT
+	if term_bar_wrap != null:
+		term_bar_wrap.visible = false
+	if term_code_lbl != null:
+		term_code_lbl.text = "[color=%s]%s[/color]\nPaid: [color=#ffd166]$%d[/color]  •  Cooldown: %d game min" % [
+			("#ff529d" if failed else "#5ef2b3"), verdict, paid, GameState.coding_cooldown_remaining_mins
+		]
+	if term_feedback_lbl != null:
+		term_feedback_lbl.text = "Skill Lv.%d (XP %d)  •  Typos: %d  •  Bonus: $%d" % [
+			GameState.get_coding_skill_level(), GameState.coding_skill_xp, coding_typos, bonus
+		]
+	if term_hint_lbl != null:
+		term_hint_lbl.text = "[SPACE / ENTER / ESC] Back to Terminal"
+	_refresh_widgets()
 
 
 # ---------------------------------------------------------------------------

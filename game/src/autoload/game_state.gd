@@ -198,6 +198,7 @@ func _ensure_input_actions() -> void:
 		"bag_toggle": [KEY_I],
 		"npc_toggle": [KEY_N],
 		"map_toggle": [KEY_M],
+		"quest_toggle": [KEY_Q],
 	}
 	for action_name: String in bindings.keys():
 		if not InputMap.has_action(action_name):

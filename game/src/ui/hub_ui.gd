@@ -1,23 +1,20 @@
 extends CanvasLayer
-## Unified General Hub UI (640x360) — Neon Bosphorus v2
-## Faithfully styled after Dilay's refs:
-##   - image.png   : midnight navy-indigo halftone RPG Bag, pixel items, 6 surrounding equip slots, staggered quick-slots
-##   - image_2.png : sakura-pink crescent moon, cherry blossoms & hanging star charms
-##   - image_5.png : Stardew scrapbook NPC spread (portrait + pixel hearts + Loved/Liked gifts matrix)
-##
-## Integrated Tabs (ZERO empty stubs!): Bag | Wardrobe | Skills | NPCs | Map | Phone
-## Hotkeys: [H] Hub, [I] Bag, [O] Wardrobe, [N] NPCs, [M] Map, [TAB]/[P] Phone, [ESC] Close.
+## Cyberpunk Smartphone Hub UI (640x360) — Neon Bosphorus v3
+## Everything is built right into your cyber-phone with RIGHT-EDGE bookmark tabs!
+##   - Tabs on RIGHT edge: Bag | Look | Skills | NPCs | Quests | Album | Map
+##   - NO separate Phone tab, NO Camera Shop, NO $1M Goal tab
+##   - Bag: NO Quick Buy & NO Quick Use — clean 6x4 grid + item detail + Bag Upgrade
+##   - Look: ALL FREE clothes, IDLE-only preview (no walk toggle), clickable PICTURE BOXES (no text names!)
+## Hotkeys: [I] Bag, [O] Look, [H] Skills/Hub, [N] NPCs, [Q] Quests, [M] Map, [TAB]/[P] Phone, [ESC] Close.
 
 const PaperDollScript: Script = preload("res://src/player/paper_doll.gd")
 const HUB_BG: Texture2D = preload("res://assets/ui/bg/hub_bg_sakura_moon.png")
-const HERO_PORTRAIT: Texture2D = preload("res://assets/textures/portrait_hero.png")
+const CRT_SHADER: Shader = preload("res://assets/ui/crt_scanlines.gdshader")
 const KAAN_PORTRAIT: Texture2D = preload("res://assets/textures/portrait_kaan.png")
 const BARISTA_PORTRAIT: Texture2D = preload("res://assets/textures/portrait_barista.png")
 const MOCHI_PORTRAIT: Texture2D = preload("res://assets/ui/icons/portrait_mochi.png")
 
-const CameraRes = preload("res://src/resources/camera_resource.gd")
 const QuestRes = preload("res://src/resources/quest_resource.gd")
-
 const QUEST_POOL: Array[String] = [
 	"res://data/quests/apartment_skyline_photo.tres",
 	"res://data/quests/ferry_cat_photo.tres",
@@ -29,8 +26,9 @@ const ICON_PATHS: Dictionary = {
 	"wardrobe": "res://assets/ui/icons/tab_wardrobe.png",
 	"skills": "res://assets/ui/icons/tab_skills.png",
 	"npcs": "res://assets/ui/icons/tab_npcs.png",
+	"quests": "res://assets/ui/icons/tab_quests.png",
+	"album": "res://assets/ui/icons/stat_photo.png",
 	"map": "res://assets/ui/icons/tab_map.png",
-	"phone": "res://assets/ui/icons/tab_phone.png",
 	"coin": "res://assets/ui/icons/tab_coin.png",
 	"heart": "res://assets/ui/icons/tab_heart.png",
 	"heart_empty": "res://assets/ui/icons/tab_heart_empty.png",
@@ -55,22 +53,26 @@ const ITEM_ICON_PATHS: Dictionary = {
 	"usb_drive": "res://assets/ui/items/item_usb_drive.png",
 }
 
+const THUMB_DIR: String = "res://assets/ui/wardrobe_thumbs/"
+
 enum HubTab {
 	BAG,
 	WARDROBE,
 	SKILLS,
 	NPCS,
+	QUESTS,
+	ALBUM,
 	MAP,
-	PHONE,
 }
 
 const TAB_DEFS: Array[Dictionary] = [
-	{"label": "Bag", "icon": "bag"},
-	{"label": "Look", "icon": "wardrobe"},
-	{"label": "Skills", "icon": "skills"},
-	{"label": "NPCs", "icon": "npcs"},
-	{"label": "Map", "icon": "map"},
-	{"label": "Phone", "icon": "phone"},
+	{"label": "Bag", "icon": "bag", "accent": "#e8a87c"},
+	{"label": "Look", "icon": "wardrobe", "accent": "#ff529d"},
+	{"label": "Skills", "icon": "skills", "accent": "#45f0ff"},
+	{"label": "NPCs", "icon": "npcs", "accent": "#ff7ab8"},
+	{"label": "Quests", "icon": "quests", "accent": "#ffd166"},
+	{"label": "Album", "icon": "album", "accent": "#b896ff"},
+	{"label": "Map", "icon": "map", "accent": "#5ef2b3"},
 ]
 
 const WARDROBE_CATS: Array[Dictionary] = [
@@ -85,14 +87,14 @@ const WARDROBE_CATS: Array[Dictionary] = [
 ]
 const OPTIONAL_SLOTS: Array[String] = ["hair", "top", "bottom", "footwear", "headwear"]
 
-const COL_BG: Color = Color("#100d24")
-const COL_PANEL: Color = Color("#1b1536")
-const COL_CARD: Color = Color("#241b45")
+const COL_BG: Color = Color("#0f0b22")
+const COL_PANEL: Color = Color("#1a1333")
+const COL_CARD: Color = Color("#251b45")
 const COL_VIOLET: Color = Color("#4a3370")
 const COL_VIOLET_LT: Color = Color("#7e5bb5")
-const COL_PINK: Color = Color("#ff529d")
+const COL_PINK: Color = Color("#ff4796")
 const COL_SAKURA: Color = Color("#ffa6cf")
-const COL_PEACH_TAB: Color = Color("#e8a87c")
+const COL_PEACH: Color = Color("#e8a87c")
 const COL_CYAN: Color = Color("#45f0ff")
 const COL_GOLD: Color = Color("#ffd166")
 const COL_MINT: Color = Color("#5ef2b3")
@@ -100,9 +102,8 @@ const COL_TEXT: Color = Color("#fff4fc")
 const COL_MUTED: Color = Color("#9b8dbf")
 
 var root_ctrl: Control
-var bg_rect: TextureRect
-var shell_panel: PanelContainer
 var content_host: Control
+var status_clock_lbl: Label
 var wallet_lbl: Label
 var tab_btns: Array[Button] = []
 
@@ -110,12 +111,9 @@ var active_tab: HubTab = HubTab.BAG
 var selected_slot: int = 0
 var mini_doll: Node2D
 var preview_dir: int = 0
-var preview_walking: bool = true
 var wardrobe_cat: String = "hair"
-var wardrobe_status: String = ""
 var selected_npc_idx: int = 0
 var selected_map_idx: int = 0
-var phone_subtab: int = 0 # 0=Album, 1=Quests, 2=$1M, 3=Shop
 var wardrobe_catalog: Dictionary = {}
 var _tex_cache: Dictionary = {}
 
@@ -127,15 +125,13 @@ func _ready() -> void:
 	_build_shell()
 	root_ctrl.visible = false
 	EventBus.hub_toggled.connect(_on_hub_toggled)
-	EventBus.wardrobe_toggled.connect(_on_wardrobe_shortcut)
-	EventBus.phone_toggled.connect(_on_phone_shortcut)
 	EventBus.inventory_changed.connect(_refresh_if_open)
 	EventBus.money_changed.connect(func(_t: int, _d: int) -> void: _refresh_if_open())
+	EventBus.day_time_changed.connect(func(_d: int, _h: int, _m: int) -> void: _refresh_status_bar())
 	EventBus.appearance_changed.connect(_on_appearance_changed)
 	EventBus.photo_captured.connect(func(_e: Dictionary) -> void: _refresh_if_open())
 	EventBus.quest_accepted.connect(func(_a: Variant, _b: Variant) -> void: _refresh_if_open())
 	EventBus.quest_completed.connect(func(_a: Variant, _b: Variant) -> void: _refresh_if_open())
-	EventBus.camera_equipped.connect(func(_a: Variant) -> void: _refresh_if_open())
 
 
 func _preload_textures() -> void:
@@ -157,31 +153,41 @@ func _item_icon(item_id: String) -> Texture2D:
 	return _tex_cache.get("item_" + item_id, null) as Texture2D
 
 
-func _process(delta: float) -> void:
-	if root_ctrl != null and root_ctrl.visible and mini_doll != null:
-		mini_doll.call("set_walking", preview_walking and active_tab == HubTab.WARDROBE, delta)
+func _thumb(item_id: String) -> Texture2D:
+	var cache_key: String = "thumb_" + item_id
+	if _tex_cache.has(cache_key):
+		return _tex_cache[cache_key] as Texture2D
+	var p: String = THUMB_DIR + item_id + ".png"
+	if ResourceLoader.exists(p):
+		var t := load(p) as Texture2D
+		_tex_cache[cache_key] = t
+		return t
+	return null
 
 
 func _unhandled_input(event: InputEvent) -> void:
 	if GameState.input_mode == GameState.InputMode.CODING or GameState.input_mode == GameState.InputMode.DIALOGUE:
 		return
 	if event.is_action_pressed("hub_toggle"):
-		_toggle_tab(active_tab)
+		_toggle_tab(HubTab.SKILLS if not root_ctrl.visible else active_tab)
 		get_viewport().set_input_as_handled()
 	elif event.is_action_pressed("bag_toggle"):
 		_toggle_tab(HubTab.BAG)
 		get_viewport().set_input_as_handled()
+	elif event.is_action_pressed("wardrobe_toggle"):
+		_toggle_tab(HubTab.WARDROBE)
+		get_viewport().set_input_as_handled()
 	elif event.is_action_pressed("npc_toggle"):
 		_toggle_tab(HubTab.NPCS)
+		get_viewport().set_input_as_handled()
+	elif event.is_action_pressed("quest_toggle"):
+		_toggle_tab(HubTab.QUESTS)
 		get_viewport().set_input_as_handled()
 	elif event.is_action_pressed("map_toggle"):
 		_toggle_tab(HubTab.MAP)
 		get_viewport().set_input_as_handled()
-	elif event.is_action_pressed("wardrobe_toggle"):
-		_toggle_tab(HubTab.WARDROBE)
-		get_viewport().set_input_as_handled()
 	elif event.is_action_pressed("phone_toggle"):
-		_toggle_tab(HubTab.PHONE)
+		_toggle_tab(active_tab)
 		get_viewport().set_input_as_handled()
 	elif event.is_action_pressed("ui_cancel") and root_ctrl.visible:
 		_set_open(false)
@@ -216,16 +222,6 @@ func _on_hub_toggled(tab_index: int) -> void:
 	_set_open(true)
 
 
-func _on_wardrobe_shortcut(open_req: bool) -> void:
-	if open_req and not root_ctrl.visible and GameState.input_mode == GameState.InputMode.EXPLORE:
-		# Keep WardrobeUI node intact for legacy tests, open integrated Hub Look tab via signal only if requested directly
-		return
-
-
-func _on_phone_shortcut(_open_req: bool) -> void:
-	return
-
-
 func _set_open(open: bool) -> void:
 	root_ctrl.visible = open
 	if open:
@@ -241,6 +237,11 @@ func _refresh_if_open() -> void:
 		_render_tab()
 
 
+func _refresh_status_bar() -> void:
+	if status_clock_lbl != null:
+		status_clock_lbl.text = "BOSPHERE • DAY %d  %02d:%02d  •  5G ▮▮▮" % [GameState.day, GameState.hour, GameState.minute]
+
+
 func _on_appearance_changed(new_app: Dictionary) -> void:
 	if mini_doll != null:
 		mini_doll.call("apply_appearance", new_app)
@@ -248,31 +249,30 @@ func _on_appearance_changed(new_app: Dictionary) -> void:
 
 
 # ---------------------------------------------------------------------------
-# Styled Pixel Widget Helpers (no ugly default grey Godot buttons!)
+# Styled Pixel Helpers
 # ---------------------------------------------------------------------------
 
-func _box(bg: Color, border: Color, bw: int = 1, pad_h: int = 5, pad_v: int = 3) -> StyleBoxFlat:
+func _box(bg: Color, border: Color, bw: int = 1, ph: int = 5, pv: int = 3, rad: int = 0) -> StyleBoxFlat:
 	var s := StyleBoxFlat.new()
 	s.bg_color = bg
 	s.border_color = border
 	s.set_border_width_all(bw)
-	s.content_margin_left = pad_h
-	s.content_margin_right = pad_h
-	s.content_margin_top = pad_v
-	s.content_margin_bottom = pad_v
+	s.set_corner_radius_all(rad)
+	s.content_margin_left = ph
+	s.content_margin_right = ph
+	s.content_margin_top = pv
+	s.content_margin_bottom = pv
 	return s
 
 
-func _style_btn(btn: Button, bg: Color, border: Color, text_col: Color = COL_TEXT, bw: int = 1, hover_bg: Color = Color(0, 0, 0, 0)) -> void:
-	var hbg: Color = hover_bg if hover_bg.a > 0.0 else bg.lightened(0.18)
-	btn.add_theme_stylebox_override("normal", _box(bg, border, bw, 5, 3))
-	btn.add_theme_stylebox_override("hover", _box(hbg, COL_CYAN, bw, 5, 3))
-	btn.add_theme_stylebox_override("pressed", _box(bg.darkened(0.2), COL_PINK, bw, 5, 3))
-	btn.add_theme_stylebox_override("focus", _box(bg, COL_CYAN, bw, 5, 3))
-	btn.add_theme_stylebox_override("disabled", _box(Color("#151126"), Color("#342852"), 1, 5, 3))
+func _style_btn(btn: Button, bg: Color, border: Color, text_col: Color = COL_TEXT, bw: int = 1) -> void:
+	btn.add_theme_stylebox_override("normal", _box(bg, border, bw, 5, 2))
+	btn.add_theme_stylebox_override("hover", _box(bg.lightened(0.18), COL_CYAN, bw, 5, 2))
+	btn.add_theme_stylebox_override("pressed", _box(bg.darkened(0.18), COL_PINK, bw, 5, 2))
+	btn.add_theme_stylebox_override("focus", _box(bg, COL_CYAN, bw, 5, 2))
+	btn.add_theme_stylebox_override("disabled", _box(Color("#151126"), Color("#342852"), 1, 5, 2))
 	btn.add_theme_color_override("font_color", text_col)
 	btn.add_theme_color_override("font_hover_color", COL_TEXT)
-	btn.add_theme_color_override("font_pressed_color", COL_GOLD)
 	btn.add_theme_color_override("font_disabled_color", Color("#605282"))
 
 
@@ -297,7 +297,7 @@ func _lbl(txt: String, fs: int = 9, col: Color = COL_TEXT) -> Label:
 
 
 # ---------------------------------------------------------------------------
-# Shell: Full-bleed Sakura Moon Halftone Background + Chunky Folder Tabs!
+# Shell: Cyberpunk Smartphone Slate with RIGHT-EDGE Bookmark Tabs!
 # ---------------------------------------------------------------------------
 
 func _build_shell() -> void:
@@ -306,33 +306,106 @@ func _build_shell() -> void:
 	root_ctrl.mouse_filter = Control.MOUSE_FILTER_STOP
 	add_child(root_ctrl)
 
-	bg_rect = TextureRect.new()
+	var bg_rect := TextureRect.new()
 	bg_rect.texture = HUB_BG
 	bg_rect.set_anchors_preset(Control.PRESET_FULL_RECT)
 	bg_rect.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	bg_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	bg_rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	bg_rect.modulate = Color(0.85, 0.80, 0.95, 1.0)
 	root_ctrl.add_child(bg_rect)
 
-	# Dark translucent reading glass backing over the sakura moon
-	var dim := ColorRect.new()
-	dim.position = Vector2(18, 38)
-	dim.size = Vector2(604, 304)
-	dim.color = Color(0.06, 0.05, 0.14, 0.80)
-	root_ctrl.add_child(dim)
+	# Sleek outer cyberpunk phone chassis (left/center, room on right for vertical bookmark tabs!)
+	var phone_bezel := PanelContainer.new()
+	phone_bezel.position = Vector2(22, 12)
+	phone_bezel.size = Vector2(514, 336)
+	phone_bezel.add_theme_stylebox_override("panel", _box(Color(0.06, 0.04, 0.14, 0.96), COL_PINK, 2, 6, 6, 6))
+	root_ctrl.add_child(phone_bezel)
 
-	# Top folder tab strip sitting directly on the gold/pink rule (image.png!)
+	var phone_inner := VBoxContainer.new()
+	phone_inner.add_theme_constant_override("separation", 5)
+	phone_bezel.add_child(phone_inner)
+
+	# Cyberpunk Phone Top Status Bar (signal, clock, coin, Save, Close)
+	var status_bg := PanelContainer.new()
+	status_bg.add_theme_stylebox_override("panel", _box(Color("#1f143c"), COL_CYAN, 1, 8, 3))
+	phone_inner.add_child(status_bg)
+
+	var srow := HBoxContainer.new()
+	srow.add_theme_constant_override("separation", 8)
+	status_bg.add_child(srow)
+
+	status_clock_lbl = _lbl("BOSPHERE • DAY 1  20:30  •  5G ▮▮▮", 8, COL_CYAN)
+	status_clock_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	srow.add_child(status_clock_lbl)
+
+	srow.add_child(_make_icon_rect(_icon("coin"), Vector2(12, 12)))
+	wallet_lbl = _lbl("250", 9, COL_GOLD)
+	srow.add_child(wallet_lbl)
+
+	var save_btn := Button.new()
+	save_btn.text = "SAVE"
+	save_btn.custom_minimum_size = Vector2(36, 16)
+	save_btn.add_theme_font_size_override("font_size", 7)
+	_style_btn(save_btn, Color("#24334a"), COL_MINT, COL_MINT, 1)
+	save_btn.pressed.connect(func() -> void: GameState.save_game())
+	srow.add_child(save_btn)
+
+	var close_btn := Button.new()
+	close_btn.text = "×"
+	close_btn.custom_minimum_size = Vector2(20, 16)
+	close_btn.add_theme_font_size_override("font_size", 9)
+	close_btn.add_theme_stylebox_override("normal", _box(Color("#401a4a"), COL_PINK, 1, 2, 0))
+	close_btn.add_theme_stylebox_override("hover", _box(Color("#692669"), COL_CYAN, 1, 2, 0))
+	close_btn.pressed.connect(func() -> void: _set_open(false))
+	srow.add_child(close_btn)
+
+	# Screen Viewport inside Phone
+	var screen_wrap := PanelContainer.new()
+	screen_wrap.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	screen_wrap.add_theme_stylebox_override("panel", _box(Color(0.08, 0.06, 0.19, 0.94), Color("#583c8a"), 1, 8, 6))
+	phone_inner.add_child(screen_wrap)
+
+	content_host = Control.new()
+	content_host.custom_minimum_size = Vector2(482, 282)
+	content_host.size = Vector2(482, 282)
+	screen_wrap.add_child(content_host)
+
+	# Subtle CRT scanline sheen across phone screen (mouse_filter IGNORE!)
+	var scan := ColorRect.new()
+	scan.position = Vector2(28, 18)
+	scan.size = Vector2(502, 324)
+	scan.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var mat := ShaderMaterial.new()
+	mat.shader = CRT_SHADER
+	mat.set_shader_parameter("scanline_alpha", 0.06)
+	mat.set_shader_parameter("vignette_strength", 0.16)
+	scan.material = mat
+	root_ctrl.add_child(scan)
+
+	# RIGHT-EDGE Vertical Bookmark Tabs (HBox guarantees crisp uniform 16x16 alignment!)
 	tab_btns.clear()
-	var tx: float = 28.0
 	for i: int in range(TAB_DEFS.size()):
 		var def: Dictionary = TAB_DEFS[i]
 		var btn := Button.new()
-		btn.text = " " + String(def["label"])
-		btn.icon = _icon(String(def["icon"]))
-		btn.expand_icon = false
-		btn.position = Vector2(tx, 10)
-		btn.size = Vector2(76, 28)
-		btn.add_theme_font_size_override("font_size", 9)
+		btn.text = ""
+		btn.position = Vector2(534, 34 + i * 40)
+		btn.size = Vector2(82, 34)
+		var row := HBoxContainer.new()
+		row.position = Vector2(8, 0)
+		row.size = Vector2(68, 34)
+		row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		row.add_theme_constant_override("separation", 6)
+		var ic := _make_icon_rect(_icon(String(def["icon"])), Vector2(16, 16))
+		ic.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		row.add_child(ic)
+		var tl := _lbl(String(def["label"]), 8, COL_TEXT)
+		tl.name = "TabLbl"
+		tl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		tl.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		tl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		row.add_child(tl)
+		btn.add_child(row)
 		var idx: int = i
 		btn.pressed.connect(func() -> void:
 			active_tab = idx as HubTab
@@ -340,66 +413,13 @@ func _build_shell() -> void:
 		)
 		root_ctrl.add_child(btn)
 		tab_btns.append(btn)
-		tx += 79.0
 
-	# Wallet coin readout + Close X button
-	var coin_ic := _make_icon_rect(_icon("coin"), Vector2(14, 14))
-	coin_ic.position = Vector2(512, 17)
-	root_ctrl.add_child(coin_ic)
-
-	wallet_lbl = _lbl("$250", 10, COL_GOLD)
-	wallet_lbl.position = Vector2(529, 16)
-	wallet_lbl.size = Vector2(64, 16)
-	root_ctrl.add_child(wallet_lbl)
-
-	var close_btn := Button.new()
-	close_btn.text = "×"
-	close_btn.position = Vector2(594, 13)
-	close_btn.custom_minimum_size = Vector2(24, 22)
-	close_btn.size = Vector2(24, 22)
-	close_btn.add_theme_font_size_override("font_size", 10)
-	_style_btn(close_btn, Color("#3a1b4a"), COL_PINK, COL_TEXT, 1)
-	close_btn.add_theme_stylebox_override("normal", _box(Color("#3a1b4a"), COL_PINK, 1, 2, 0))
-	close_btn.add_theme_stylebox_override("hover", _box(Color("#5c2463"), COL_CYAN, 1, 2, 0))
-	close_btn.pressed.connect(func() -> void: _set_open(false))
-	root_ctrl.add_child(close_btn)
-
-	# Warm gold/sakura folder divider bar with pixel end-caps (image.png!)
-	var rule := ColorRect.new()
-	rule.position = Vector2(18, 38)
-	rule.size = Vector2(604, 3)
-	rule.color = COL_PEACH_TAB
-	root_ctrl.add_child(rule)
-	var cap_l := ColorRect.new()
-	cap_l.position = Vector2(18, 38)
-	cap_l.size = Vector2(10, 3)
-	cap_l.color = COL_PINK
-	root_ctrl.add_child(cap_l)
-	var cap_r := ColorRect.new()
-	cap_r.position = Vector2(612, 38)
-	cap_r.size = Vector2(10, 3)
-	cap_r.color = COL_PINK
-	root_ctrl.add_child(cap_r)
-
-	# Bottom border frame matching sakura-gold aesthetic
-	shell_panel = PanelContainer.new()
-	shell_panel.position = Vector2(18, 41)
-	shell_panel.custom_minimum_size = Vector2(604, 302)
-	shell_panel.size = Vector2(604, 302)
-	shell_panel.add_theme_stylebox_override("panel", _box(Color(0.08, 0.06, 0.19, 0.86), Color("#6d4b96"), 2, 10, 8))
-	root_ctrl.add_child(shell_panel)
-
-	content_host = Control.new()
-	content_host.custom_minimum_size = Vector2(580, 282)
-	content_host.size = Vector2(580, 282)
-	shell_panel.add_child(content_host)
-
-	# Tiny bottom key hint strip
-	var kh := _lbl("[H] Hub  [I] Bag  [O] Look  [N] NPCs  [M] Map  [TAB] Phone  [ESC] Close", 7, COL_MUTED)
-	kh.position = Vector2(18, 346)
-	kh.size = Vector2(604, 12)
-	kh.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	root_ctrl.add_child(kh)
+	# Phone bottom chin indicator pill
+	var chin := ColorRect.new()
+	chin.position = Vector2(238, 350)
+	chin.size = Vector2(82, 3)
+	chin.color = Color("#ff529d")
+	root_ctrl.add_child(chin)
 
 
 func _render_tab() -> void:
@@ -407,24 +427,34 @@ func _render_tab() -> void:
 		c.queue_free()
 	mini_doll = null
 	wallet_lbl.text = "%d" % GameState.money
+	_refresh_status_bar()
 
 	for i: int in range(tab_btns.size()):
 		var sel: bool = (i == int(active_tab))
+		var accent := Color(String(TAB_DEFS[i]["accent"]))
 		var b: Button = tab_btns[i]
-		b.position.y = 8.0 if sel else 12.0
-		b.size.y = 30.0 if sel else 26.0
+		b.position.x = 532.0 if sel else 538.0
+		b.size.x = 88.0 if sel else 78.0
+		var tl := b.find_child("TabLbl", true, false) as Label
 		if sel:
-			_style_btn(b, COL_PEACH_TAB, COL_GOLD, COL_BG, 2, Color("#f2bd94"))
+			b.add_theme_stylebox_override("normal", _box(accent, COL_TEXT, 2, 6, 3))
+			b.add_theme_stylebox_override("hover", _box(accent, COL_TEXT, 2, 6, 3))
+			if tl != null:
+				tl.add_theme_color_override("font_color", COL_BG)
 		else:
-			_style_btn(b, Color("#2b1e4a"), Color("#6d4b96"), COL_TEXT, 1, Color("#3e2c69"))
+			b.add_theme_stylebox_override("normal", _box(Color("#251a44"), accent.darkened(0.25), 1, 5, 3))
+			b.add_theme_stylebox_override("hover", _box(Color("#382661"), accent, 1, 5, 3))
+			if tl != null:
+				tl.add_theme_color_override("font_color", COL_TEXT)
 
 	match active_tab:
 		HubTab.BAG: _build_bag_tab()
 		HubTab.WARDROBE: _build_wardrobe_tab()
 		HubTab.SKILLS: _build_skills_tab()
 		HubTab.NPCS: _build_npcs_tab()
+		HubTab.QUESTS: _build_quests_tab()
+		HubTab.ALBUM: _build_album_tab()
 		HubTab.MAP: _build_map_tab()
-		HubTab.PHONE: _build_phone_tab()
 
 
 func _add_doll_stage(parent: Control, pos: Vector2, sz: Vector2, scale_v: float = 1.0) -> void:
@@ -434,10 +464,9 @@ func _add_doll_stage(parent: Control, pos: Vector2, sz: Vector2, scale_v: float 
 	stage.clip_contents = true
 	parent.add_child(stage)
 
-	# Dark oval ground shadow (image.png!)
 	var shadow := Panel.new()
-	shadow.position = Vector2(sz.x * 0.5 - 26, sz.y - 20)
-	shadow.size = Vector2(52, 12)
+	shadow.position = Vector2(sz.x * 0.5 - 24, sz.y - 18)
+	shadow.size = Vector2(48, 10)
 	var sh_s := StyleBoxFlat.new()
 	sh_s.bg_color = Color(0.03, 0.02, 0.09, 0.72)
 	sh_s.set_corner_radius_all(8)
@@ -446,49 +475,39 @@ func _add_doll_stage(parent: Control, pos: Vector2, sz: Vector2, scale_v: float 
 
 	mini_doll = Node2D.new()
 	mini_doll.set_script(PaperDollScript)
-	mini_doll.position = Vector2(sz.x * 0.5, sz.y - 14.0)
+	mini_doll.position = Vector2(sz.x * 0.5, sz.y - 12.0)
 	mini_doll.scale = Vector2(scale_v, scale_v)
 	stage.add_child(mini_doll)
 	mini_doll.call("apply_appearance", GameState.appearance)
 	mini_doll.call("set_facing_direction", preview_dir)
+	mini_doll.call("set_walking", false, 0.0) # Always IDLE!
 
 
 # ---------------------------------------------------------------------------
-# TAB 1: BAG — RPG Inventory inspired directly by image.png!
+# TAB 1: BAG — Clean! NO Quick Buy & NO Quick Use!
 # ---------------------------------------------------------------------------
 
 func _build_bag_tab() -> void:
-	# Left Column: Decorated Heroine Name Banner + 6 Equip Silhouette Slots + Doll + Bars
-	var name_bar := _lbl("─ ✦  Dilay  ✦ ─", 10, COL_PEACH_TAB)
+	# Left: Character Name + 6 Equip Silhouettes + IDLE Doll + HP/FD/EN + 2x2 Stats
+	var name_bar := _lbl("─ ✦ Dilay ✦ ─", 9, COL_PEACH)
 	name_bar.position = Vector2(0, 0)
-	name_bar.size = Vector2(182, 16)
+	name_bar.size = Vector2(180, 14)
 	name_bar.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	content_host.add_child(name_bar)
 
-	# 3 equip slots on LEFT, Doll center, 3 equip slots on RIGHT (image.png exact layout!)
-	var left_slots: Array[Array] = [
-		["headwear", "slot_hat", "Hat"],
-		["hair", "slot_hair", "Hair"],
-		["top", "slot_top", "Top"],
-	]
-	var right_slots: Array[Array] = [
-		["bottom", "slot_bottom", "Bottom"],
-		["footwear", "slot_shoes", "Shoes"],
-		["accessory_body", "slot_acc", "Acc"],
-	]
+	var left_slots: Array[Array] = [["headwear", "slot_hat", "Hat"], ["hair", "slot_hair", "Hair"], ["top", "slot_top", "Top"]]
+	var right_slots: Array[Array] = [["bottom", "slot_bottom", "Bottom"], ["footwear", "slot_shoes", "Shoes"], ["accessory_body", "slot_acc", "Acc"]]
 	for idx: int in range(3):
-		_add_equip_slot_btn(content_host, Vector2(4, 24 + idx * 42), left_slots[idx])
-		_add_equip_slot_btn(content_host, Vector2(142, 24 + idx * 42), right_slots[idx])
+		_add_equip_slot_btn(content_host, Vector2(2, 22 + idx * 42), left_slots[idx])
+		_add_equip_slot_btn(content_host, Vector2(140, 22 + idx * 42), right_slots[idx])
 
-	_add_doll_stage(content_host, Vector2(42, 20), Vector2(96, 132), 0.96)
+	_add_doll_stage(content_host, Vector2(40, 18), Vector2(96, 130), 0.94)
 
-	# HP / FOOD / ENERGY chunky RPG meter strip
 	var bars_box := PanelContainer.new()
-	bars_box.position = Vector2(2, 158)
-	bars_box.size = Vector2(176, 56)
+	bars_box.position = Vector2(2, 156)
+	bars_box.size = Vector2(174, 54)
 	bars_box.add_theme_stylebox_override("panel", _box(COL_PANEL, COL_VIOLET_LT, 1, 6, 4))
 	content_host.add_child(bars_box)
-
 	var bv := VBoxContainer.new()
 	bv.add_theme_constant_override("separation", 4)
 	bars_box.add_child(bv)
@@ -496,40 +515,38 @@ func _build_bag_tab() -> void:
 	_pixel_meter(bv, "FD", GameState.hunger, GameState.max_hunger, COL_GOLD)
 	_pixel_meter(bv, "EN", GameState.energy, GameState.max_energy, COL_CYAN)
 
-	# 2x2 RPG Icon Stat Grid (image.png bottom-left!)
 	var stats_box := PanelContainer.new()
-	stats_box.position = Vector2(2, 220)
-	stats_box.size = Vector2(176, 56)
+	stats_box.position = Vector2(2, 218)
+	stats_box.size = Vector2(174, 58)
 	stats_box.add_theme_stylebox_override("panel", _box(COL_PANEL, COL_VIOLET, 1, 6, 5))
 	content_host.add_child(stats_box)
-
 	var sg := GridContainer.new()
 	sg.columns = 2
-	sg.add_theme_constant_override("h_separation", 8)
-	sg.add_theme_constant_override("v_separation", 4)
+	sg.add_theme_constant_override("h_separation", 6)
+	sg.add_theme_constant_override("v_separation", 5)
 	stats_box.add_child(sg)
 	_mini_stat(sg, "stat_code", "LV %d" % GameState.get_coding_skill_level(), COL_CYAN)
 	_mini_stat(sg, "stat_photo", "LV %d" % (1 + int(GameState.photo_skill_xp / 50)), COL_PINK)
 	_mini_stat(sg, "stat_net", "NET T%d" % GameState.get_networking_tier(), COL_GOLD)
 	_mini_stat(sg, "coin", "REP %d" % GameState.reputation, COL_MINT)
 
-	# Center: Warm Gold-Beveled 6x4 Inventory Grid (actual pixel-art item icons!)
+	# Center-Right: Clean 6x4 Inventory Grid (zero Quick Buy / Quick Use clutter!)
 	var grid_frame := PanelContainer.new()
-	grid_frame.position = Vector2(190, 4)
-	grid_frame.size = Vector2(262, 182)
-	grid_frame.add_theme_stylebox_override("panel", _box(Color("#1e1639"), COL_PEACH_TAB, 2, 6, 6))
+	grid_frame.position = Vector2(188, 4)
+	grid_frame.size = Vector2(292, 184)
+	grid_frame.add_theme_stylebox_override("panel", _box(Color("#1d1538"), COL_PEACH, 2, 7, 7))
 	content_host.add_child(grid_frame)
 
 	var grid := GridContainer.new()
 	grid.columns = 6
-	grid.add_theme_constant_override("h_separation", 3)
-	grid.add_theme_constant_override("v_separation", 3)
+	grid.add_theme_constant_override("h_separation", 4)
+	grid.add_theme_constant_override("v_separation", 4)
 	grid_frame.add_child(grid)
 
 	for i: int in range(24):
 		var locked: bool = (i >= GameState.bag_slots)
 		var slot_btn := Button.new()
-		slot_btn.custom_minimum_size = Vector2(39, 39)
+		slot_btn.custom_minimum_size = Vector2(42, 39)
 		if locked:
 			slot_btn.disabled = true
 			slot_btn.icon = _icon("lock")
@@ -546,11 +563,11 @@ func _build_bag_tab() -> void:
 			var ic_tex: Texture2D = _item_icon(iid)
 			if ic_tex != null:
 				var ir := _make_icon_rect(ic_tex, Vector2(26, 26))
-				ir.position = Vector2(6, 5)
+				ir.position = Vector2(8, 6)
 				slot_btn.add_child(ir)
 			if qty > 1:
 				var ql := _lbl("%d" % qty, 8, COL_GOLD)
-				ql.position = Vector2(24, 24)
+				ql.position = Vector2(26, 24)
 				ql.size = Vector2(14, 12)
 				ql.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 				ql.add_theme_color_override("font_shadow_color", Color.BLACK)
@@ -571,11 +588,11 @@ func _build_bag_tab() -> void:
 			)
 		grid.add_child(slot_btn)
 
-	# Bottom Center: Selected Item Inspection Box (image.png framed icon + [Name] + Use!)
+	# Bottom-Right: Selected Item Inspection Box
 	var detail := PanelContainer.new()
-	detail.position = Vector2(190, 194)
-	detail.size = Vector2(262, 82)
-	detail.add_theme_stylebox_override("panel", _box(COL_PANEL, COL_PEACH_TAB, 2, 8, 6))
+	detail.position = Vector2(188, 194)
+	detail.size = Vector2(292, 54)
+	detail.add_theme_stylebox_override("panel", _box(COL_PANEL, COL_PEACH, 1, 7, 5))
 	content_host.add_child(detail)
 
 	var dh := HBoxContainer.new()
@@ -587,31 +604,24 @@ func _build_bag_tab() -> void:
 		var iid: String = String(e.get("id", ""))
 		var d: Dictionary = Dictionary(GameState.ITEM_CATALOG.get(iid, {}))
 		var ic_box := PanelContainer.new()
-		ic_box.custom_minimum_size = Vector2(46, 46)
+		ic_box.custom_minimum_size = Vector2(36, 36)
 		ic_box.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		ic_box.add_theme_stylebox_override("panel", _box(Color("#322359"), Color(String(d.get("color", "#45f0ff"))), 1, 5, 5))
-		var big_ic := _make_icon_rect(_item_icon(iid), Vector2(32, 32))
-		ic_box.add_child(big_ic)
+		ic_box.add_theme_stylebox_override("panel", _box(Color("#322359"), Color(String(d.get("color", "#45f0ff"))), 1, 4, 4))
+		ic_box.add_child(_make_icon_rect(_item_icon(iid), Vector2(26, 26)))
 		dh.add_child(ic_box)
 
 		var dv := VBoxContainer.new()
 		dv.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		dv.add_theme_constant_override("separation", 2)
+		dv.add_theme_constant_override("separation", 1)
 		dh.add_child(dv)
-
-		var nm := _lbl("[%s]  x%d" % [String(d.get("name", iid)), int(e.get("qty", 1))], 9, COL_GOLD)
-		dv.add_child(nm)
-
-		var desc := _lbl(String(d.get("desc", "")), 8, COL_TEXT)
+		dv.add_child(_lbl("[%s] x%d" % [String(d.get("name", iid)), int(e.get("qty", 1))], 8, COL_GOLD))
+		var desc := _lbl(String(d.get("desc", "")), 7, COL_TEXT)
 		desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		dv.add_child(desc)
 
-		var kind_lbl := _lbl("Type: %s" % String(d.get("kind", "item")).to_upper(), 7, COL_SAKURA)
-		dv.add_child(kind_lbl)
-
 		var use_btn := Button.new()
 		use_btn.text = "USE" if String(d.get("kind", "")) == "food" else ("GIFT" if String(d.get("kind", "")) == "gift" else "INFO")
-		use_btn.custom_minimum_size = Vector2(44, 30)
+		use_btn.custom_minimum_size = Vector2(44, 28)
 		use_btn.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		use_btn.add_theme_font_size_override("font_size", 8)
 		_style_btn(use_btn, COL_VIOLET, COL_CYAN, COL_TEXT, 1)
@@ -623,61 +633,28 @@ func _build_bag_tab() -> void:
 		)
 		dh.add_child(use_btn)
 	else:
-		var empty_l := _lbl("Empty slot — buy snacks or earn gear!", 8, COL_MUTED)
-		empty_l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		dh.add_child(empty_l)
+		dh.add_child(_lbl("Select an item to inspect or use.", 8, COL_MUTED))
 
-	# Right Column: Staggered Quick-Slots (image.png red/purple/grey!) + Bag Upgrade + Quick Order
-	var qs_lbl := _lbl("QUICK USE", 8, COL_SAKURA)
-	qs_lbl.position = Vector2(464, 4)
-	content_host.add_child(qs_lbl)
-
-	var quick_defs: Array[Dictionary] = [
-		{"id": "simit", "pos": Vector2(462, 20), "bg": Color("#6b1f3b"), "bd": COL_PINK},
-		{"id": "cay_cup", "pos": Vector2(500, 32), "bg": Color("#442466"), "bd": Color("#b478ff")},
-		{"id": "mochi_treat", "pos": Vector2(538, 44), "bg": Color("#21384f"), "bd": COL_CYAN},
-	]
-	for qd: Dictionary in quick_defs:
-		var qid: String = String(qd["id"])
-		var has_it: bool = _count_item(qid) > 0
-		var qb := Button.new()
-		qb.position = qd["pos"]
-		qb.size = Vector2(36, 36)
-		qb.disabled = not has_it
-		_style_btn(qb, qd["bg"], qd["bd"] if has_it else Color("#3c305c"), COL_TEXT, 2)
-		var qir := _make_icon_rect(_item_icon(qid), Vector2(24, 24))
-		qir.position = Vector2(6, 5)
-		qir.modulate.a = 1.0 if has_it else 0.35
-		qb.add_child(qir)
-		qb.pressed.connect(func() -> void:
-			var fi: int = _find_item_slot(qid)
-			if fi >= 0:
-				GameState.use_item(fi)
-				_render_tab()
-		)
-		content_host.add_child(qb)
-
-	# Bag Expansion Card
-	var bag_card := PanelContainer.new()
-	bag_card.position = Vector2(462, 92)
-	bag_card.size = Vector2(114, 78)
-	bag_card.add_theme_stylebox_override("panel", _box(COL_PANEL, COL_GOLD, 1, 6, 5))
-	content_host.add_child(bag_card)
-
-	var bcv := VBoxContainer.new()
-	bcv.add_theme_constant_override("separation", 3)
-	bag_card.add_child(bcv)
-	bcv.add_child(_lbl("BAG %d / %d" % [GameState.inventory.size(), GameState.bag_slots], 8, COL_GOLD))
-
+	# Slim Bag Capacity / Upgrade strip along bottom-right
+	var up_bar := PanelContainer.new()
+	up_bar.position = Vector2(188, 253)
+	up_bar.size = Vector2(292, 24)
+	up_bar.add_theme_stylebox_override("panel", _box(COL_PANEL, COL_GOLD, 1, 6, 2))
+	content_host.add_child(up_bar)
+	var uh := HBoxContainer.new()
+	uh.add_theme_constant_override("separation", 8)
+	up_bar.add_child(uh)
+	uh.add_child(_lbl("BAG %d/%d" % [GameState.inventory.size(), GameState.bag_slots], 7, COL_GOLD))
 	var bbar := ProgressBar.new()
 	bbar.max_value = 24.0
 	bbar.value = float(GameState.bag_slots)
 	bbar.show_percentage = false
+	bbar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	bbar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	bbar.custom_minimum_size = Vector2(0, 6)
-	bbar.add_theme_stylebox_override("background", _box(Color("#120d21"), Color("#3e2e66"), 0, 0, 0))
+	bbar.add_theme_stylebox_override("background", _box(Color("#100c20"), Color("#3e2e66"), 0, 0, 0))
 	bbar.add_theme_stylebox_override("fill", _box(COL_GOLD, COL_GOLD, 0, 0, 0))
-	bcv.add_child(bbar)
-
+	uh.add_child(bbar)
 	var next_cost: int = GameState.get_bag_next_cost()
 	var up_btn := Button.new()
 	if next_cost > 0:
@@ -687,44 +664,11 @@ func _build_bag_tab() -> void:
 				EventBus.toast_requested.emit("Need $%d to expand bag!" % next_cost, COL_PINK)
 		)
 	else:
-		up_btn.text = "MAXED 24/24"
+		up_btn.text = "MAX 24/24"
 		up_btn.disabled = true
-	up_btn.add_theme_font_size_override("font_size", 8)
+	up_btn.add_theme_font_size_override("font_size", 7)
 	_style_btn(up_btn, Color("#3e2861"), COL_GOLD, COL_GOLD, 1)
-	bcv.add_child(up_btn)
-
-	# Quick Order card
-	var buy_card := PanelContainer.new()
-	buy_card.position = Vector2(462, 178)
-	buy_card.size = Vector2(114, 98)
-	buy_card.add_theme_stylebox_override("panel", _box(COL_PANEL, COL_PINK, 1, 6, 5))
-	content_host.add_child(buy_card)
-
-	var qbv := VBoxContainer.new()
-	qbv.add_theme_constant_override("separation", 3)
-	buy_card.add_child(qbv)
-	qbv.add_child(_lbl("QUICK BUY", 8, COL_CYAN))
-	for item_id: String in ["simit", "cay_cup", "mochi_treat"]:
-		var def: Dictionary = GameState.ITEM_CATALOG[item_id] as Dictionary
-		var price: int = int(def["price"])
-		var bb := Button.new()
-		bb.text = " %s $%d" % [String(def["name"]), price]
-		bb.icon = _item_icon(item_id)
-		bb.expand_icon = true
-		bb.alignment = HORIZONTAL_ALIGNMENT_LEFT
-		bb.custom_minimum_size = Vector2(0, 22)
-		bb.add_theme_font_size_override("font_size", 7)
-		_style_btn(bb, COL_CARD, COL_VIOLET_LT, COL_TEXT, 1)
-		bb.pressed.connect(func() -> void:
-			if GameState.money < price:
-				EventBus.toast_requested.emit("Need $%d!" % price, COL_PINK)
-				return
-			if GameState.add_item(item_id, 1):
-				GameState.money -= price
-				EventBus.money_changed.emit(GameState.money, -price)
-				EventBus.toast_requested.emit("Bought %s!" % String(def["name"]), COL_CYAN)
-		)
-		qbv.add_child(bb)
+	uh.add_child(up_btn)
 
 
 func _add_equip_slot_btn(parent: Control, pos: Vector2, info: Array) -> void:
@@ -735,8 +679,8 @@ func _add_equip_slot_btn(parent: Control, pos: Vector2, info: Array) -> void:
 	var b := Button.new()
 	b.position = pos
 	b.size = Vector2(36, 36)
-	b.tooltip_text = "%s: %s" % [String(info[2]), equipped_val if is_on else "Empty"]
-	_style_btn(b, Color("#2f2152") if is_on else Color("#18122b"), COL_PEACH_TAB if is_on else Color("#4a3873"), COL_TEXT, 1)
+	b.tooltip_text = String(info[2])
+	_style_btn(b, Color("#2f2152") if is_on else Color("#18122b"), COL_PEACH if is_on else Color("#4a3873"), COL_TEXT, 1)
 	var ir := _make_icon_rect(_icon(icon_key), Vector2(22, 22))
 	ir.position = Vector2(7, 7)
 	ir.modulate = COL_SAKURA if is_on else Color(0.65, 0.56, 0.85, 0.65)
@@ -789,31 +733,24 @@ func _count_item(iid: String) -> int:
 	return total
 
 
-func _find_item_slot(iid: String) -> int:
-	for i: int in range(GameState.inventory.size()):
-		if String(GameState.inventory[i].get("id", "")) == iid:
-			return i
-	return -1
-
-
 # ---------------------------------------------------------------------------
-# TAB 2: WARDROBE — Real Integrated 4-Dir Fitting Mirror (no stub!)
+# TAB 2: LOOK — FREE Picture-Box Grid (NO names, NO prices, IDLE ONLY!)
 # ---------------------------------------------------------------------------
 
 func _build_wardrobe_tab() -> void:
 	var left_card := PanelContainer.new()
 	left_card.position = Vector2(0, 2)
-	left_card.size = Vector2(176, 274)
+	left_card.size = Vector2(166, 274)
 	left_card.add_theme_stylebox_override("panel", _box(COL_PANEL, COL_PINK, 1, 6, 6))
 	content_host.add_child(left_card)
 
-	_add_doll_stage(content_host, Vector2(12, 22), Vector2(152, 184), 1.48)
+	_add_doll_stage(content_host, Vector2(10, 24), Vector2(146, 198), 1.48)
 
 	var dir_names: Array[String] = ["FRONT", "LEFT", "BACK", "RIGHT"]
 	var rot_l := Button.new()
 	rot_l.text = "◀"
-	rot_l.position = Vector2(14, 214)
-	rot_l.size = Vector2(36, 22)
+	rot_l.position = Vector2(12, 238)
+	rot_l.size = Vector2(36, 24)
 	_style_btn(rot_l, COL_CARD, COL_CYAN, COL_CYAN, 1)
 	rot_l.pressed.connect(func() -> void:
 		preview_dir = (preview_dir + 3) % 4
@@ -822,15 +759,15 @@ func _build_wardrobe_tab() -> void:
 	content_host.add_child(rot_l)
 
 	var d_lbl := _lbl(dir_names[preview_dir], 8, COL_GOLD)
-	d_lbl.position = Vector2(54, 218)
-	d_lbl.size = Vector2(68, 16)
+	d_lbl.position = Vector2(52, 242)
+	d_lbl.size = Vector2(62, 16)
 	d_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	content_host.add_child(d_lbl)
 
 	var rot_r := Button.new()
 	rot_r.text = "▶"
-	rot_r.position = Vector2(126, 214)
-	rot_r.size = Vector2(36, 22)
+	rot_r.position = Vector2(118, 238)
+	rot_r.size = Vector2(36, 24)
 	_style_btn(rot_r, COL_CARD, COL_CYAN, COL_CYAN, 1)
 	rot_r.pressed.connect(func() -> void:
 		preview_dir = (preview_dir + 1) % 4
@@ -838,27 +775,15 @@ func _build_wardrobe_tab() -> void:
 	)
 	content_host.add_child(rot_r)
 
-	var walk_btn := Button.new()
-	walk_btn.text = "Anim: %s" % ("WALK" if preview_walking else "IDLE")
-	walk_btn.position = Vector2(14, 244)
-	walk_btn.size = Vector2(148, 22)
-	walk_btn.add_theme_font_size_override("font_size", 8)
-	_style_btn(walk_btn, COL_VIOLET if preview_walking else COL_CARD, COL_SAKURA, COL_TEXT, 1)
-	walk_btn.pressed.connect(func() -> void:
-		preview_walking = not preview_walking
-		_render_tab()
-	)
-	content_host.add_child(walk_btn)
-
-	# Right: Category grid + eye swatches + v4 active items list!
+	# Right: Category buttons + iris swatches + clickable PICTURE-BOX GRID!
 	var right_card := PanelContainer.new()
-	right_card.position = Vector2(188, 2)
-	right_card.size = Vector2(388, 274)
-	right_card.add_theme_stylebox_override("panel", _box(COL_PANEL, COL_PEACH_TAB, 1, 8, 8))
+	right_card.position = Vector2(176, 2)
+	right_card.size = Vector2(304, 274)
+	right_card.add_theme_stylebox_override("panel", _box(COL_PANEL, COL_PEACH, 1, 8, 8))
 	content_host.add_child(right_card)
 
 	var rv := VBoxContainer.new()
-	rv.add_theme_constant_override("separation", 5)
+	rv.add_theme_constant_override("separation", 6)
 	right_card.add_child(rv)
 
 	var cats := GridContainer.new()
@@ -870,7 +795,7 @@ func _build_wardrobe_tab() -> void:
 		var ck: String = String(c["key"])
 		var cb := Button.new()
 		cb.text = String(c["label"])
-		cb.custom_minimum_size = Vector2(88, 22)
+		cb.custom_minimum_size = Vector2(68, 22)
 		cb.add_theme_font_size_override("font_size", 8)
 		_style_btn(cb, COL_PINK if ck == wardrobe_cat else COL_CARD, COL_GOLD if ck == wardrobe_cat else COL_VIOLET_LT, COL_BG if ck == wardrobe_cat else COL_TEXT, 1)
 		cb.pressed.connect(func() -> void:
@@ -879,7 +804,7 @@ func _build_wardrobe_tab() -> void:
 		)
 		cats.add_child(cb)
 
-	# Eye color swatches when Eyes tab active
+	# Iris swatches for Eyes
 	if wardrobe_cat == "eyes":
 		var er := HBoxContainer.new()
 		er.add_theme_constant_override("separation", 4)
@@ -889,12 +814,9 @@ func _build_wardrobe_tab() -> void:
 				var ec := ec_v as Dictionary
 				var hx: String = String(ec.get("hex", "#FF1E8E"))
 				var sw := Button.new()
-				sw.custom_minimum_size = Vector2(22, 18)
+				sw.custom_minimum_size = Vector2(24, 18)
 				_style_btn(sw, Color(hx), Color.WHITE, Color.WHITE, 1)
-				sw.pressed.connect(func() -> void:
-					GameState.set_eye_color(hx)
-					wardrobe_status = "Iris: %s" % String(ec.get("name", hx))
-				)
+				sw.pressed.connect(func() -> void: GameState.set_eye_color(hx))
 				er.add_child(sw)
 		rv.add_child(er)
 
@@ -902,10 +824,11 @@ func _build_wardrobe_tab() -> void:
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	rv.add_child(scroll)
 
-	var items_v := VBoxContainer.new()
-	items_v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	items_v.add_theme_constant_override("separation", 3)
-	scroll.add_child(items_v)
+	var pic_grid := GridContainer.new()
+	pic_grid.columns = 4
+	pic_grid.add_theme_constant_override("h_separation", 6)
+	pic_grid.add_theme_constant_override("v_separation", 6)
+	scroll.add_child(pic_grid)
 
 	var eq_id: String = String(GameState.appearance.get(wardrobe_cat, ""))
 	if wardrobe_cat == "body":
@@ -913,20 +836,10 @@ func _build_wardrobe_tab() -> void:
 			if bv_v is Dictionary:
 				var bd := bv_v as Dictionary
 				var bid: String = String(bd.get("id", ""))
-				items_v.add_child(_wardrobe_row(String(bd.get("name", bid)), bid == eq_id, true, 0, bid, wardrobe_cat))
+				pic_grid.add_child(_pic_tile(bid, bid == eq_id, wardrobe_cat, false))
 	else:
 		if OPTIONAL_SLOTS.has(wardrobe_cat):
-			var none_b := Button.new()
-			none_b.text = ("✓ None / Unequip" if eq_id.is_empty() else "  None / Unequip")
-			none_b.alignment = HORIZONTAL_ALIGNMENT_LEFT
-			none_b.add_theme_font_size_override("font_size", 8)
-			_style_btn(none_b, Color("#241b40"), COL_VIOLET, COL_MUTED, 1)
-			none_b.pressed.connect(func() -> void:
-				GameState.set_appearance_slot(wardrobe_cat, "")
-				wardrobe_status = "Unequipped %s" % wardrobe_cat
-			)
-			items_v.add_child(none_b)
-		var shown: int = 0
+			pic_grid.add_child(_pic_tile("", eq_id.is_empty(), wardrobe_cat, true))
 		for it_v: Variant in Array(wardrobe_catalog.get("items", [])):
 			if not (it_v is Dictionary):
 				continue
@@ -936,80 +849,72 @@ func _build_wardrobe_tab() -> void:
 			if String(it.get("status", "legacy_pending_v4")) != "new_v4":
 				continue
 			var iid: String = String(it.get("id", ""))
-			var price: int = int(it.get("price_usd", 0))
-			var owned: bool = (price <= 0) or GameState.owned_wardrobe_ids.has(iid)
-			items_v.add_child(_wardrobe_row(String(it.get("name", iid)), iid == eq_id, owned, price, iid, wardrobe_cat))
-			shown += 1
-		if shown == 0:
-			items_v.add_child(_lbl("Pending v4 AI art batch (refs parked safely in legacy_ref/).", 8, COL_MUTED))
-
-	var st := _lbl(wardrobe_status if not wardrobe_status.is_empty() else "Showing active v4 4-dir assets only (25/36 complete).", 7, COL_CYAN)
-	rv.add_child(st)
+			pic_grid.add_child(_pic_tile(iid, iid == eq_id, wardrobe_cat, false))
 
 
-func _wardrobe_row(nm: String, is_eq: bool, owned: bool, price: int, iid: String, slot: String) -> Button:
-	var b := Button.new()
-	b.text = "%s   %s" % [nm, "[ON]" if is_eq else ("[OWNED]" if owned else "[$%d]" % price)]
-	b.alignment = HORIZONTAL_ALIGNMENT_LEFT
-	b.custom_minimum_size = Vector2(0, 22)
-	b.add_theme_font_size_override("font_size", 8)
-	_style_btn(
-		b,
-		Color("#342a63") if is_eq else COL_CARD,
-		COL_MINT if is_eq else (COL_VIOLET_LT if owned else COL_GOLD),
-		COL_MINT if is_eq else (COL_TEXT if owned else COL_GOLD),
-		1
-	)
-	b.pressed.connect(func() -> void:
-		if is_eq and OPTIONAL_SLOTS.has(slot):
-			GameState.set_appearance_slot(slot, "")
-			wardrobe_status = "Removed: %s" % nm
-		elif owned:
-			GameState.set_appearance_slot(slot, iid)
-			wardrobe_status = "Equipped: %s" % nm
-		elif GameState.buy_or_equip_wardrobe_item(iid, slot, price):
-			wardrobe_status = "Bought: %s" % nm
-		else:
-			wardrobe_status = "Need $%d!" % price
-	)
-	return b
+func _pic_tile(item_id: String, is_eq: bool, slot: String, is_none: bool) -> Button:
+	var btn := Button.new()
+	btn.custom_minimum_size = Vector2(64, 64)
+	# Slightly brighter lilac backdrop so dark goth/vkei clothes pop crisply!
+	var bg_col: Color = Color("#4d3975") if is_eq else Color("#352757")
+	var bd_col: Color = COL_MINT if is_eq else Color("#6e54a3")
+	_style_btn(btn, bg_col, bd_col, COL_TEXT, 2 if is_eq else 1)
+
+	if is_none:
+		btn.text = "∅"
+		btn.add_theme_font_size_override("font_size", 18)
+		btn.add_theme_color_override("font_color", COL_SAKURA if is_eq else COL_MUTED)
+		btn.pressed.connect(func() -> void: GameState.set_appearance_slot(slot, ""))
+	else:
+		var th: Texture2D = _thumb(item_id)
+		if th != null:
+			var ir := _make_icon_rect(th, Vector2(52, 52))
+			ir.position = Vector2(6, 6)
+			btn.add_child(ir)
+		btn.pressed.connect(func() -> void:
+			# ALL clothes are FREE — click toggles equip/unequip immediately!
+			if is_eq and OPTIONAL_SLOTS.has(slot):
+				GameState.set_appearance_slot(slot, "")
+			else:
+				GameState.set_appearance_slot(slot, item_id)
+		)
+	return btn
 
 
 # ---------------------------------------------------------------------------
-# TAB 3: SKILLS — Live XP Bars with Icons + WIP Placeholders
+# TAB 3: SKILLS
 # ---------------------------------------------------------------------------
 
 func _build_skills_tab() -> void:
 	var grid := GridContainer.new()
 	grid.columns = 2
-	grid.position = Vector2(4, 4)
-	grid.size = Vector2(572, 268)
-	grid.add_theme_constant_override("h_separation", 10)
+	grid.position = Vector2(2, 4)
+	grid.size = Vector2(476, 268)
+	grid.add_theme_constant_override("h_separation", 8)
 	grid.add_theme_constant_override("v_separation", 10)
 	content_host.add_child(grid)
 
 	var entries: Array[Dictionary] = [
-		{"name": "Coding", "icon": "stat_code", "lvl": GameState.get_coding_skill_level(), "xp": GameState.coding_skill_xp % 50, "max": 50, "col": COL_CYAN, "perk": "+8% Terminal payout / lv • Sprint v2"},
-		{"name": "Photography", "icon": "stat_photo", "lvl": 1 + int(GameState.photo_skill_xp / 50), "xp": GameState.photo_skill_xp % 50, "max": 50, "col": COL_PINK, "perk": "+$12 NeonLab edit bonus / lv"},
-		{"name": "Networking", "icon": "stat_net", "lvl": GameState.get_networking_tier(), "xp": mini(GameState.networking, 100), "max": 100, "col": COL_GOLD, "perk": "x%.2f quest & gig payout mult" % GameState.get_networking_payout_multiplier()},
-		{"name": "Drums / Rhythm", "icon": "skills", "lvl": 0, "xp": 0, "max": 100, "col": Color("#6d5b8c"), "perk": "WIP — bedroom drum kit minigame"},
-		{"name": "Çay & Cooking", "icon": "skills", "lvl": 0, "xp": 0, "max": 100, "col": Color("#6d5b8c"), "perk": "WIP — Tavşan Kanı brewing minigame"},
-		{"name": "Street Smarts", "icon": "map", "lvl": 0, "xp": 0, "max": 100, "col": Color("#6d5b8c"), "perk": "WIP — Beşiktaş & concert sneak-in"},
+		{"name": "Coding", "icon": "stat_code", "lvl": GameState.get_coding_skill_level(), "xp": GameState.coding_skill_xp % 50, "max": 50, "col": COL_CYAN, "perk": "+8% pay/lv"},
+		{"name": "Photo", "icon": "stat_photo", "lvl": 1 + int(GameState.photo_skill_xp / 50), "xp": GameState.photo_skill_xp % 50, "max": 50, "col": COL_PINK, "perk": "+$12 edit/lv"},
+		{"name": "Network", "icon": "stat_net", "lvl": GameState.get_networking_tier(), "xp": mini(GameState.networking, 100), "max": 100, "col": COL_GOLD, "perk": "x%.2f mult" % GameState.get_networking_payout_multiplier()},
+		{"name": "Drums", "icon": "skills", "lvl": 0, "xp": 0, "max": 100, "col": Color("#6d5b8c"), "perk": "WIP"},
+		{"name": "Çay", "icon": "skills", "lvl": 0, "xp": 0, "max": 100, "col": Color("#6d5b8c"), "perk": "WIP"},
+		{"name": "Street", "icon": "map", "lvl": 0, "xp": 0, "max": 100, "col": Color("#6d5b8c"), "perk": "WIP"},
 	]
 	for e: Dictionary in entries:
-		var is_wip: bool = String(e["perk"]).begins_with("WIP")
+		var is_wip: bool = String(e["perk"]) == "WIP"
 		var card := PanelContainer.new()
-		card.custom_minimum_size = Vector2(278, 82)
-		card.add_theme_stylebox_override("panel", _box(COL_PANEL, Color("#403161") if is_wip else e["col"], 2 if not is_wip else 1, 10, 8))
+		card.custom_minimum_size = Vector2(232, 82)
+		card.add_theme_stylebox_override("panel", _box(COL_PANEL, Color("#403161") if is_wip else e["col"], 2 if not is_wip else 1, 8, 8))
 		var row := HBoxContainer.new()
-		row.add_theme_constant_override("separation", 10)
+		row.add_theme_constant_override("separation", 8)
 		card.add_child(row)
-
 		var ic_box := PanelContainer.new()
-		ic_box.custom_minimum_size = Vector2(40, 40)
+		ic_box.custom_minimum_size = Vector2(36, 36)
 		ic_box.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		ic_box.add_theme_stylebox_override("panel", _box(Color("#150f29"), Color("#3e305f") if is_wip else e["col"], 1, 6, 6))
-		var ir := _make_icon_rect(_icon(String(e["icon"])), Vector2(24, 24))
+		ic_box.add_theme_stylebox_override("panel", _box(Color("#150f29"), Color("#3e305f") if is_wip else e["col"], 1, 5, 5))
+		var ir := _make_icon_rect(_icon(String(e["icon"])), Vector2(22, 22))
 		ir.modulate.a = 0.45 if is_wip else 1.0
 		ic_box.add_child(ir)
 		row.add_child(ic_box)
@@ -1018,368 +923,214 @@ func _build_skills_tab() -> void:
 		v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		v.add_theme_constant_override("separation", 4)
 		row.add_child(v)
-
 		var hdr := HBoxContainer.new()
-		hdr.add_child(_lbl(String(e["name"]), 10, COL_MUTED if is_wip else COL_TEXT))
-		var sp := Control.new()
-		sp.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		hdr.add_child(sp)
-		hdr.add_child(_lbl("WIP" if is_wip else "Lv.%d" % int(e["lvl"]), 9, COL_MUTED if is_wip else e["col"]))
+		hdr.add_child(_lbl(String(e["name"]), 9, COL_MUTED if is_wip else COL_TEXT))
+		var sp := Control.new(); sp.size_flags_horizontal = Control.SIZE_EXPAND_FILL; hdr.add_child(sp)
+		hdr.add_child(_lbl("WIP" if is_wip else "Lv.%d" % int(e["lvl"]), 8, COL_MUTED if is_wip else e["col"]))
 		v.add_child(hdr)
-
 		var bar := ProgressBar.new()
-		bar.max_value = float(e["max"])
-		bar.value = float(e["xp"])
-		bar.show_percentage = false
-		bar.custom_minimum_size = Vector2(0, 9)
+		bar.max_value = float(e["max"]); bar.value = float(e["xp"]); bar.show_percentage = false
+		bar.custom_minimum_size = Vector2(0, 8)
 		bar.add_theme_stylebox_override("background", _box(Color("#100c20"), Color("#3b2d5c"), 1, 0, 0))
 		bar.add_theme_stylebox_override("fill", _box(e["col"], e["col"], 0, 0, 0))
 		v.add_child(bar)
-
-		var meta := _lbl(String(e["perk"]) if is_wip else "%d/%d XP  •  %s" % [int(e["xp"]), int(e["max"]), String(e["perk"])], 7, COL_MUTED)
-		meta.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		v.add_child(meta)
+		v.add_child(_lbl("WIP" if is_wip else "%d/%d XP • %s" % [int(e["xp"]), int(e["max"]), String(e["perk"])], 7, COL_MUTED))
 		grid.add_child(card)
 
 
 # ---------------------------------------------------------------------------
-# TAB 4: NPCs — Stardew Scrapbook Contacts Spread (image_5.png!)
+# TAB 4: NPCs — Stardew Scrapbook Contacts Spread
 # ---------------------------------------------------------------------------
 
 func _build_npcs_tab() -> void:
 	var npcs: Array[Dictionary] = [
-		{"id": "mochi", "name": "Mochi", "role": "Apartment Cat", "loc": "Lofi Apt", "portrait": MOCHI_PORTRAIT, "bio": "Chaotic midnight tuxedo cat. Loves naps near the warm lamp & salmon snacks!", "loved": ["mochi_treat"], "gift_id": "mochi_treat", "wip": false},
-		{"id": "kaan", "name": "Kaan", "role": "Indie Photographer", "loc": "Galata Rooftop", "portrait": KAAN_PORTRAIT, "bio": "Shoots analog film across Beyoğlu. Gives rooftop quests & networking XP.", "loved": ["film_roll"], "gift_id": "", "wip": false},
-		{"id": "barista", "name": "Barista", "role": "Karaköy Café", "loc": "Karaköy Pier", "portrait": BARISTA_PORTRAIT, "bio": "Brews hot tavşan kanı çay & whispers about late-night freelance gigs.", "loved": ["cay_cup"], "gift_id": "", "wip": false},
-		{"id": "simitci", "name": "Simitçi Dayı", "role": "Beşiktaş Street", "loc": "Beşiktaş (WIP)", "portrait": null, "bio": "WIP — Morning side-quests for pocket money.", "loved": [], "gift_id": "", "wip": true},
-		{"id": "promoter", "name": "Concert Promoter", "loc": "Venue (WIP)", "role": "Nightlife Scene", "portrait": null, "bio": "WIP — Sneak your camera into live shows!", "loved": [], "gift_id": "", "wip": true},
-		{"id": "intl", "name": "Paris / Tokyo", "loc": "Airport (WIP)", "role": "Travel Contacts", "portrait": null, "bio": "WIP — International editorial shoots.", "loved": [], "gift_id": "", "wip": true},
+		{"id": "mochi", "name": "Mochi", "role": "Apartment Cat", "loc": "Lofi Apt", "portrait": MOCHI_PORTRAIT, "bio": "Chaotic tuxedo cat. Loves naps & salmon snacks!", "loved": ["mochi_treat"], "gift_id": "mochi_treat", "wip": false},
+		{"id": "kaan", "name": "Kaan", "role": "Photographer", "loc": "Galata Rooftop", "portrait": KAAN_PORTRAIT, "bio": "Analog film shooter. Rooftop quests & networking.", "loved": ["film_roll"], "gift_id": "", "wip": false},
+		{"id": "barista", "name": "Barista", "role": "Karaköy Café", "loc": "Karaköy Pier", "portrait": BARISTA_PORTRAIT, "bio": "Brews hot tavşan kanı çay & whispers gig tips.", "loved": ["cay_cup"], "gift_id": "", "wip": false},
+		{"id": "simitci", "name": "Simitçi Dayı", "role": "Beşiktaş", "loc": "WIP", "portrait": null, "bio": "WIP — Morning side-quests.", "loved": [], "gift_id": "", "wip": true},
+		{"id": "promoter", "name": "Promoter", "loc": "WIP", "role": "Nightlife", "portrait": null, "bio": "WIP — Concert sneak-ins!", "loved": [], "gift_id": "", "wip": true},
+		{"id": "intl", "name": "Paris/Tokyo", "loc": "WIP", "role": "Travel", "portrait": null, "bio": "WIP — Overseas shoots.", "loved": [], "gift_id": "", "wip": true},
 	]
 	selected_npc_idx = clampi(selected_npc_idx, 0, npcs.size() - 1)
 
-	# Left Page: Scrollable Contact Roster
 	var left_p := PanelContainer.new()
-	left_p.position = Vector2(0, 2)
-	left_p.size = Vector2(236, 274)
-	left_p.add_theme_stylebox_override("panel", _box(COL_PANEL, COL_PEACH_TAB, 2, 6, 6))
+	left_p.position = Vector2(0, 2); left_p.size = Vector2(194, 274)
+	left_p.add_theme_stylebox_override("panel", _box(COL_PANEL, COL_PEACH, 1, 5, 5))
 	content_host.add_child(left_p)
-
-	var lv := VBoxContainer.new()
-	lv.add_theme_constant_override("separation", 4)
-	left_p.add_child(lv)
-	lv.add_child(_lbl("CONTACTS", 8, COL_PEACH_TAB))
-
+	var lv := VBoxContainer.new(); lv.add_theme_constant_override("separation", 3); left_p.add_child(lv)
+	lv.add_child(_lbl("CONTACTS", 8, COL_PEACH))
 	for idx: int in range(npcs.size()):
 		var n: Dictionary = npcs[idx]
 		var is_sel: bool = (idx == selected_npc_idx)
 		var wip: bool = bool(n["wip"])
 		var hearts: int = 0 if wip else int(GameState.npc_hearts.get(String(n["id"]), 0))
-		var btn := Button.new()
-		btn.custom_minimum_size = Vector2(0, 38)
+		var btn := Button.new(); btn.custom_minimum_size = Vector2(0, 38)
 		_style_btn(btn, Color("#3a2863") if is_sel else COL_CARD, COL_PINK if is_sel else (Color("#3b2d5c") if wip else COL_VIOLET_LT), COL_TEXT, 2 if is_sel else 1)
-
-		var row := HBoxContainer.new()
-		row.position = Vector2(6, 4)
-		row.size = Vector2(210, 30)
-		row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		row.add_theme_constant_override("separation", 6)
-		var av_tex: Texture2D = n["portrait"] as Texture2D
-		row.add_child(_make_icon_rect(av_tex if av_tex != null else _icon("lock"), Vector2(26, 26)))
-		var nv := VBoxContainer.new()
-		nv.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		nv.add_theme_constant_override("separation", 1)
-		nv.add_child(_lbl(String(n["name"]), 9, COL_MUTED if wip else COL_TEXT))
-		var hr := HBoxContainer.new()
-		hr.add_theme_constant_override("separation", 2)
-		if wip:
-			hr.add_child(_lbl("WIP Contact", 7, COL_MUTED))
+		var row := HBoxContainer.new(); row.position = Vector2(5, 4); row.size = Vector2(174, 30); row.mouse_filter = Control.MOUSE_FILTER_IGNORE; row.add_theme_constant_override("separation", 5)
+		var av: Texture2D = n["portrait"] as Texture2D
+		row.add_child(_make_icon_rect(av if av != null else _icon("lock"), Vector2(24, 24)))
+		var nv := VBoxContainer.new(); nv.add_theme_constant_override("separation", 1)
+		nv.add_child(_lbl(String(n["name"]), 8, COL_MUTED if wip else COL_TEXT))
+		var hr := HBoxContainer.new(); hr.add_theme_constant_override("separation", 1)
+		if wip: hr.add_child(_lbl("WIP", 7, COL_MUTED))
 		else:
-			for h_i: int in range(5):
-				hr.add_child(_make_icon_rect(_icon("heart" if h_i < hearts else "heart_empty"), Vector2(10, 10)))
-		nv.add_child(hr)
-		row.add_child(nv)
-		btn.add_child(row)
+			for h_i: int in range(5): hr.add_child(_make_icon_rect(_icon("heart" if h_i < hearts else "heart_empty"), Vector2(9, 9)))
+		nv.add_child(hr); row.add_child(nv); btn.add_child(row)
 		var pick: int = idx
-		btn.pressed.connect(func() -> void:
-			selected_npc_idx = pick
-			_render_tab()
-		)
+		btn.pressed.connect(func() -> void: selected_npc_idx = pick; _render_tab())
 		lv.add_child(btn)
 
-	# Right Page: Selected NPC Portrait + Bio + Loved/Liked Gifts Matrix (image_5.png!)
 	var sel: Dictionary = npcs[selected_npc_idx]
 	var right_p := PanelContainer.new()
-	right_p.position = Vector2(248, 2)
-	right_p.size = Vector2(328, 274)
+	right_p.position = Vector2(204, 2); right_p.size = Vector2(276, 274)
 	right_p.add_theme_stylebox_override("panel", _box(COL_PANEL, COL_PINK if not bool(sel["wip"]) else COL_VIOLET, 2, 10, 10))
 	content_host.add_child(right_p)
-
-	var rv := VBoxContainer.new()
-	rv.add_theme_constant_override("separation", 8)
-	right_p.add_child(rv)
-
-	var top := HBoxContainer.new()
-	top.add_theme_constant_override("separation", 10)
-	rv.add_child(top)
-
-	var p_frame := PanelContainer.new()
-	p_frame.custom_minimum_size = Vector2(78, 78)
-	p_frame.add_theme_stylebox_override("panel", _box(Color("#120d26"), COL_CYAN, 2, 4, 4))
+	var rv := VBoxContainer.new(); rv.add_theme_constant_override("separation", 7); right_p.add_child(rv)
+	var top := HBoxContainer.new(); top.add_theme_constant_override("separation", 8); rv.add_child(top)
+	var pf := PanelContainer.new(); pf.custom_minimum_size = Vector2(68, 68); pf.add_theme_stylebox_override("panel", _box(Color("#120d26"), COL_CYAN, 2, 3, 3))
 	var pt: Texture2D = sel["portrait"] as Texture2D
-	p_frame.add_child(_make_icon_rect(pt if pt != null else _icon("lock"), Vector2(66, 66)))
-	top.add_child(p_frame)
-
-	var meta := VBoxContainer.new()
-	meta.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	meta.add_theme_constant_override("separation", 3)
-	top.add_child(meta)
-	meta.add_child(_lbl(String(sel["name"]), 13, COL_GOLD))
-	meta.add_child(_lbl(String(sel["role"]), 9, COL_SAKURA))
-	meta.add_child(_lbl("Zone: %s" % String(sel["loc"]), 8, COL_CYAN))
-	var hrow := HBoxContainer.new()
-	hrow.add_theme_constant_override("separation", 3)
+	pf.add_child(_make_icon_rect(pt if pt != null else _icon("lock"), Vector2(58, 58)))
+	top.add_child(pf)
+	var meta := VBoxContainer.new(); meta.add_theme_constant_override("separation", 2); top.add_child(meta)
+	meta.add_child(_lbl(String(sel["name"]), 12, COL_GOLD))
+	meta.add_child(_lbl(String(sel["role"]), 8, COL_SAKURA))
+	meta.add_child(_lbl("Zone: %s" % String(sel["loc"]), 7, COL_CYAN))
+	var hrow := HBoxContainer.new(); hrow.add_theme_constant_override("separation", 2)
 	var hcnt: int = 0 if bool(sel["wip"]) else int(GameState.npc_hearts.get(String(sel["id"]), 0))
-	for hi: int in range(5):
-		hrow.add_child(_make_icon_rect(_icon("heart" if hi < hcnt else "heart_empty"), Vector2(13, 13)))
+	for hi: int in range(5): hrow.add_child(_make_icon_rect(_icon("heart" if hi < hcnt else "heart_empty"), Vector2(12, 12)))
 	meta.add_child(hrow)
-
-	var bio := _lbl(String(sel["bio"]), 8, COL_TEXT)
-	bio.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	rv.add_child(bio)
-
-	# Loved & Liked Gifts matrix (image_5.png!)
-	rv.add_child(_lbl("LOVED GIFTS", 8, COL_PEACH_TAB))
-	var gift_grid := GridContainer.new()
-	gift_grid.columns = 4
-	gift_grid.add_theme_constant_override("h_separation", 6)
-	gift_grid.add_theme_constant_override("v_separation", 6)
-	rv.add_child(gift_grid)
+	var bio := _lbl(String(sel["bio"]), 8, COL_TEXT); bio.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; rv.add_child(bio)
+	rv.add_child(_lbl("LOVED GIFTS", 8, COL_PEACH))
+	var gg := GridContainer.new(); gg.columns = 4; gg.add_theme_constant_override("h_separation", 6); rv.add_child(gg)
 	var loved: Array = Array(sel["loved"])
 	for gi: int in range(4):
-		var gbox := PanelContainer.new()
-		gbox.custom_minimum_size = Vector2(36, 36)
+		var gb := PanelContainer.new(); gb.custom_minimum_size = Vector2(36, 36)
 		if gi < loved.size():
-			gbox.add_theme_stylebox_override("panel", _box(Color("#392661"), COL_PINK, 1, 4, 4))
-			gbox.add_child(_make_icon_rect(_item_icon(String(loved[gi])), Vector2(24, 24)))
+			gb.add_theme_stylebox_override("panel", _box(Color("#392661"), COL_PINK, 1, 4, 4))
+			gb.add_child(_make_icon_rect(_item_icon(String(loved[gi])), Vector2(24, 24)))
 		else:
-			gbox.add_theme_stylebox_override("panel", _box(Color("#151026"), Color("#362857"), 1, 4, 4))
-			var lk := _make_icon_rect(_icon("lock"), Vector2(16, 16))
-			lk.modulate.a = 0.55
-			gbox.add_child(lk)
-		gift_grid.add_child(gbox)
-
-	var sp := Control.new()
-	sp.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	rv.add_child(sp)
-
+			gb.add_theme_stylebox_override("panel", _box(Color("#151026"), Color("#362857"), 1, 4, 4))
+			var lk := _make_icon_rect(_icon("lock"), Vector2(16, 16)); lk.modulate.a = 0.55; gb.add_child(lk)
+		gg.add_child(gb)
+	var sp := Control.new(); sp.size_flags_vertical = Control.SIZE_EXPAND_FILL; rv.add_child(sp)
 	var gid: String = String(sel["gift_id"])
 	if not gid.is_empty():
 		var have: int = _count_item(gid)
 		var gbtn := Button.new()
 		gbtn.text = "Give %s (%d left)" % [String(GameState.ITEM_CATALOG[gid]["name"]), have]
-		gbtn.icon = _item_icon(gid)
-		gbtn.disabled = (have <= 0)
-		gbtn.custom_minimum_size = Vector2(0, 28)
-		gbtn.add_theme_font_size_override("font_size", 9)
+		gbtn.icon = _item_icon(gid); gbtn.disabled = (have <= 0); gbtn.custom_minimum_size = Vector2(0, 28)
+		gbtn.add_theme_font_size_override("font_size", 8)
 		_style_btn(gbtn, COL_PINK, COL_GOLD, COL_BG, 2)
-		gbtn.pressed.connect(func() -> void:
-			GameState.give_gift(gid, String(sel["id"]))
-			_render_tab()
-		)
+		gbtn.pressed.connect(func() -> void: GameState.give_gift(gid, String(sel["id"])); _render_tab())
 		rv.add_child(gbtn)
 
 
 # ---------------------------------------------------------------------------
-# TAB 5: MAP — Illustrated Neo-Istanbul x Tokyo Metro District Map
+# TAB 5: QUESTS — Built right into your Cyber Phone!
+# ---------------------------------------------------------------------------
+
+func _build_quests_tab() -> void:
+	var card := PanelContainer.new()
+	card.position = Vector2(0, 2); card.size = Vector2(480, 274)
+	card.add_theme_stylebox_override("panel", _box(COL_PANEL, COL_GOLD, 1, 10, 10))
+	content_host.add_child(card)
+	var v := VBoxContainer.new(); v.add_theme_constant_override("separation", 7); card.add_child(v)
+	v.add_child(_lbl("ACTIVE QUESTS  (%d)" % GameState.active_quests.size(), 10, COL_GOLD))
+	if GameState.active_quests.is_empty():
+		v.add_child(_lbl("No active quests yet.\nTap below to pull a fresh gig from your network!", 8, COL_MUTED))
+	else:
+		for k: Variant in GameState.active_quests.keys():
+			var q: Dictionary = GameState.active_quests[k] as Dictionary
+			var qc := PanelContainer.new()
+			qc.add_theme_stylebox_override("panel", _box(COL_CARD, COL_CYAN, 1, 8, 6))
+			var qv := VBoxContainer.new(); qv.add_theme_constant_override("separation", 2); qc.add_child(qv)
+			qv.add_child(_lbl("★ %s   (+$%d)" % [String(q.get("title", k)), int(q.get("reward_money", 0))], 9, COL_GOLD))
+			var qd := _lbl(String(q.get("description", "")), 7, COL_TEXT); qd.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; qv.add_child(qd)
+			v.add_child(qc)
+	var sp := Control.new(); sp.size_flags_vertical = Control.SIZE_EXPAND_FILL; v.add_child(sp)
+	var ref_btn := Button.new()
+	ref_btn.text = "↻ Refresh Networking Feed (Grab Quest)"
+	ref_btn.custom_minimum_size = Vector2(0, 30)
+	ref_btn.add_theme_font_size_override("font_size", 9)
+	_style_btn(ref_btn, COL_VIOLET, COL_CYAN, COL_TEXT, 1)
+	ref_btn.pressed.connect(func() -> void:
+		for qp: String in QUEST_POOL:
+			var qr := load(qp) as QuestRes
+			if qr != null and GameState.accept_quest(qr):
+				break
+		_render_tab()
+	)
+	v.add_child(ref_btn)
+
+
+# ---------------------------------------------------------------------------
+# TAB 6: ALBUM — Built right into your Cyber Phone!
+# ---------------------------------------------------------------------------
+
+func _build_album_tab() -> void:
+	var card := PanelContainer.new()
+	card.position = Vector2(0, 2); card.size = Vector2(480, 274)
+	card.add_theme_stylebox_override("panel", _box(COL_PANEL, Color("#b896ff"), 1, 10, 10))
+	content_host.add_child(card)
+	var v := VBoxContainer.new(); v.add_theme_constant_override("separation", 6); card.add_child(v)
+	v.add_child(_lbl("PHOTO ALBUM  (%d shots)" % GameState.photo_album.size(), 10, Color("#b896ff")))
+	if GameState.photo_album.is_empty():
+		v.add_child(_lbl("No photos captured yet!\nPress [C] in your apartment to snap the Neo-Istanbul skyline.", 8, COL_MUTED))
+	else:
+		for p: Dictionary in GameState.photo_album:
+			var pc := PanelContainer.new()
+			pc.add_theme_stylebox_override("panel", _box(COL_CARD, COL_PINK, 1, 8, 5))
+			pc.add_child(_lbl("Day %d  •  %s   |   Score: %d   |   +$%d" % [int(p.get("day", 1)), String(p.get("subject_tag", "photo")), int(p.get("score", 0)), int(p.get("payout", 0))], 8, COL_TEXT))
+			v.add_child(pc)
+
+
+# ---------------------------------------------------------------------------
+# TAB 7: MAP
 # ---------------------------------------------------------------------------
 
 class MetroMapCanvas extends Control:
 	func _draw() -> void:
-		# Bosphorus strait stylized water band
 		draw_rect(Rect2(Vector2.ZERO, size), Color("#100d24"))
-		draw_rect(Rect2(0, 96, size.x, 42), Color("#16284c"))
+		draw_rect(Rect2(0, 96, size.x, 40), Color("#16284c"))
 		for x: int in range(0, int(size.x), 24):
 			draw_line(Vector2(x, 108), Vector2(x + 12, 108), Color("#265d85"), 1.0)
-			draw_line(Vector2(x + 8, 124), Vector2(x + 20, 124), Color("#ff5fa2", 0.35), 1.0)
-		# Neon metro lines connecting districts
-		draw_line(Vector2(70, 56), Vector2(195, 68), Color("#45f0ff", 0.8), 2.0)
-		draw_line(Vector2(195, 68), Vector2(310, 56), Color("#ff5fa2", 0.8), 2.0)
-		draw_line(Vector2(195, 68), Vector2(96, 178), Color("#6d5b8c", 0.55), 2.0)
-		draw_line(Vector2(195, 68), Vector2(212, 178), Color("#6d5b8c", 0.55), 2.0)
-		draw_line(Vector2(310, 56), Vector2(328, 178), Color("#6d5b8c", 0.55), 2.0)
-		draw_line(Vector2(212, 178), Vector2(212, 236), Color("#ffd166", 0.45), 2.0)
+			draw_line(Vector2(x + 8, 122), Vector2(x + 20, 122), Color("#ff5fa2", 0.35), 1.0)
+		draw_line(Vector2(56, 54), Vector2(162, 66), Color("#45f0ff", 0.8), 2.0)
+		draw_line(Vector2(162, 66), Vector2(262, 54), Color("#ff5fa2", 0.8), 2.0)
+		draw_line(Vector2(162, 66), Vector2(68, 174), Color("#6d5b8c", 0.55), 2.0)
+		draw_line(Vector2(162, 66), Vector2(168, 174), Color("#6d5b8c", 0.55), 2.0)
+		draw_line(Vector2(262, 54), Vector2(268, 174), Color("#6d5b8c", 0.55), 2.0)
+		draw_line(Vector2(168, 174), Vector2(168, 228), Color("#ffd166", 0.45), 2.0)
 
 func _build_map_tab() -> void:
 	var locs: Array[Dictionary] = [
-		{"pos": Vector2(24, 38), "name": "Lofi Apt", "tag": "YOU ARE HERE", "col": COL_CYAN, "desc": "Your Neo-Istanbul starter apartment. PC desk, wardrobe, bed & Mochi.", "wip": false},
-		{"pos": Vector2(148, 50), "name": "Galata", "tag": "ROOFTOP", "col": COL_PINK, "desc": "Kaan's sunset rooftop shoot spot. Great cyan/pink skyline views.", "wip": false},
-		{"pos": Vector2(266, 38), "name": "Karaköy", "tag": "PIER", "col": COL_VIOLET_LT, "desc": "Waterfront cafés, Barista NPC & street photography gigs.", "wip": false},
-		{"pos": Vector2(46, 162), "name": "Beşiktaş", "tag": "WIP", "col": Color("#554678"), "desc": "WIP — Simitçi Dayı & street side-quests.", "wip": true},
-		{"pos": Vector2(166, 162), "name": "Café Hub", "tag": "WIP", "col": Color("#554678"), "desc": "WIP — Work remotely on your laptop for bonus Networking.", "wip": true},
-		{"pos": Vector2(282, 162), "name": "Venue", "tag": "WIP", "col": Color("#554678"), "desc": "WIP — Sneak your camera into concerts!", "wip": true},
-		{"pos": Vector2(138, 222), "name": "Airport → Paris / Tokyo", "tag": "WIP", "col": Color("#554678"), "desc": "WIP — Buy plane tickets when you save enough!", "wip": true},
+		{"pos": Vector2(14, 38), "name": "Lofi Apt", "tag": "HERE", "col": COL_CYAN, "desc": "Starter apartment.", "wip": false},
+		{"pos": Vector2(118, 50), "name": "Galata", "tag": "ROOFTOP", "col": COL_PINK, "desc": "Kaan's sunset spot.", "wip": false},
+		{"pos": Vector2(220, 38), "name": "Karaköy", "tag": "PIER", "col": COL_VIOLET_LT, "desc": "Cafés & Barista.", "wip": false},
+		{"pos": Vector2(24, 160), "name": "Beşiktaş", "tag": "WIP", "col": Color("#554678"), "desc": "WIP street quests.", "wip": true},
+		{"pos": Vector2(122, 160), "name": "Café Hub", "tag": "WIP", "col": Color("#554678"), "desc": "WIP remote work.", "wip": true},
+		{"pos": Vector2(220, 160), "name": "Venue", "tag": "WIP", "col": Color("#554678"), "desc": "WIP concerts.", "wip": true},
+		{"pos": Vector2(92, 218), "name": "Airport → Paris/Tokyo", "tag": "WIP", "col": Color("#554678"), "desc": "WIP plane travel!", "wip": true},
 	]
 	selected_map_idx = clampi(selected_map_idx, 0, locs.size() - 1)
-
-	var map_frame := PanelContainer.new()
-	map_frame.position = Vector2(0, 4)
-	map_frame.size = Vector2(400, 270)
-	map_frame.add_theme_stylebox_override("panel", _box(Color("#100d24"), COL_CYAN, 2, 2, 2))
-	content_host.add_child(map_frame)
-
-	var cv := MetroMapCanvas.new()
-	cv.custom_minimum_size = Vector2(396, 266)
-	map_frame.add_child(cv)
-
+	var mf := PanelContainer.new()
+	mf.position = Vector2(0, 4); mf.size = Vector2(330, 270)
+	mf.add_theme_stylebox_override("panel", _box(Color("#100d24"), COL_CYAN, 2, 2, 2))
+	content_host.add_child(mf)
+	var cv := MetroMapCanvas.new(); cv.custom_minimum_size = Vector2(326, 266); mf.add_child(cv)
 	for i: int in range(locs.size()):
-		var nd: Dictionary = locs[i]
-		var sel: bool = (i == selected_map_idx)
-		var b := Button.new()
-		b.text = String(nd["name"])
-		b.position = nd["pos"]
-		b.size = Vector2(150 if i == 6 else 92, 28)
-		b.add_theme_font_size_override("font_size", 8)
+		var nd: Dictionary = locs[i]; var sel: bool = (i == selected_map_idx)
+		var b := Button.new(); b.text = String(nd["name"]); b.position = nd["pos"]
+		b.size = Vector2(150 if i == 6 else 82, 26); b.add_theme_font_size_override("font_size", 7)
 		_style_btn(b, Color("#3a2863") if sel else COL_PANEL, COL_GOLD if sel else nd["col"], COL_MUTED if bool(nd["wip"]) else COL_TEXT, 2 if sel else 1)
 		var pick: int = i
-		b.pressed.connect(func() -> void:
-			selected_map_idx = pick
-			_render_tab()
-		)
+		b.pressed.connect(func() -> void: selected_map_idx = pick; _render_tab())
 		cv.add_child(b)
-
-	# Side detail panel
-	var sel_loc: Dictionary = locs[selected_map_idx]
-	var info := PanelContainer.new()
-	info.position = Vector2(412, 4)
-	info.size = Vector2(164, 270)
-	info.add_theme_stylebox_override("panel", _box(COL_PANEL, sel_loc["col"], 2, 10, 10))
+	var sl: Dictionary = locs[selected_map_idx]
+	var info := PanelContainer.new(); info.position = Vector2(340, 4); info.size = Vector2(140, 270)
+	info.add_theme_stylebox_override("panel", _box(COL_PANEL, sl["col"], 2, 8, 8))
 	content_host.add_child(info)
-
-	var iv := VBoxContainer.new()
-	iv.add_theme_constant_override("separation", 6)
-	info.add_child(iv)
-	iv.add_child(_lbl(String(sel_loc["tag"]), 7, sel_loc["col"]))
-	iv.add_child(_lbl(String(sel_loc["name"]), 11, COL_GOLD))
-	var d := _lbl(String(sel_loc["desc"]), 8, COL_TEXT)
-	d.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	iv.add_child(d)
-
-
-# ---------------------------------------------------------------------------
-# TAB 6: PHONE — Real Integrated Smartphone (Album / Quests / $1M / Cameras)
-# ---------------------------------------------------------------------------
-
-func _build_phone_tab() -> void:
-	# Centered sleek sakura-cyan phone frame + quick summary!
-	var sub_row := HBoxContainer.new()
-	sub_row.position = Vector2(0, 2)
-	sub_row.size = Vector2(576, 26)
-	sub_row.add_theme_constant_override("separation", 6)
-	content_host.add_child(sub_row)
-	var sub_names: Array[String] = ["Album", "Quests", "$1M Goal", "Cameras & Shop"]
-	for i: int in range(sub_names.size()):
-		var sb := Button.new()
-		sb.text = sub_names[i]
-		sb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		sb.add_theme_font_size_override("font_size", 8)
-		_style_btn(sb, COL_PINK if i == phone_subtab else COL_CARD, COL_CYAN if i == phone_subtab else COL_VIOLET_LT, COL_BG if i == phone_subtab else COL_TEXT, 1)
-		var si: int = i
-		sb.pressed.connect(func() -> void:
-			phone_subtab = si
-			_render_tab()
-		)
-		sub_row.add_child(sb)
-
-	var body := PanelContainer.new()
-	body.position = Vector2(0, 34)
-	body.size = Vector2(576, 240)
-	body.add_theme_stylebox_override("panel", _box(COL_PANEL, COL_CYAN, 2, 10, 10))
-	content_host.add_child(body)
-
-	var bv := VBoxContainer.new()
-	bv.add_theme_constant_override("separation", 6)
-	body.add_child(bv)
-
-	if phone_subtab == 0:
-		bv.add_child(_lbl("PHOTO ALBUM  (%d shots)" % GameState.photo_album.size(), 9, COL_PINK))
-		if GameState.photo_album.is_empty():
-			bv.add_child(_lbl("No shots yet! Press [C] in your apartment to snap the skyline.", 8, COL_MUTED))
-		else:
-			for p: Dictionary in GameState.photo_album:
-				bv.add_child(_lbl("Day %d • %s  |  Score %d  |  +$%d" % [int(p.get("day", 1)), String(p.get("subject_tag", "photo")), int(p.get("score", 0)), int(p.get("payout", 0))], 8, COL_TEXT))
-	elif phone_subtab == 1:
-		bv.add_child(_lbl("ACTIVE QUESTS (%d)" % GameState.active_quests.size(), 9, COL_GOLD))
-		if GameState.active_quests.is_empty():
-			bv.add_child(_lbl("Tap below to grab a networking photo gig!", 8, COL_MUTED))
-		else:
-			for k: Variant in GameState.active_quests.keys():
-				var q: Dictionary = GameState.active_quests[k] as Dictionary
-				bv.add_child(_lbl("• %s  (+$%d)" % [String(q.get("title", k)), int(q.get("reward_money", 0))], 8, COL_TEXT))
-		var ref_btn := Button.new()
-		ref_btn.text = "Refresh Networking Feed (Get Quest)"
-		ref_btn.custom_minimum_size = Vector2(0, 26)
-		ref_btn.add_theme_font_size_override("font_size", 8)
-		_style_btn(ref_btn, COL_VIOLET, COL_CYAN, COL_TEXT, 1)
-		ref_btn.pressed.connect(func() -> void:
-			for qp: String in QUEST_POOL:
-				var qr := load(qp) as QuestRes
-				if qr != null and GameState.accept_quest(qr):
-					break
-			_render_tab()
-		)
-		bv.add_child(ref_btn)
-	elif phone_subtab == 2:
-		var prow := HBoxContainer.new()
-		prow.add_theme_constant_override("separation", 12)
-		bv.add_child(prow)
-		var pf := PanelContainer.new()
-		pf.add_theme_stylebox_override("panel", _box(Color("#120d26"), COL_PINK, 2, 4, 4))
-		pf.add_child(_make_icon_rect(HERO_PORTRAIT, Vector2(64, 64)))
-		prow.add_child(pf)
-		var pv := VBoxContainer.new()
-		pv.add_theme_constant_override("separation", 4)
-		pv.add_child(_lbl("ROAD TO $1,000,000", 11, COL_GOLD))
-		pv.add_child(_lbl("$%d / $1,000,000  (%.3f%%)" % [GameState.money, GameState.get_goal_progress() * 100.0], 9, COL_MINT))
-		pv.add_child(_lbl("Coding: $%d   •   Photo: $%d   •   Quests: $%d" % [
-			int(GameState.earnings_by_source.get("coding", 0)),
-			int(GameState.earnings_by_source.get("photography", 0)),
-			int(GameState.earnings_by_source.get("quests", 0)),
-		], 8, COL_TEXT))
-		prow.add_child(pv)
-
-		var bar := ProgressBar.new()
-		bar.max_value = 100.0
-		bar.value = maxf(1.5 if GameState.money > 0 else 0.0, GameState.get_goal_progress() * 100.0)
-		bar.show_percentage = false
-		bar.custom_minimum_size = Vector2(0, 10)
-		bar.add_theme_stylebox_override("background", _box(Color("#100c20"), Color("#3e2e66"), 1, 0, 0))
-		bar.add_theme_stylebox_override("fill", _box(COL_PINK, COL_PINK, 0, 0, 0))
-		bv.add_child(bar)
-
-		var save_btn := Button.new()
-		save_btn.text = "Save Game (JSON)"
-		save_btn.custom_minimum_size = Vector2(180, 28)
-		save_btn.add_theme_font_size_override("font_size", 9)
-		_style_btn(save_btn, COL_VIOLET, COL_MINT, COL_MINT, 1)
-		save_btn.pressed.connect(func() -> void: GameState.save_game())
-		bv.add_child(save_btn)
-	else:
-		bv.add_child(_lbl("CAMERA GEAR UPGRADES", 9, COL_CYAN))
-		for cid: String in GameState.CAMERA_CATALOG.keys():
-			var cam := load(String(GameState.CAMERA_CATALOG[cid])) as CameraRes
-			if cam == null:
-				continue
-			var owned: bool = GameState.owned_cameras.has(cid)
-			var eq: bool = (GameState.equipped_camera_id == cid)
-			var cb := Button.new()
-			cb.text = "%s — %s" % [cam.display_name, "EQUIPPED" if eq else ("OWNED (Equip)" if owned else "$%d" % cam.price)]
-			cb.alignment = HORIZONTAL_ALIGNMENT_LEFT
-			cb.custom_minimum_size = Vector2(0, 26)
-			cb.add_theme_font_size_override("font_size", 8)
-			_style_btn(cb, Color("#35285c") if eq else COL_CARD, COL_MINT if eq else (COL_CYAN if owned else COL_GOLD), COL_MINT if eq else COL_TEXT, 1)
-			var target_id: String = cid
-			cb.pressed.connect(func() -> void:
-				GameState.buy_or_equip_camera(target_id)
-				_render_tab()
-			)
-			bv.add_child(cb)
+	var iv := VBoxContainer.new(); iv.add_theme_constant_override("separation", 5); info.add_child(iv)
+	iv.add_child(_lbl(String(sl["tag"]), 7, sl["col"]))
+	iv.add_child(_lbl(String(sl["name"]), 10, COL_GOLD))
+	var d := _lbl(String(sl["desc"]), 8, COL_TEXT); d.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; iv.add_child(d)
