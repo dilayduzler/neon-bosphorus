@@ -652,10 +652,10 @@ def build_eye_4dir(style: str) -> Tuple[List[Image.Image], List[Image.Image]]:
         _draw_pixels(iris_d, ipts)
 
     front_eye(39, False)
-    front_eye(51, True)
+    front_eye(52, True) # exact symmetry around head center x=48 (39..44 & 52..57)
 
-    # RIGHT side-profile: SINGLE crisp eye near forward edge x=57..61 (y=41..47)
-    rx = 57
+    # RIGHT side-profile: SINGLE crisp eye placed cleanly on cheek x=54..58 (3px margin from outline at x=62!)
+    rx = 54
     rb: List[Tuple[int, int, RGBA]] = []
     ri: List[Tuple[int, int, RGBA]] = []
     if style == "eyes_happy_closed":
@@ -710,23 +710,23 @@ def build_mouth_4dir(style: str) -> List[Image.Image]:
     rpts: List[Tuple[int, int, RGBA]] = []
 
     if style == "mouth_neutral":
-        dpts = [(46, 52, LINE), (47, 52, LINE), (48, 52, LINE), (49, 52, LINE)]
-        rpts = [(60, 52, LINE), (61, 52, LINE), (62, 52, LINE)]
+        dpts = [(46, 52, LINE), (47, 52, LINE), (48, 52, LINE), (49, 52, LINE), (50, 52, LINE)]
+        rpts = [(57, 52, LINE), (58, 52, LINE), (59, 52, LINE)]
     elif style == "mouth_punk_smirk":
         dpts = [(46, 52, LINE), (47, 52, LINE), (48, 52, LINE), (49, 51, LINE), (50, 50, LINE)]
-        rpts = [(59, 51, LINE), (60, 52, LINE), (61, 52, LINE), (62, 52, LINE)]
+        rpts = [(56, 51, LINE), (57, 52, LINE), (58, 52, LINE), (59, 52, LINE)]
     elif style == "mouth_cat_w":
         dpts = [(45, 51, LINE), (46, 52, LINE), (47, 51, LINE), (48, 51, LINE), (49, 52, LINE), (50, 51, LINE)]
-        rpts = [(59, 51, LINE), (60, 52, LINE), (61, 51, LINE), (62, 52, LINE)]
+        rpts = [(56, 51, LINE), (57, 52, LINE), (58, 51, LINE), (59, 52, LINE)]
     elif style == "mouth_grumpy_pout":
-        dpts = [(46, 52, LINE), (47, 51, LINE), (48, 51, LINE), (49, 52, LINE), (47, 53, SOFT), (48, 53, SOFT)]
-        rpts = [(60, 52, LINE), (61, 51, LINE), (62, 51, LINE), (61, 53, SOFT)]
+        dpts = [(46, 52, LINE), (47, 51, LINE), (48, 51, LINE), (49, 52, LINE), (50, 52, LINE), (47, 53, SOFT), (48, 53, SOFT), (49, 53, SOFT)]
+        rpts = [(57, 52, LINE), (58, 51, LINE), (59, 51, LINE), (58, 53, SOFT)]
     elif style == "mouth_surprised_o":
-        dpts = [(47, 51, LINE), (48, 51, LINE), (46, 52, LINE), (47, 52, SOFT), (48, 52, SOFT), (49, 52, LINE), (47, 53, LINE), (48, 53, LINE)]
-        rpts = [(61, 51, LINE), (62, 51, LINE), (61, 52, SOFT), (62, 52, LINE), (61, 53, LINE), (62, 53, LINE)]
+        dpts = [(47, 51, LINE), (48, 51, LINE), (49, 51, LINE), (46, 52, LINE), (47, 52, SOFT), (48, 52, SOFT), (49, 52, SOFT), (50, 52, LINE), (47, 53, LINE), (48, 53, LINE), (49, 53, LINE)]
+        rpts = [(58, 51, LINE), (59, 51, LINE), (57, 52, LINE), (58, 52, SOFT), (59, 52, LINE), (58, 53, LINE), (59, 53, LINE)]
     elif style == "mouth_vampire_fang":
         dpts = [(46, 52, LINE), (47, 52, LINE), (48, 52, LINE), (49, 52, LINE), (50, 51, LINE), (49, 53, FANG)]
-        rpts = [(60, 52, LINE), (61, 52, LINE), (62, 52, LINE), (61, 53, FANG)]
+        rpts = [(57, 52, LINE), (58, 52, LINE), (59, 52, LINE), (58, 53, FANG)]
 
     _draw_pixels(md, dpts)
     _draw_pixels(mr, rpts)
