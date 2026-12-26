@@ -88,7 +88,7 @@
     "rig_note": "True 4-dir AI turnarounds for all 8 hair + 5 core items; hand-pixelled profile eyes/mouths; anatomically-fitted 4-dir layers + tear-free joint-rigged walk cycles.",
     "active_sprite_dir": "game/assets/paper_doll/sprites/new/",
     "legacy_reference_dir": "game/assets/paper_doll/sprites/legacy_ref/",
-    "separation_note": "ONLY items with status='new_v4' are loaded and shown in WardrobeUI. All 23 un-regenerated items are status='legacy_pending_v4' and kept in legacy_ref/ (.gdignore) for AI generation reference."
+    "separation_note": "ONLY items with status='new_v4' are loaded and shown in WardrobeUI (37 active: 25 AI 3-view + 6 eyes + 6 mouths). Remaining 11 un-regenerated items are status='legacy_pending_v4' and kept in legacy_ref/ (.gdignore)."
   },
   "bodies": [
     {
@@ -435,7 +435,7 @@
       "price_usd": 95,
       "path": "sprites/tops/top_striped_punk_knit.png",
       "view_status": "front_standalone_png",
-      "status": "legacy_pending_v4"
+      "status": "new_v4"
     },
     {
       "id": "top_goth_vest_shirt",
@@ -449,7 +449,7 @@
       "price_usd": 160,
       "path": "sprites/tops/top_goth_vest_shirt.png",
       "view_status": "front_standalone_png",
-      "status": "legacy_pending_v4"
+      "status": "new_v4"
     },
     {
       "id": "top_lofi_cyber_hoodie",
@@ -463,7 +463,7 @@
       "price_usd": 75,
       "path": "sprites/tops/top_lofi_cyber_hoodie.png",
       "view_status": "front_standalone_png",
-      "status": "legacy_pending_v4"
+      "status": "new_v4"
     },
     {
       "id": "top_fishnet_punk_tank",
@@ -477,7 +477,7 @@
       "price_usd": 110,
       "path": "sprites/tops/top_fishnet_punk_tank.png",
       "view_status": "front_standalone_png",
-      "status": "legacy_pending_v4"
+      "status": "new_v4"
     },
     {
       "id": "top_vkei_belted_trench",
@@ -491,7 +491,7 @@
       "price_usd": 240,
       "path": "sprites/tops/top_vkei_belted_trench.png",
       "view_status": "front_standalone_png",
-      "status": "legacy_pending_v4"
+      "status": "new_v4"
     },
     {
       "id": "top_grunge_chain_cardigan",
@@ -505,7 +505,7 @@
       "price_usd": 115,
       "path": "sprites/tops/top_grunge_chain_cardigan.png",
       "view_status": "front_standalone_png",
-      "status": "legacy_pending_v4"
+      "status": "new_v4"
     },
     {
       "id": "bottom_red_tartan_skirt",
@@ -531,7 +531,7 @@
       "price_usd": 150,
       "path": "sprites/bottoms/bottom_ruffle_skirt_pants.png",
       "view_status": "front_standalone_png",
-      "status": "legacy_pending_v4"
+      "status": "new_v4"
     },
     {
       "id": "bottom_grunge_cargos",
@@ -545,7 +545,7 @@
       "price_usd": 120,
       "path": "sprites/bottoms/bottom_grunge_cargos.png",
       "view_status": "front_standalone_png",
-      "status": "legacy_pending_v4"
+      "status": "new_v4"
     },
     {
       "id": "bottom_black_tiered_skirt",
@@ -558,7 +558,7 @@
       "price_usd": 105,
       "path": "sprites/bottoms/bottom_black_tiered_skirt.png",
       "view_status": "front_standalone_png",
-      "status": "legacy_pending_v4"
+      "status": "new_v4"
     },
     {
       "id": "bottom_ripped_chain_jeans",
@@ -572,7 +572,7 @@
       "price_usd": 0,
       "path": "sprites/bottoms/bottom_ripped_chain_jeans.png",
       "view_status": "front_standalone_png",
-      "status": "legacy_pending_v4"
+      "status": "new_v4"
     },
     {
       "id": "bottom_cyber_bondage_pants",
@@ -586,7 +586,7 @@
       "price_usd": 175,
       "path": "sprites/bottoms/bottom_cyber_bondage_pants.png",
       "view_status": "front_standalone_png",
-      "status": "legacy_pending_v4"
+      "status": "new_v4"
     },
     {
       "id": "bottom_striped_tights_shorts",
@@ -612,7 +612,7 @@
       "price_usd": 125,
       "path": "sprites/bottoms/bottom_dagger_tights_shorts.png",
       "view_status": "front_standalone_png",
-      "status": "legacy_pending_v4"
+      "status": "new_v4"
     },
     {
       "id": "shoes_platform_combat",

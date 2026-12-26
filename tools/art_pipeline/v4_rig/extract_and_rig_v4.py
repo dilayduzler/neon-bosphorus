@@ -95,6 +95,14 @@ def is_magenta_bg(r: int, g: int, b: int) -> bool:
     return False
 
 
+def despill_green(r: int, g: int, b: int) -> RGB:
+    """Remove neon green JPEG chroma bleed on silhouette edge pixels."""
+    if g > max(r, b) + 30:
+        cap = (r + b) // 2 + 8
+        return (r, min(g, cap), b)
+    return (r, g, b)
+
+
 def despill_magenta(r: int, g: int, b: int) -> RGB:
     """Remove purple/pink JPEG chroma bleed on silhouette edge pixels."""
     if r > g + 35 and b > g + 35 and min(r, b) - g > 40:
@@ -310,7 +318,7 @@ def key_generated_sheet(jpg_path: Path) -> Image.Image:
                 bg_near.add((x, y))
     for x, y in bg_near:
         r, g, b, a = opx[x, y]
-        nr, ng, nb = despill_magenta(r, g, b)
+        nr, ng, nb = despill_green(r, g, b) if use_green else despill_magenta(r, g, b)
         opx[x, y] = (nr, ng, nb, a)
     return out
 
@@ -319,6 +327,7 @@ def extract_ai_item(
     gen_rgba: Image.Image,
     base_rgba: Image.Image,
     slot: str,
+    item_id: str = "",
 ) -> Dict[str, List[Image.Image]]:
     """
     Compare gen_rgba vs base_rgba (both 1200x675) and isolate ONLY garment/hair
@@ -337,9 +346,11 @@ def extract_ai_item(
         elif slot == "headwear":
             yr = (60, 290)
         elif slot == "top":
-            yr = (285, 465)
+            # Allow long coats/trench/cardigan hems to reach mid-thigh cleanly
+            yr = (285, 550) if item_id == "top_vkei_belted_trench" else (285, 485)
         elif slot == "bottom":
-            yr = (375, 560)
+            # Full pants/tights reach ankles (y~596) while bare feet stay excluded by skin check
+            yr = (375, 598)
         elif slot == "footwear":
             yr = (465, 610)
         else:
@@ -453,11 +464,12 @@ def extract_ai_item(
     r_rt = clean_orphans(panel_to_rt(iso, 1), 1)
     u_rt = clean_orphans(panel_to_rt(iso, 2), 1)
 
-    if slot == "bottom":
-        # Clip any stray leg-outline pixel below skirt hem (y <= 94)
+    if slot == "bottom" and item_id in ("bottom_red_tartan_skirt", "bottom_black_tiered_skirt"):
+        # Clip any stray leg-outline pixel below mini skirt hem
+        y_cut = 97 if item_id == "bottom_black_tiered_skirt" else 95
         for im_b in (d_rt, r_rt, u_rt):
             bpx2 = im_b.load()
-            for yy in range(95, FH):
+            for yy in range(y_cut, FH):
                 for xx in range(FW):
                     bpx2[xx, yy] = (0, 0, 0, 0)
     if slot != "hair":
@@ -1723,7 +1735,7 @@ def main() -> None:
                 continue
             print(f"Extracting AI 3-view: {slot}/{iid}...")
             gen_rgba = key_generated_sheet(jp)
-            layers = extract_ai_item(gen_rgba, base_f_1200, slot)
+            layers = extract_ai_item(gen_rgba, base_f_1200, slot, iid)
             for lkey, frs in layers.items():
                 folder = {
                     "hair_back": "hair_back", "hair_front": "hair_front",
