@@ -75,6 +75,7 @@ var earnings_by_source: Dictionary = {
 }
 
 const SKILL_XP_THRESHOLDS: Array[int] = [0, 40, 95, 165, 250, 355, 480, 625, 790, 980, 1200]
+const CODING_XP_THRESHOLDS: Array[int] = [0, 25, 65, 120, 200]
 const PORTFOLIO_MAX_SLOTS: int = 4
 
 const PHOTO_CATEGORIES: Array[Dictionary] = [
@@ -96,7 +97,7 @@ const PHOTO_GIG_CATALOG: Array[Dictionary] = [
 		"client_name": "Ece (Barista)",
 		"min_portfolio_score": 18,
 		"target_score": 42,
-		"base_payout": 150,
+		"base_payout": 260,
 		"duration_days": 2,
 		"brief": "Warm cozy shot of a sleeping cat or cafe corner for our indie zine.",
 	},
@@ -109,7 +110,7 @@ const PHOTO_GIG_CATALOG: Array[Dictionary] = [
 		"client_name": "Kaan",
 		"min_portfolio_score": 20,
 		"target_score": 44,
-		"base_payout": 175,
+		"base_payout": 290,
 		"duration_days": 2,
 		"brief": "Moody Bosphorus skyline or misty tower view for a midnight travel post.",
 	},
@@ -122,7 +123,7 @@ const PHOTO_GIG_CATALOG: Array[Dictionary] = [
 		"client_name": "Sera (Promoter)",
 		"min_portfolio_score": 18,
 		"target_score": 40,
-		"base_payout": 165,
+		"base_payout": 275,
 		"duration_days": 2,
 		"brief": "Gritty DIY gig energy for a cassette demo sleeve.",
 	},
@@ -135,7 +136,7 @@ const PHOTO_GIG_CATALOG: Array[Dictionary] = [
 		"client_name": "Kaan",
 		"min_portfolio_score": 20,
 		"target_score": 42,
-		"base_payout": 185,
+		"base_payout": 310,
 		"duration_days": 2,
 		"brief": "Cyber-goth outfit detail shot for a neighborhood thrift drop.",
 	},
@@ -261,6 +262,8 @@ var active_photo_gigs: Array[Dictionary] = []
 var completed_photo_gigs: Array[String] = []
 var pitched_rejected_today: Dictionary = {}
 var _daily_subject_snaps: Dictionary = {}
+var daily_gifts_given: Dictionary = {}
+var mochi_petted_today: bool = false
 
 const BAG_TIERS: Array[Dictionary] = [
 	{"slots": 8, "cost": 0, "name": "Starter Tote"},
@@ -494,6 +497,7 @@ func sleep_to_next_day() -> void:
 	energy = max_energy
 	health = clampi(health + 20, 0, max_health)
 	hunger = clampi(hunger - 12, 0, max_hunger)
+	coding_cooldown_remaining_mins = 0
 	_clock_accum = 0.0
 	_hunger_accum = 0.0
 	_starve_accum = 0.0
@@ -509,7 +513,19 @@ func sleep_to_next_day() -> void:
 func _on_new_day_started() -> void:
 	_daily_subject_snaps.clear()
 	pitched_rejected_today.clear()
+	daily_gifts_given.clear()
+	mochi_petted_today = false
 	_check_expired_photo_gigs()
+
+
+func pet_mochi() -> bool:
+	if mochi_petted_today:
+		return false
+	mochi_petted_today = true
+	adjust_npc_hearts("mochi", 1)
+	add_networking(2)
+	EventBus.toast_requested.emit("Mochi purrs happily! (+1 Heart, +2 Net)", Color(1.0, 0.62, 0.82))
+	return true
 
 
 func add_reputation(amount: int, reason: String = "") -> void:
@@ -641,6 +657,28 @@ func get_coding_skill_level() -> int:
 	elif coding_skill_xp >= 25:
 		return 2
 	return 1
+
+
+func get_coding_skill_progress() -> Dictionary:
+	var safe_xp: int = maxi(0, coding_skill_xp)
+	var level: int = get_coding_skill_level()
+	var max_xp: int = CODING_XP_THRESHOLDS[CODING_XP_THRESHOLDS.size() - 1]
+	if safe_xp >= max_xp:
+		return {
+			"level": level,
+			"cur_xp": 0,
+			"next_xp": 0,
+			"is_max": true,
+		}
+	var idx: int = clampi(level - 1, 0, CODING_XP_THRESHOLDS.size() - 2)
+	var base_xp: int = CODING_XP_THRESHOLDS[idx]
+	var target_xp: int = CODING_XP_THRESHOLDS[idx + 1]
+	return {
+		"level": level,
+		"cur_xp": safe_xp - base_xp,
+		"next_xp": target_xp - base_xp,
+		"is_max": false,
+	}
 
 
 func complete_coding_sprint_v2(activity: ActivityRes, bonus_payout: int, failed: bool) -> int:
@@ -1181,21 +1219,33 @@ func _is_photo_gig_active(gig_id: String) -> bool:
 
 
 func get_available_photo_gigs() -> Array[Dictionary]:
-	var out: Array[Dictionary] = []
+	var fresh: Array[Dictionary] = []
+	var repeats: Array[Dictionary] = []
 	for g: Dictionary in PHOTO_GIG_CATALOG:
 		var gid: String = String(g["id"])
-		if _is_photo_gig_active(gid) or completed_photo_gigs.has(gid):
+		if _is_photo_gig_active(gid) or pitched_rejected_today.has(gid):
 			continue
 		var copy: Dictionary = g.duplicate(true)
-		copy["rejected_today"] = bool(pitched_rejected_today.has(gid))
-		out.append(copy)
+		var is_done: bool = completed_photo_gigs.has(gid)
+		copy["completed_before"] = is_done
+		copy["rejected_today"] = false
+		if is_done:
+			repeats.append(copy)
+		else:
+			fresh.append(copy)
+	var out: Array[Dictionary] = []
+	out.append_array(fresh)
+	out.append_array(repeats)
 	return out
 
 
 func evaluate_gig_pitch(gig_id: String, portfolio_category: String) -> Dictionary:
 	var gig: Dictionary = get_photo_gig_def(gig_id)
 	if gig.is_empty():
-		return {"ok": false, "genre_match": false, "accept_chance": 0.0, "portfolio_score": 0, "min_score": 0, "reason": "Gig not found."}
+		return {"ok": false, "genre_match": false, "accept_chance": 0.0, "portfolio_score": 0, "min_score": 0, "offered_payout": 0, "camera_multiplier": 1.0, "reason": "Gig not found."}
+	var cam: CameraRes = get_equipped_camera()
+	var cam_mult: float = cam.payout_multiplier if cam != null else 1.0
+	var offered_payout: int = int(round(float(int(gig.get("base_payout", 0))) * cam_mult))
 	var required_tag: String = String(gig["required_tag"])
 	var min_score: int = int(gig["min_portfolio_score"])
 	var summary: Dictionary = get_portfolio_summary(portfolio_category)
@@ -1208,6 +1258,8 @@ func evaluate_gig_pitch(gig_id: String, portfolio_category: String) -> Dictionar
 			"accept_chance": 0.0,
 			"portfolio_score": p_score,
 			"min_score": min_score,
+			"offered_payout": offered_payout,
+			"camera_multiplier": cam_mult,
 			"reason": "Wrong portfolio! Client wants %s." % required_tag.capitalize(),
 		}
 	if int(summary["count"]) == 0:
@@ -1217,6 +1269,8 @@ func evaluate_gig_pitch(gig_id: String, portfolio_category: String) -> Dictionar
 			"accept_chance": 0.0,
 			"portfolio_score": 0,
 			"min_score": min_score,
+			"offered_payout": offered_payout,
+			"camera_multiplier": cam_mult,
 			"reason": "Portfolio is empty! Add photos first.",
 		}
 	var diff: float = float(p_score - min_score)
@@ -1231,6 +1285,8 @@ func evaluate_gig_pitch(gig_id: String, portfolio_category: String) -> Dictionar
 		"accept_chance": chance,
 		"portfolio_score": p_score,
 		"min_score": min_score,
+		"offered_payout": offered_payout,
+		"camera_multiplier": cam_mult,
 		"reason": "Ready to pitch (%d%% chance)." % int(round(chance * 100.0)),
 	}
 
@@ -1238,8 +1294,6 @@ func evaluate_gig_pitch(gig_id: String, portfolio_category: String) -> Dictionar
 func pitch_photo_gig(gig_id: String, portfolio_category: String, force_roll: float = -1.0) -> Dictionary:
 	if _is_photo_gig_active(gig_id):
 		return {"ok": false, "accepted": false, "accept_chance": 0.0, "reason": "Gig already active."}
-	if completed_photo_gigs.has(gig_id):
-		return {"ok": false, "accepted": false, "accept_chance": 0.0, "reason": "Gig already completed."}
 	if pitched_rejected_today.has(gig_id):
 		return {"ok": false, "accepted": false, "accept_chance": 0.0, "reason": "Already rejected today. Try again tomorrow!"}
 
@@ -1264,6 +1318,7 @@ func pitch_photo_gig(gig_id: String, portfolio_category: String, force_roll: flo
 			"client_name": String(gig["client_name"]),
 			"target_score": int(gig["target_score"]),
 			"base_payout": int(gig["base_payout"]),
+			"offered_payout": int(eval_res.get("offered_payout", int(gig["base_payout"]))),
 			"accepted_day": day,
 			"deadline_day": day + int(gig["duration_days"]),
 			"brief": String(gig["brief"]),
@@ -1299,6 +1354,9 @@ func deliver_photo_gig(gig_id: String, photo_id: String) -> Dictionary:
 	var eff: int = get_photo_effective_score(photo)
 	var target: int = int(gig.get("target_score", 50))
 	var base_payout: int = int(gig.get("base_payout", 150))
+	var cam: CameraRes = get_equipped_camera()
+	var cam_mult: float = cam.payout_multiplier if cam != null else 1.0
+	var offered_payout: int = int(round(float(base_payout) * cam_mult))
 	var client_id: String = String(gig.get("client_id", ""))
 	var title: String = String(gig.get("title", gig_id))
 
@@ -1313,7 +1371,7 @@ func deliver_photo_gig(gig_id: String, photo_id: String) -> Dictionary:
 
 	if eff >= target + 15:
 		verdict = "CRISP"
-		payout = int(round(float(base_payout) * 1.35 * net_mult))
+		payout = int(round(float(offered_payout) * 1.35 * net_mult))
 		rep_delta = 15
 		net_delta = 12
 		heart_delta = 1
@@ -1321,14 +1379,14 @@ func deliver_photo_gig(gig_id: String, photo_id: String) -> Dictionary:
 			completed_photo_gigs.append(gig_id)
 	elif eff >= target:
 		verdict = "PASS"
-		payout = int(round(float(base_payout) * 1.0 * net_mult))
+		payout = int(round(float(offered_payout) * 1.0 * net_mult))
 		rep_delta = 8
 		net_delta = 6
 		if not completed_photo_gigs.has(gig_id):
 			completed_photo_gigs.append(gig_id)
 	elif eff >= target - 15:
 		verdict = "WEAK"
-		payout = int(round(float(base_payout) * 0.30))
+		payout = int(round(float(offered_payout) * 0.30))
 		rep_delta = -5
 		net_delta = -4
 		pitched_rejected_today[gig_id] = true
@@ -1355,6 +1413,8 @@ func deliver_photo_gig(gig_id: String, photo_id: String) -> Dictionary:
 		"score": eff,
 		"target_score": target,
 		"payout": payout,
+		"offered_payout": offered_payout,
+		"camera_multiplier": cam_mult,
 		"rep_delta": rep_delta,
 		"net_delta": net_delta,
 		"heart_delta": heart_delta,
@@ -1478,6 +1538,10 @@ func to_save_dict() -> Dictionary:
 		"portfolios": portfolios.duplicate(true),
 		"active_photo_gigs": active_photo_gigs.duplicate(true),
 		"completed_photo_gigs": completed_photo_gigs.duplicate(),
+		"pitched_rejected_today": pitched_rejected_today.duplicate(true),
+		"_daily_subject_snaps": _daily_subject_snaps.duplicate(true),
+		"daily_gifts_given": daily_gifts_given.duplicate(true),
+		"mochi_petted_today": mochi_petted_today,
 		"npc_hearts": npc_hearts.duplicate(true),
 	}
 
@@ -1632,7 +1696,7 @@ func use_held_item(nearby_npc_id: String = "") -> bool:
 	return false
 
 
-func use_item(slot_index: int) -> bool:
+func use_item(slot_index: int, nearby_npc_id: String = "") -> bool:
 	if slot_index < 0 or slot_index >= inventory.size():
 		return false
 	var slot: Dictionary = inventory[slot_index]
@@ -1657,7 +1721,10 @@ func use_item(slot_index: int) -> bool:
 		EventBus.inventory_changed.emit()
 		return true
 	elif kind == "gift":
-		return give_gift(iid, "mochi")
+		if nearby_npc_id.is_empty() or not npc_hearts.has(nearby_npc_id):
+			EventBus.toast_requested.emit("Walk near Mochi or an NPC to gift!", Color(1.0, 0.77, 0.36))
+			return false
+		return give_gift(iid, nearby_npc_id)
 	EventBus.toast_requested.emit("%s (WIP / key item)" % String(def.get("name", iid)), Color(0.60, 0.85, 1.0))
 	return false
 
@@ -1665,19 +1732,30 @@ func use_item(slot_index: int) -> bool:
 func give_gift(item_id: String, npc_id: String) -> bool:
 	if not npc_hearts.has(npc_id):
 		return false
+	if bool(daily_gifts_given.get(npc_id, false)):
+		EventBus.toast_requested.emit("Already gifted %s today! Try again tomorrow." % npc_id.capitalize(), Color(1.0, 0.77, 0.36))
+		return false
 	if not remove_item(item_id, 1):
 		EventBus.toast_requested.emit("No %s in your Bag!" % item_id, Color(1.0, 0.45, 0.65))
 		return false
+	daily_gifts_given[npc_id] = true
 	var cur: int = int(npc_hearts.get(npc_id, 0))
-	npc_hearts[npc_id] = clampi(cur + 1, 0, 5)
+	var gained_heart: bool = cur < 5
+	if gained_heart:
+		npc_hearts[npc_id] = clampi(cur + 1, 0, 5)
 	add_networking(5)
-	var item_label: String = String(Dictionary(ITEM_CATALOG.get(item_id, {})).get("name", item_id))
-	EventBus.toast_requested.emit("Gave %s to %s! (+1 Heart, +5 Net)" % [item_label, npc_id.capitalize()], Color(1.0, 0.62, 0.82))
+	var raw_def: Variant = ITEM_CATALOG.get(item_id, null)
+	var item_label: String = String((raw_def as Dictionary).get("name", item_id)) if raw_def is Dictionary else item_id
+	if gained_heart:
+		EventBus.toast_requested.emit("Gave %s to %s! (+1 Heart, +5 Net)" % [item_label, npc_id.capitalize()], Color(1.0, 0.62, 0.82))
+	else:
+		EventBus.toast_requested.emit("Gave %s to %s! (Max Hearts, +5 Net)" % [item_label, npc_id.capitalize()], Color(1.0, 0.62, 0.82))
 	return true
 
 
 func load_from_dict(data: Dictionary) -> bool:
 	if int(data.get("schema_version", 0)) != SAVE_SCHEMA_VERSION:
+		EventBus.toast_requested.emit("Incompatible save version — starting fresh.", Color(1.0, 0.45, 0.65))
 		return false
 	money = int(data.get("money", 250))
 	max_energy = int(data.get("max_energy", 100))
@@ -1693,10 +1771,12 @@ func load_from_dict(data: Dictionary) -> bool:
 	minute = int(data.get("minute", 30))
 
 	owned_cameras.clear()
-	for cam_id: Variant in Array(data.get("owned_cameras", ["starter_potato_cam"])):
-		var cid: String = String(cam_id)
-		if CAMERA_CATALOG.has(cid) and not owned_cameras.has(cid):
-			owned_cameras.append(cid)
+	var saved_cams: Variant = data.get("owned_cameras", null)
+	if saved_cams is Array:
+		for cam_id: Variant in (saved_cams as Array):
+			var cid: String = String(cam_id)
+			if CAMERA_CATALOG.has(cid) and not owned_cameras.has(cid):
+				owned_cameras.append(cid)
 	if owned_cameras.is_empty():
 		owned_cameras.append("starter_potato_cam")
 	var eq: String = String(data.get("equipped_camera_id", "starter_potato_cam"))
@@ -1716,15 +1796,31 @@ func load_from_dict(data: Dictionary) -> bool:
 	coding_skill_xp = int(data.get("coding_skill_xp", 0))
 	coding_cooldown_remaining_mins = maxi(0, int(data.get("coding_cooldown_remaining_mins", 0)))
 
-	active_quests = Dictionary(data.get("active_quests", {})).duplicate(true)
+	var saved_active_quests: Variant = data.get("active_quests", null)
+	if saved_active_quests is Dictionary:
+		active_quests = (saved_active_quests as Dictionary).duplicate(true)
+	else:
+		active_quests = {}
+
 	completed_quests.clear()
-	for q: Variant in Array(data.get("completed_quests", [])):
-		completed_quests.append(String(q))
+	var saved_completed_quests: Variant = data.get("completed_quests", null)
+	if saved_completed_quests is Array:
+		for q: Variant in (saved_completed_quests as Array):
+			completed_quests.append(String(q))
+
 	photo_album.clear()
-	for p: Variant in Array(data.get("photo_album", [])):
-		if p is Dictionary:
-			photo_album.append(_normalize_photo_entry(p as Dictionary))
-	completed_activities = Dictionary(data.get("completed_activities", {})).duplicate(true)
+	var saved_album: Variant = data.get("photo_album", null)
+	if saved_album is Array:
+		for p: Variant in (saved_album as Array):
+			if p is Dictionary:
+				photo_album.append(_normalize_photo_entry(p as Dictionary))
+
+	var saved_activities: Variant = data.get("completed_activities", null)
+	if saved_activities is Dictionary:
+		completed_activities = (saved_activities as Dictionary).duplicate(true)
+	else:
+		completed_activities = {}
+
 	var saved_earnings: Variant = data.get("earnings_by_source", null)
 	if saved_earnings is Dictionary:
 		earnings_by_source = {
@@ -1785,7 +1881,28 @@ func load_from_dict(data: Dictionary) -> bool:
 				completed_photo_gigs.append(gid_s)
 
 	pitched_rejected_today.clear()
+	var saved_rejected: Variant = data.get("pitched_rejected_today", null)
+	if saved_rejected is Dictionary:
+		for rk: Variant in (saved_rejected as Dictionary).keys():
+			if bool((saved_rejected as Dictionary)[rk]):
+				pitched_rejected_today[String(rk)] = true
+
 	_daily_subject_snaps.clear()
+	var saved_snaps: Variant = data.get("_daily_subject_snaps", null)
+	if saved_snaps is Dictionary:
+		for sk: Variant in (saved_snaps as Dictionary).keys():
+			var snap_cnt: int = int((saved_snaps as Dictionary)[sk])
+			if snap_cnt > 0:
+				_daily_subject_snaps[String(sk)] = snap_cnt
+
+	daily_gifts_given.clear()
+	var saved_gifts: Variant = data.get("daily_gifts_given", null)
+	if saved_gifts is Dictionary:
+		for gk: Variant in (saved_gifts as Dictionary).keys():
+			if bool((saved_gifts as Dictionary)[gk]):
+				daily_gifts_given[String(gk)] = true
+
+	mochi_petted_today = bool(data.get("mochi_petted_today", false))
 
 	if not npc_hearts.has("promoter"):
 		npc_hearts["promoter"] = 0
@@ -1821,11 +1938,28 @@ func load_from_dict(data: Dictionary) -> bool:
 
 func save_game(path: String = DEFAULT_SAVE_PATH) -> Error:
 	var json_text: String = JSON.stringify(to_save_dict(), "\t")
+	var tmp_path: String = path + ".tmp"
+	var tmp_file: FileAccess = FileAccess.open(tmp_path, FileAccess.WRITE)
+	if tmp_file != null:
+		tmp_file.store_string(json_text)
+		var write_err: Error = tmp_file.get_error()
+		tmp_file.close()
+		if write_err == OK:
+			var abs_tmp: String = ProjectSettings.globalize_path(tmp_path)
+			var abs_dst: String = ProjectSettings.globalize_path(path)
+			var ren_err: Error = DirAccess.rename_absolute(abs_tmp, abs_dst)
+			if ren_err == OK:
+				EventBus.toast_requested.emit("Progress saved!", Color(0.28, 0.96, 1.0))
+				return OK
+			DirAccess.remove_absolute(abs_tmp)
 	var file: FileAccess = FileAccess.open(path, FileAccess.WRITE)
 	if file == null:
 		return FileAccess.get_open_error()
 	file.store_string(json_text)
+	var direct_err: Error = file.get_error()
 	file.close()
+	if direct_err != OK:
+		return direct_err
 	EventBus.toast_requested.emit("Progress saved!", Color(0.28, 0.96, 1.0))
 	return OK
 

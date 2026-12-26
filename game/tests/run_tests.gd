@@ -44,6 +44,7 @@ func _run_all() -> void:
 	_test_paper_doll_and_wardrobe()
 	_test_apartment_bugfixes_and_api()
 	_test_save_and_load_roundtrip()
+	_test_polish_a_b_d_fixes()
 
 	print("=== Summary: %d passed, %d failed ===" % [_passed, _failures])
 	quit(1 if _failures > 0 else 0)
@@ -414,12 +415,15 @@ func _test_photo_gigs_pitch_deliver_consequences() -> void:
 	var bad_pitch: Dictionary = gs.pitch_photo_gig("gig_indie_demo", "cozy", 0.0)
 	_assert_true(not bool(bad_pitch["ok"]) and not bool(bad_pitch["accepted"]), "pitch_photo_gig rejects wrong-genre pitch")
 
-	# Pitch matching cozy portfolio to gig_cat_zine (target 42, base $150) succeeds with force_roll=0.0
+	# Pitch matching cozy portfolio to gig_cat_zine (target 42, base $260) succeeds with force_roll=0.0
 	var good_pitch: Dictionary = gs.pitch_photo_gig("gig_cat_zine", "cozy", 0.0)
 	_assert_true(bool(good_pitch["ok"]) and bool(good_pitch["accepted"]), "Matching cozy pitch succeeds with force_roll=0.0")
 	var active_g: Dictionary = good_pitch["gig"] as Dictionary
 	var expected_mult: float = gs.get_networking_payout_multiplier()
-	_assert_true(expected_mult > 1.0, "Tier 1 networking multiplier boosts payout above base_payout")
+	var cam_mult: float = gs.get_equipped_camera().payout_multiplier
+	var offered_pay: int = int(round(260.0 * cam_mult))
+	_assert_true(expected_mult > 1.0, "Tier 1 networking multiplier boosts payout above offered_payout")
+	_assert_true(int(active_g.get("offered_payout", 0)) == offered_pay, "Active gig stores camera-multiplied offered_payout ($%d)" % offered_pay)
 
 	# Delivering wrong-genre photo rejected WITHOUT deleting active gig
 	var wrong_deliv: Dictionary = gs.deliver_photo_gig("gig_cat_zine", String(sky_off["id"]))
@@ -432,20 +436,21 @@ func _test_photo_gigs_pitch_deliver_consequences() -> void:
 	var pre_heart: int = int(gs.npc_hearts["barista"])
 	var crisp_res: Dictionary = gs.deliver_photo_gig("gig_cat_zine", String(cat_crisp["id"]))
 	_assert_true(String(crisp_res["verdict"]) == "CRISP", "Score 85 on target 42 earns CRISP verdict")
-	var crisp_pay: int = int(round(150.0 * 1.35 * expected_mult))
-	_assert_true(int(crisp_res["payout"]) == crisp_pay and crisp_pay > 150 and gs.money == pre_money + crisp_pay, "CRISP pays 1.35x * net_mult (> base_payout)")
+	var crisp_pay: int = int(round(float(offered_pay) * 1.35 * expected_mult))
+	_assert_true(int(crisp_res["payout"]) == crisp_pay and crisp_pay > offered_pay and gs.money == pre_money + crisp_pay, "CRISP pays 1.35x * net_mult * offered_payout ($%d)" % crisp_pay)
 	_assert_true(gs.reputation == pre_rep + 15 and gs.networking == pre_net + 12 and int(gs.npc_hearts["barista"]) == pre_heart + 1, "CRISP grants +15 Rep, +12 Net, +1 Heart")
 	_assert_true(gs.completed_photo_gigs.has("gig_cat_zine"), "CRISP marks gig completed")
 
-	# WEAK delivery (score 30 in [27..41]) pays 30% kill-fee, -5 Rep, -4 Net
+	# WEAK delivery (score 30 in [27..41]) pays 30% kill-fee of offered_payout, -5 Rep, -4 Net
 	gs.completed_photo_gigs.clear()
 	gs.pitched_rejected_today.clear()
 	gs.pitch_photo_gig("gig_cat_zine", "cozy", 0.0)
 	pre_money = gs.money
 	pre_rep = gs.reputation
 	pre_net = gs.networking
+	var weak_pay: int = int(round(float(offered_pay) * 0.30))
 	var weak_res: Dictionary = gs.deliver_photo_gig("gig_cat_zine", String(cat_weak["id"]))
-	_assert_true(String(weak_res["verdict"]) == "WEAK" and int(weak_res["payout"]) == 45 and gs.money == pre_money + 45, "WEAK verdict pays 30% kill-fee ($45)")
+	_assert_true(String(weak_res["verdict"]) == "WEAK" and int(weak_res["payout"]) == weak_pay and gs.money == pre_money + weak_pay, "WEAK verdict pays 30%% kill-fee ($%d)" % weak_pay)
 	_assert_true(gs.reputation == pre_rep - 5 and gs.networking == pre_net - 4, "WEAK deducts -5 Rep and -4 Net")
 
 	# REJECTED delivery (score 20 < 27) pays $0, -8 Rep, -6 Net, -1 Heart
@@ -481,7 +486,7 @@ func _test_photo_gigs_pitch_deliver_consequences() -> void:
 	_assert_true(gs.reputation == pre_rep - 10 and gs.networking == pre_net - 8 and int(gs.npc_hearts["barista"]) == pre_heart - 1, "Missed deadline deducts -10 Rep, -8 Net, -1 Heart")
 
 	# Also keep check on active_g used
-	_assert_true(int(active_g.get("base_payout", 0)) == 150, "Active gig stores base_payout $150")
+	_assert_true(int(active_g.get("base_payout", 0)) == 260, "Active gig stores base_payout $260")
 
 
 func _test_ui_overlays_instantiate() -> void:
@@ -752,3 +757,137 @@ func _test_save_and_load_roundtrip() -> void:
 		"JSON load restores rich photo_album entry fields"
 	)
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(tmp_save))
+
+
+func _test_polish_a_b_d_fixes() -> void:
+	var gs: Node = root.get_node("/root/GameState")
+
+	# 1. Corrupt JSON safety
+	gs.owned_cameras.clear()
+	gs.owned_cameras.append("starter_potato_cam")
+	gs.photo_album.clear()
+	gs.active_quests.clear()
+	var ok_corrupt: bool = gs.load_from_dict({
+		"schema_version": 1,
+		"owned_cameras": "bad",
+		"photo_album": 123,
+		"active_quests": "nope",
+	})
+	_assert_true(ok_corrupt, "load_from_dict handles wrong-type JSON fields without crashing")
+	_assert_true(gs.owned_cameras.has("starter_potato_cam"), "Corrupt owned_cameras preserves valid default")
+
+	# 2. Incompatible schema version
+	gs.money = 777
+	gs.day = 4
+	var ok_bad_schema: bool = gs.load_from_dict({"schema_version": 999, "money": 1, "day": 99})
+	_assert_true(not ok_bad_schema, "Incompatible schema_version returns false")
+	_assert_true(gs.money == 777 and gs.day == 4, "Incompatible schema_version does not mutate money or day")
+
+	# 3. Daily gift Networking cap
+	gs.daily_gifts_given.clear()
+	gs.inventory.clear()
+	gs.inventory.append({"id": "mochi_treat", "qty": 3})
+	gs.networking = 10
+	gs.npc_hearts["mochi"] = 1
+	var gift1: bool = gs.give_gift("mochi_treat", "mochi")
+	var net_after_g1: int = gs.networking
+	var gift2: bool = gs.give_gift("mochi_treat", "mochi")
+	_assert_true(gift1 and net_after_g1 == 15, "First gift to Mochi today succeeds and adds +5 Networking")
+	_assert_true(not gift2 and gs.networking == 15, "Second gift to Mochi same day returns false and adds no Networking")
+
+	# 4. pet_mochi() daily cap
+	gs.mochi_petted_today = false
+	gs.npc_hearts["mochi"] = 2
+	gs.networking = 10
+	var pet1: bool = gs.pet_mochi()
+	var hearts_after_p1: int = int(gs.npc_hearts.get("mochi", 0))
+	var net_after_p1: int = gs.networking
+	var pet2: bool = gs.pet_mochi()
+	_assert_true(pet1 and hearts_after_p1 == 3 and net_after_p1 == 12, "First pet_mochi() returns true (+1 heart, +2 Net)")
+	_assert_true(not pet2 and int(gs.npc_hearts.get("mochi", 0)) == 3 and gs.networking == 12, "Second pet_mochi() same day returns false with no gains")
+
+	# 5. Sleep clears coding cooldown
+	gs.coding_cooldown_remaining_mins = 90
+	gs.sleep_to_next_day()
+	_assert_true(gs.coding_cooldown_remaining_mins == 0, "sleep_to_next_day() resets coding_cooldown_remaining_mins to 0")
+
+	# 6. get_coding_skill_progress() brackets 0/25/65/120/200
+	gs.coding_skill_xp = 0
+	var cp0: Dictionary = gs.get_coding_skill_progress()
+	_assert_true(int(cp0["level"]) == 1 and int(cp0["cur_xp"]) == 0 and int(cp0["next_xp"]) == 25 and not bool(cp0["is_max"]), "Coding progress XP=0 is Lv.1 (0/25)")
+	gs.coding_skill_xp = 65
+	var cp65: Dictionary = gs.get_coding_skill_progress()
+	_assert_true(int(cp65["level"]) == 3 and int(cp65["cur_xp"]) == 0 and int(cp65["next_xp"]) == 55 and not bool(cp65["is_max"]), "Coding progress XP=65 is Lv.3 (0/55)")
+	gs.coding_skill_xp = 200
+	var cp200: Dictionary = gs.get_coding_skill_progress()
+	_assert_true(int(cp200["level"]) == 5 and bool(cp200["is_max"]), "Coding progress XP=200 is Lv.5 is_max=true")
+
+	# 7. Repeatable photo gigs
+	gs.active_photo_gigs.clear()
+	gs.pitched_rejected_today.clear()
+	gs.completed_photo_gigs.clear()
+	gs.completed_photo_gigs.append("gig_cat_zine")
+	var avail: Array[Dictionary] = gs.get_available_photo_gigs()
+	var found_idx: int = -1
+	var found_done: bool = false
+	var first_done_idx: int = -1
+	var last_fresh_idx: int = -1
+	for i: int in range(avail.size()):
+		var g: Dictionary = avail[i]
+		var is_d: bool = bool(g.get("completed_before", false))
+		if is_d and first_done_idx == -1:
+			first_done_idx = i
+		if not is_d:
+			last_fresh_idx = i
+		if String(g.get("id", "")) == "gig_cat_zine":
+			found_idx = i
+			found_done = is_d
+	_assert_true(found_idx != -1 and found_done, "Completed photo gig remains available with completed_before=true")
+	_assert_true(last_fresh_idx < first_done_idx, "Completed repeatable gigs sort after uncompleted fresh gigs")
+
+	# 8. CameraResource.payout_multiplier affects offered_payout
+	gs.owned_cameras.clear()
+	gs.owned_cameras.append("starter_potato_cam")
+	gs.owned_cameras.append("thrift_film_35mm")
+	gs.equipped_camera_id = "starter_potato_cam"
+	var ev_starter: Dictionary = gs.evaluate_gig_pitch("gig_cat_zine", "cozy")
+	gs.equipped_camera_id = "thrift_film_35mm"
+	var ev_thrift: Dictionary = gs.evaluate_gig_pitch("gig_cat_zine", "cozy")
+	var offer_starter: int = int(ev_starter.get("offered_payout", 0))
+	var offer_thrift: int = int(ev_thrift.get("offered_payout", 0))
+	_assert_true(offer_thrift > offer_starter and offer_starter == int(round(260.0 * 0.85)) and offer_thrift == int(round(260.0 * 1.25)), "Thrift 35mm (1.25x) offers higher gig payout than Starter (0.85x) (%d > %d)" % [offer_thrift, offer_starter])
+
+	# 9. PaperDoll show_held_item = false hides held_item_sprite
+	gs.inventory.clear()
+	gs.inventory.append({"id": "simit", "qty": 1})
+	gs.selected_hotbar_slot = 0
+	var doll_script := load("res://src/player/paper_doll.gd") as GDScript
+	var doll := Node2D.new()
+	doll.set_script(doll_script)
+	doll.set("show_held_item", false)
+	doll._ready()
+	doll.call("refresh_held_item")
+	var hs: Sprite2D = doll.get("held_item_sprite") as Sprite2D
+	_assert_true(hs != null and not hs.visible and hs.texture == null, "PaperDoll hides held_item_sprite when show_held_item=false")
+	doll.free()
+
+	# 10. Persist daily anti-spam state across save/load roundtrip
+	var tmp_spam_save: String = "user://test_antispam_save.json"
+	gs.daily_gifts_given.clear()
+	gs.daily_gifts_given["mochi"] = true
+	gs.mochi_petted_today = true
+	gs.pitched_rejected_today.clear()
+	gs.pitched_rejected_today["gig_rain_blog"] = true
+	_assert_true(gs.save_game(tmp_spam_save) == OK, "Anti-spam save writes cleanly")
+	gs.daily_gifts_given.clear()
+	gs.mochi_petted_today = false
+	gs.pitched_rejected_today.clear()
+	_assert_true(gs.load_game(tmp_spam_save), "Anti-spam save loads cleanly")
+	_assert_true(
+		bool(gs.daily_gifts_given.get("mochi", false))
+		and gs.mochi_petted_today
+		and bool(gs.pitched_rejected_today.get("gig_rain_blog", false)),
+		"Save/load persists daily_gifts_given, mochi_petted_today, and pitched_rejected_today"
+	)
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(tmp_spam_save))
+

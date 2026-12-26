@@ -89,6 +89,7 @@ var sl_warm_val: Label
 var nl_preview_rect: TextureRect
 var nl_preview_mat: ShaderMaterial
 var nl_telemetry_lbl: Label
+var nl_clip_lbl: Label
 var nl_is_over_edited: bool = false
 var nl_over_edit_flash: float = 0.0
 var _syncing_photo_edit: bool = false
@@ -109,6 +110,7 @@ var pitch_selected_cat: String = "cozy"
 
 var _photo_tex_cache: Dictionary = {}
 var _tex: Dictionary = {}
+var _desk_icon_btns: Array[Button] = []
 
 # Inline Coding Sprint v2 state (runs directly inside TERMINAL CRT window!)
 const FREELANCE_GIGS: Array[Dictionary] = [
@@ -157,6 +159,8 @@ func _ready() -> void:
 	_build_desktop()
 	root_ctrl.visible = false
 	EventBus.pc_desktop_toggled.connect(_set_open)
+	EventBus.player_fainted.connect(func(_fee: int) -> void: _set_open(false))
+	EventBus.input_mode_changed.connect(_on_input_mode_changed)
 	EventBus.day_time_changed.connect(func(_d: int, _h: int, _m: int) -> void: _refresh_widgets())
 	EventBus.money_changed.connect(func(_t: int, _d: int) -> void: _refresh_widgets())
 	EventBus.inventory_changed.connect(func() -> void: _refresh_widgets())
@@ -166,6 +170,12 @@ func _ready() -> void:
 	EventBus.portfolio_changed.connect(func(_cat: String) -> void: _on_photo_state_changed(false))
 	EventBus.photo_gigs_changed.connect(func() -> void: _on_photo_state_changed(false))
 	EventBus.skills_changed.connect(func() -> void: _on_photo_state_changed(false))
+
+
+func _on_input_mode_changed(new_mode: int) -> void:
+	if root_ctrl.visible and new_mode != int(GameState.InputMode.PC_DESKTOP):
+		root_ctrl.visible = false
+		coding_phase = CodingPhase.IDLE
 
 
 func _on_photo_state_changed(affects_neonlab: bool) -> void:
@@ -216,7 +226,7 @@ func _process(delta: float) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if not root_ctrl.visible:
+	if not root_ctrl.visible or GameState.input_mode != GameState.InputMode.PC_DESKTOP:
 		return
 	if coding_phase != CodingPhase.IDLE and event is InputEventKey:
 		var ke := event as InputEventKey
@@ -236,7 +246,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			if k == KEY_F2 and coding_phase == CodingPhase.TYPING:
 				coding_any_key = not coding_any_key
 				if term_hint_lbl != null:
-					term_hint_lbl.text = "Mode: %s [F2]   [ESC] Back" % ("Any Key" if coding_any_key else "Exact")
+					term_hint_lbl.text = "Mode: %s [F2]   [ESC] Back" % ("Any Key" if coding_any_key else "Exact +25%")
 				get_viewport().set_input_as_handled()
 				return
 			if coding_mochi_avail and k == KEY_E:
@@ -267,6 +277,93 @@ func _unhandled_input(event: InputEvent) -> void:
 		else:
 			_set_open(false)
 		get_viewport().set_input_as_handled()
+		return
+	if coding_phase == CodingPhase.IDLE:
+		var vp: Viewport = get_viewport()
+		var focused: Control = vp.gui_get_focus_owner() if vp != null else null
+		if event is InputEventKey:
+			var nav_ke := event as InputEventKey
+			if nav_ke.pressed and not nav_ke.echo:
+				var nk: Key = nav_ke.keycode if nav_ke.keycode != KEY_NONE else nav_ke.physical_keycode
+				if nk == KEY_ENTER or nk == KEY_KP_ENTER or nk == KEY_SPACE:
+					if focused is Button and focused.is_visible_in_tree() and not (focused as Button).disabled:
+						(focused as Button).pressed.emit()
+						vp.set_input_as_handled()
+						return
+		var dir: Vector2 = Vector2.ZERO
+		if event.is_action_pressed("move_left"):
+			dir = Vector2.LEFT
+		elif event.is_action_pressed("move_right"):
+			dir = Vector2.RIGHT
+		elif event.is_action_pressed("move_up"):
+			dir = Vector2.UP
+		elif event.is_action_pressed("move_down"):
+			dir = Vector2.DOWN
+		if dir != Vector2.ZERO:
+			# Preserve horizontal HSlider scrubbing when A/D/Left/Right is pressed on a slider.
+			if focused is HSlider and absf(dir.x) > 0.5:
+				return
+			if _move_menu_focus(focused, dir):
+				vp.set_input_as_handled()
+				return
+
+
+func _collect_focus_targets(node: Node, out: Array[Control]) -> void:
+	for child: Node in node.get_children():
+		if child is Control:
+			var ctrl := child as Control
+			if not ctrl.visible:
+				continue
+			if ctrl is Button:
+				var btn := ctrl as Button
+				if not btn.disabled and btn.focus_mode != Control.FOCUS_NONE:
+					out.append(btn)
+			elif ctrl is HSlider:
+				var sl := ctrl as HSlider
+				if sl.editable and sl.focus_mode != Control.FOCUS_NONE:
+					out.append(sl)
+		_collect_focus_targets(child, out)
+
+
+func _get_active_focus_targets() -> Array[Control]:
+	var targets: Array[Control] = []
+	if start_menu != null and start_menu.visible:
+		_collect_focus_targets(start_menu, targets)
+	elif app_window != null and app_window.visible:
+		_collect_focus_targets(app_window, targets)
+	else:
+		for btn: Button in _desk_icon_btns:
+			if is_instance_valid(btn) and btn.is_visible_in_tree() and not btn.disabled:
+				targets.append(btn)
+	return targets
+
+
+func _move_menu_focus(current: Control, dir: Vector2) -> bool:
+	var targets: Array[Control] = _get_active_focus_targets()
+	if targets.is_empty():
+		return false
+	if current == null or not targets.has(current):
+		targets[0].grab_focus()
+		return true
+	var origin: Vector2 = current.get_global_rect().get_center()
+	var best: Control = null
+	var best_score: float = INF
+	for cand: Control in targets:
+		if cand == current:
+			continue
+		var delta: Vector2 = cand.get_global_rect().get_center() - origin
+		var along: float = delta.dot(dir)
+		if along <= 1.0:
+			continue
+		var perp: float = absf(delta.x * dir.y - delta.y * dir.x)
+		var score: float = along + perp * 2.2
+		if score < best_score:
+			best_score = score
+			best = cand
+	if best != null:
+		best.grab_focus()
+		return true
+	return false
 
 
 func _set_open(open: bool) -> void:
@@ -670,6 +767,7 @@ func _add_desk_icon(parent: Control, pos: Vector2, key: String, label_txt: Strin
 		on_press.call()
 	)
 	parent.add_child(btn)
+	_desk_icon_btns.append(btn)
 
 
 func _open_app(title_text: String, short_name: String) -> void:
@@ -820,7 +918,7 @@ func _start_term_sprint(activity: ActivityRes) -> void:
 	cv.add_child(term_feedback_lbl)
 
 	var sp := Control.new(); sp.size_flags_vertical = Control.SIZE_EXPAND_FILL; cv.add_child(sp)
-	term_hint_lbl = _lbl("Mode: %s [F2]   [ESC] Back to prompt" % ("Any Key" if coding_any_key else "Exact"), 7, COL_MUTED)
+	term_hint_lbl = _lbl("Mode: %s [F2]   [ESC] Back to prompt" % ("Any Key" if coding_any_key else "Exact +25%"), 7, COL_MUTED)
 	cv.add_child(term_hint_lbl)
 	_refresh_term_code()
 
@@ -834,7 +932,7 @@ func _refresh_term_code() -> void:
 	var caret_ch: String = target.substr(coding_typed_len, 1) if coding_typed_len < target.length() else " "
 	var rest: String = target.substr(coding_typed_len + 1) if coding_typed_len + 1 < target.length() else ""
 	var ccol: String = "#ff4d6d" if coding_typo_flash > 0.0 else "#ff4db2"
-	term_code_lbl.text = "[color=#5ef2b3]%s[/color][bgcolor=%s][color=#0d091c]%s[/color][/bgcolor][color=#a5bce660]%s[/color]" % [typed, ccol, caret_ch, rest]
+	term_code_lbl.text = "[color=#5ef2b3]%s[/color][bgcolor=%s][color=#0d091c]%s[/color][/bgcolor][color=#c4d4f2bb]%s[/color]" % [typed, ccol, caret_ch, rest]
 
 
 func _handle_term_char(ch: String) -> void:
@@ -857,9 +955,6 @@ func _handle_term_char(ch: String) -> void:
 				coding_phase = CodingPhase.PUSH
 				if term_bar_wrap != null:
 					term_bar_wrap.visible = true
-				if term_mochi_lbl != null:
-					term_mochi_lbl.visible = false
-				coding_mochi_avail = false
 				if term_code_lbl != null:
 					term_code_lbl.text = "[color=#45f0ff]%s[/color]" % String(coding_gig.get("push_cmd", "$ git push"))
 				if term_feedback_lbl != null:
@@ -891,7 +986,10 @@ func _submit_term_commit() -> void:
 		failed = true
 		verdict = "HOTFIX / FAIL! Pushed to main. 35% kill-fee only."
 
-	var bonus: int = 0 if failed else (push_b + clean_b + coding_mochi_bonus + flow_b)
+	var exact_b: int = 0
+	if not failed and not coding_any_key and coding_activity != null:
+		exact_b = int(round(float(coding_activity.base_payout) * 0.25))
+	var bonus: int = 0 if failed else (push_b + clean_b + coding_mochi_bonus + flow_b + exact_b)
 	var paid: int = GameState.complete_coding_sprint_v2(coding_activity, bonus, failed)
 	coding_phase = CodingPhase.RECEIPT
 	if term_bar_wrap != null:
@@ -901,8 +999,9 @@ func _submit_term_commit() -> void:
 			("#ff529d" if failed else "#5ef2b3"), verdict, paid, GameState.coding_cooldown_remaining_mins
 		]
 	if term_feedback_lbl != null:
-		term_feedback_lbl.text = "Skill Lv.%d (XP %d)  •  Typos: %d  •  Bonus: $%d" % [
-			GameState.get_coding_skill_level(), GameState.coding_skill_xp, coding_typos, bonus
+		var exact_s: String = ("  •  Exact +$%d" % exact_b) if exact_b > 0 else ""
+		term_feedback_lbl.text = "Skill Lv.%d (XP %d)  •  Typos: %d  •  Bonus: $%d%s" % [
+			GameState.get_coding_skill_level(), GameState.coding_skill_xp, coding_typos, bonus, exact_s
 		]
 	if term_hint_lbl != null:
 		term_hint_lbl.text = "[SPACE / ENTER / ESC] Back to Terminal"
@@ -1120,10 +1219,39 @@ func _build_fallback_skyline(parent: Control) -> void:
 # APP 2: NEONLAB — Live Shader Photo Editing Studio
 # ---------------------------------------------------------------------------
 
+func _build_mood_hint(entry: Dictionary) -> String:
+	var ideal: Dictionary = Dictionary(entry.get("ideal_grade", {"exp": 0.50, "con": 0.50, "sat": 0.50, "warm": 0.50}))
+	var hints: PackedStringArray = PackedStringArray()
+	var exp_i: float = float(ideal.get("exp", 0.50))
+	var con_i: float = float(ideal.get("con", 0.50))
+	var sat_i: float = float(ideal.get("sat", 0.50))
+	var warm_i: float = float(ideal.get("warm", 0.50))
+	if exp_i > 0.54:
+		hints.append("Brighten")
+	elif exp_i < 0.46:
+		hints.append("Darken")
+	if con_i > 0.54:
+		hints.append("Add contrast")
+	elif con_i < 0.46:
+		hints.append("Soften contrast")
+	if sat_i > 0.54:
+		hints.append("Boost color")
+	elif sat_i < 0.46:
+		hints.append("Mute color")
+	if warm_i > 0.54:
+		hints.append("Warm up")
+	elif warm_i < 0.46:
+		hints.append("Cool down")
+	if hints.is_empty():
+		return "Neutral balance — gentle tweaks!"
+	return "Hint: " + " • ".join(hints)
+
+
 func _open_photo_editor() -> void:
 	nl_preview_rect = null
 	nl_preview_mat = null
 	nl_telemetry_lbl = null
+	nl_clip_lbl = null
 	nl_is_over_edited = false
 	pv_sky = null
 	pv_moon = null
@@ -1277,6 +1405,10 @@ func _open_photo_editor() -> void:
 		GameState.get_photo_grade(int(active_entry.get("raw_score", active_entry.get("score", 0)))),
 	], 6, COL_CYAN))
 
+	var hint_lbl := _lbl(_build_mood_hint(active_entry), 6, COL_GOLD)
+	hint_lbl.clip_text = true
+	sv.add_child(hint_lbl)
+
 	var saved_p: Dictionary = Dictionary(active_entry.get("edit_params", {"exp": 0.50, "con": 0.50, "sat": 0.50, "warm": 0.50}))
 	var exp_pair: Array = _make_compact_slider(sv, "Exposure", float(saved_p.get("exp", 0.50)))
 	sl_exp = exp_pair[0] as HSlider
@@ -1291,12 +1423,19 @@ func _open_photo_editor() -> void:
 	sl_warm = warm_pair[0] as HSlider
 	sl_warm_val = warm_pair[1] as Label
 
-	# Row 3: Live Telemetry Strip
+	# Row 3: Live Telemetry Strip + Clipping Risk Badge
 	var tele_box := PanelContainer.new()
 	tele_box.add_theme_stylebox_override("panel", _box(Color("#120b24"), COL_VIOLET, 1, 8, 3))
+	var tele_row := HBoxContainer.new()
+	tele_row.add_theme_constant_override("separation", 6)
 	nl_telemetry_lbl = _lbl("Raw 0 (F) → Est. 0 (F)  [+0]", 8, COL_MINT)
+	nl_telemetry_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	nl_telemetry_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	tele_box.add_child(nl_telemetry_lbl)
+	tele_row.add_child(nl_telemetry_lbl)
+	nl_clip_lbl = _lbl("⚠ High clipping risk", 6, COL_GOLD)
+	nl_clip_lbl.visible = false
+	tele_row.add_child(nl_clip_lbl)
+	tele_box.add_child(tele_row)
 	app_body.add_child(tele_box)
 
 	# Row 4: Action Row
@@ -1407,6 +1546,9 @@ func _update_photo_preview() -> void:
 		sl_warm_val.text = "%d" % int(round(w * 100.0))
 
 	var params: Dictionary = {"exp": e, "con": c, "sat": s, "warm": w}
+	if nl_clip_lbl != null:
+		var near_clip: bool = (e > 0.82 or e < 0.18 or c > 0.82 or c < 0.18 or s > 0.82 or s < 0.18 or w > 0.82 or w < 0.18)
+		nl_clip_lbl.visible = near_clip
 	var eval_res: Dictionary = GameState.evaluate_photo_edit(selected_photo_id, params)
 	nl_is_over_edited = bool(eval_res.get("over_edited", false))
 	var art: float = _compute_artifact_amt(params, nl_is_over_edited)
@@ -1525,8 +1667,7 @@ func _open_shop() -> void:
 					EventBus.toast_requested.emit("Need $%d!" % price, COL_PINK)
 					return
 				if GameState.add_item(iid, 1):
-					GameState.money -= price
-					EventBus.money_changed.emit(GameState.money, -price)
+					GameState.add_money(-price)
 					EventBus.toast_requested.emit("Delivered %s to Bag!" % String(def["name"]), COL_CYAN)
 			)
 			app_body.add_child(b)
@@ -1537,11 +1678,14 @@ func _open_shop() -> void:
 				continue
 			var owned: bool = GameState.owned_cameras.has(cid)
 			var eq: bool = (GameState.equipped_camera_id == cid)
+			var status_txt: String = "EQUIPPED" if eq else ("OWNED" if owned else "$%d" % cam.price)
 			var cb := Button.new()
-			cb.text = "%s — %s" % [cam.display_name, "EQUIPPED" if eq else ("OWNED" if owned else "$%d" % cam.price)]
+			cb.text = "%s — %s\nMaxRaw %d  •  Zoom %.1fx  •  Sway %.0f  •  Payout %.2fx" % [
+				cam.display_name, status_txt, cam.max_raw_score, cam.max_zoom, cam.sway_amplitude, cam.payout_multiplier
+			]
 			cb.alignment = HORIZONTAL_ALIGNMENT_LEFT
-			cb.custom_minimum_size = Vector2(0, 26)
-			cb.add_theme_font_size_override("font_size", 8)
+			cb.custom_minimum_size = Vector2(0, 36)
+			cb.add_theme_font_size_override("font_size", 7)
 			_style_btn(cb, COL_CARD, COL_MINT if eq else COL_CYAN, COL_MINT if eq else COL_TEXT, 1)
 			var tid: String = cid
 			cb.pressed.connect(func() -> void:
@@ -1751,6 +1895,10 @@ func _build_gallery_portfolio_tab() -> void:
 	hdr_box.add_child(hh)
 	app_body.add_child(hdr_box)
 
+	var legend_l := _lbl("Verified 100% • Off-genre 35% • Dup 0.85x • Div +5", 6, COL_MUTED)
+	legend_l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	app_body.add_child(legend_l)
+
 	var photo_ids: Array = active_sum.get("photo_ids", []) as Array
 
 	if portfolio_picker_open:
@@ -1888,6 +2036,8 @@ func _build_gallery_gigs_tab() -> void:
 	scroll.add_child(list)
 
 	var net_mult: float = GameState.get_networking_payout_multiplier()
+	var eq_cam: CameraRes = GameState.get_equipped_camera()
+	var cam_mult: float = eq_cam.payout_multiplier if eq_cam != null else 1.0
 
 	# ---- ACTIVE CONTRACTS ----
 	list.add_child(_lbl("★ ACTIVE CONTRACTS (%d)" % GameState.active_photo_gigs.size(), 7, COL_GOLD))
@@ -1900,7 +2050,8 @@ func _build_gallery_gigs_tab() -> void:
 			var tag_col: Color = _get_category_color(req_tag)
 			var target_sc: int = int(gig.get("target_score", 50))
 			var base_pay: int = int(gig.get("base_payout", 150))
-			var offered_pay: int = int(round(float(base_pay) * net_mult))
+			var raw_offered: int = int(gig.get("offered_payout", int(round(float(base_pay) * cam_mult))))
+			var offered_pay: int = int(round(float(raw_offered) * net_mult))
 			var due_d: int = int(gig.get("deadline_day", GameState.day))
 
 			var card := PanelContainer.new()
@@ -2025,9 +2176,13 @@ func _build_gallery_gigs_tab() -> void:
 		var gid: String = String(gig.get("id", ""))
 		var req_tag: String = String(gig.get("required_tag", "street"))
 		var tag_col: Color = _get_category_color(req_tag)
+		var req_def: Dictionary = GameState.get_photo_category_def(req_tag)
+		var req_short: String = String(req_def.get("short", req_tag.to_upper()))
 		var min_p: int = int(gig.get("min_portfolio_score", 20))
 		var base_pay: int = int(gig.get("base_payout", 150))
+		var gig_offered: int = int(round(float(base_pay) * cam_mult))
 		var rej_today: bool = bool(gig.get("rejected_today", false))
+		var done_before: bool = bool(gig.get("completed_before", false))
 
 		var card := PanelContainer.new()
 		card.add_theme_stylebox_override("panel", _box(COL_CARD, COL_VIOLET if not rej_today else Color("#4a2942"), 1, 6, 4))
@@ -2040,12 +2195,18 @@ func _build_gallery_gigs_tab() -> void:
 		title_l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		row.add_child(title_l)
 
+		if done_before:
+			var done_pill := PanelContainer.new()
+			done_pill.add_theme_stylebox_override("panel", _box(Color("#153028"), COL_MINT, 1, 3, 0))
+			done_pill.add_child(_lbl("DONE ✓", 5, COL_MINT))
+			row.add_child(done_pill)
+
 		var pill := PanelContainer.new()
 		pill.add_theme_stylebox_override("panel", _box(Color("#160e2b"), tag_col, 1, 4, 0))
-		pill.add_child(_lbl(_get_category_short(req_tag), 6, tag_col))
+		pill.add_child(_lbl(req_short, 6, tag_col))
 		row.add_child(pill)
 
-		row.add_child(_lbl("Min %d • $%d" % [min_p, base_pay], 6, COL_GOLD))
+		row.add_child(_lbl("Min %d • $%d" % [min_p, gig_offered], 6, COL_GOLD))
 
 		var pbtn := Button.new()
 		pbtn.text = "CLOSE" if pitching_gig_id == gid else ("RETRY TMRW" if rej_today else "PITCH")
@@ -2054,13 +2215,14 @@ func _build_gallery_gigs_tab() -> void:
 		pbtn.add_theme_font_size_override("font_size", 6)
 		_style_btn(pbtn, COL_PINK if pitching_gig_id == gid else Color("#2f1f54"), COL_CYAN, COL_DESK if pitching_gig_id == gid else COL_CYAN, 1)
 		var p_gid: String = gid
+		var p_req_tag: String = req_tag
 		pbtn.pressed.connect(func() -> void:
 			if pitching_gig_id == p_gid:
 				pitching_gig_id = ""
 			else:
 				pitching_gig_id = p_gid
 				delivering_gig_id = ""
-				pitch_selected_cat = selected_portfolio_cat
+				pitch_selected_cat = p_req_tag
 			_open_gallery()
 		)
 		row.add_child(pbtn)
@@ -2101,16 +2263,20 @@ func _build_gallery_gigs_tab() -> void:
 			var g_match: bool = bool(ev.get("genre_match", false))
 			var p_score: int = int(ev.get("portfolio_score", 0))
 			var accept_pct: int = int(round(float(ev.get("accept_chance", 0.0)) * 100.0))
-			var base_offer: int = int(round(float(base_pay) * net_mult))
-			var max_offer: int = int(round(float(base_pay) * 1.35 * net_mult))
+			var ev_offered: int = int(ev.get("offered_payout", gig_offered))
+			var base_offer: int = int(round(float(ev_offered) * net_mult))
+			var max_offer: int = int(round(float(ev_offered) * 1.35 * net_mult))
 
-			var match_s: String = ("✓ %s" % _get_category_short(req_tag)) if g_match else ("✗ Wants %s" % _get_category_short(req_tag))
-			pv.add_child(_lbl("Match: %s   •   Score: %d / %d   •   Accept: %d%%" % [match_s, p_score, min_p, accept_pct], 6, COL_MINT if g_match else COL_PINK))
+			if g_match:
+				pv.add_child(_lbl("Match: ✓ %s   •   Score: %d / %d   •   Accept: %d%%" % [req_short, p_score, min_p, accept_pct], 6, COL_MINT))
+			else:
+				pv.add_child(_lbl("Need %s portfolio   •   Accept: 0%%" % req_short, 6, COL_PINK))
 			pv.add_child(_lbl("Offered Fee: $%d (up to $%d w/ Crisp bonus)" % [base_offer, max_offer], 6, COL_GOLD))
 
 			var send_row := HBoxContainer.new()
 			send_row.add_theme_constant_override("separation", 6)
-			var reason_l := _lbl(String(ev.get("reason", "")), 6, COL_MUTED)
+			var reason_txt: String = ("Need %s portfolio" % req_short) if not g_match else String(ev.get("reason", ""))
+			var reason_l := _lbl(reason_txt, 6, COL_MUTED)
 			reason_l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			reason_l.clip_text = true
 			send_row.add_child(reason_l)
