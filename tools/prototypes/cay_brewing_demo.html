@@ -1,0 +1,1446 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Neon Bosphorus — Çay Brewing (16:9 / 21:9 Pixel Art)</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #070512;
+      color: #fff4fc;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      user-select: none;
+    }
+    #wrap {
+      position: fixed;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: #070512;
+    }
+    #screen {
+      display: block;
+      image-rendering: pixelated;
+      image-rendering: crisp-edges;
+      touch-action: none;
+      cursor: pointer;
+    }
+    #hud-bar {
+      position: fixed;
+      top: 8px;
+      right: 10px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 4px;
+      z-index: 20;
+    }
+    .px-btn {
+      background: #160e2e;
+      color: #e8dfff;
+      border: 2px solid #4c3680;
+      box-shadow: inset 1px 1px 0 rgba(255,255,255,0.12), 2px 2px 0 #070512;
+      padding: 3px 7px;
+      font: bold 11px ui-monospace, SFMono-Regular, Menlo, monospace;
+      letter-spacing: 0.03em;
+      cursor: pointer;
+    }
+    .px-btn:hover { border-color: #ff3c8c; color: #fff4fc; }
+    .px-btn.active { border-color: #ffd166; color: #ffd166; background: #261645; }
+  </style>
+</head>
+<body>
+  <div id="wrap">
+    <canvas id="screen" width="640" height="360"></canvas>
+  </div>
+
+  <div id="hud-bar">
+    <button id="btn-aspect" class="px-btn" title="Switch virtual resolution (AUTO / 21:9 / 16:9)">AUTO</button>
+    <button id="btn-fog" class="px-btn active" title="Toggle steam fog covering top heat meter">FOG: ON</button>
+    <button id="btn-sfx" class="px-btn active" title="Toggle synthesized kettle & pour SFX">SFX: ON</button>
+    <button id="btn-fs" class="px-btn" title="Toggle fullscreen">FULLSCREEN</button>
+  </div>
+
+  <script>
+    // =========================================================================
+    // Single tunable CONFIG — mirrors GDScript constants 1-to-1 for Godot port
+    // Virtual height locked at 360px (3440x1440 = 860x360 @ x4 integer pixels!)
+    // Core gameplay lives in centered 640x360 safe zone; ultrawide wings expand
+    // =========================================================================
+    const CONFIG = {
+      VIRTUAL_H: 360,
+      SAFE_W: 640,
+      ULTRAWIDE_W: 860,
+
+      // Transition beats (seconds)
+      TRANS_TO_DEM_DUR: 0.65,
+      TRANS_TO_WATER_DUR: 0.70,
+      TRANS_TO_SUGAR_DUR: 0.60,
+
+      // Phase 1: Steep on çaydanlık
+      STEEP_RATE: 0.38,
+      STEEP_HOT_RATE: 0.52,
+      STEEP_HOT_THRESHOLD: 0.72,
+      STEEP_SWEET_MIN: 0.72,
+      STEEP_SWEET_MAX: 0.89,
+      STEEP_BAD_MIN: 0.58,
+      STEAM_FOG_START: 0.66,
+
+      // Phase 2A: Pour dark concentrate (dem)
+      DEM_RATE: 0.42,
+      DEM_MIN_ADVANCE: 0.03,
+      DEM_GUIDE_MIN: 0.34,
+      DEM_GUIDE_MAX: 0.46,
+      DEM_OVERFLOW: 0.78,
+
+      // Phase 2B: Pour hot water up to dudak payı
+      WATER_RATE: 0.48,
+      WATER_MIN_ADVANCE: 0.03,
+      FILL_SWEET_MIN: 0.82,
+      FILL_SWEET_MAX: 0.94,
+      FILL_BAD_MIN: 0.70,
+      RATIO_SWEET_MIN: 0.35,
+      RATIO_SWEET_MAX: 0.50,
+      RATIO_WEAK_MAX: 0.22,
+      RATIO_ZIFT_MIN: 0.62,
+
+      // Safe-zone (640px) counter coordinates (offset by ox at render time)
+      COUNTER_Y: 234,
+      STOVE_X: 168,
+      SULUK_REST: { x: 168, y: 226 },
+      DEMLIK_REST: { x: 168, y: 170 },
+      DEMLIK_TRIVET: { x: 286, y: 226 },
+      GLASS_X: 408,
+      GLASS_TOP: 126,
+      GLASS_BOT: 228,
+      DEMLIK_POUR: { x: 344, y: 102 },
+      SULUK_POUR: { x: 336, y: 98 },
+      BOWL_X: 544,
+      BOWL_Y: 226,
+    };
+
+    const PHASES = {
+      IDLE: 'IDLE',
+      STEEP: 'STEEP',
+      TRANS_TO_DEM: 'TRANS_TO_DEM',
+      POUR_DEM: 'POUR_DEM',
+      TRANS_TO_WATER: 'TRANS_TO_WATER',
+      POUR_WATER: 'POUR_WATER',
+      TRANS_TO_SUGAR: 'TRANS_TO_SUGAR',
+      SUGAR: 'SUGAR',
+      RECEIPT: 'RECEIPT',
+    };
+
+    // =========================================================================
+    // Crisp 5x7 Pixel Bitmap Font (A-Z, 0-9, punctuation, Turkish Ç Ğ İ Ö Ş Ü)
+    // =========================================================================
+    const FONT = {
+      ' ': ['00000','00000','00000','00000','00000','00000','00000'],
+      'A': ['01110','10001','10001','11111','10001','10001','10001'],
+      'B': ['11110','10001','10001','11110','10001','10001','11110'],
+      'C': ['01110','10001','10000','10000','10000','10001','01110'],
+      'Ç': ['01110','10001','10000','10000','10001','01110','00100'],
+      'D': ['11100','10010','10001','10001','10001','10010','11100'],
+      'E': ['11111','10000','10000','11110','10000','10000','11111'],
+      'F': ['11111','10000','10000','11110','10000','10000','10000'],
+      'G': ['01110','10001','10000','10111','10001','10001','01110'],
+      'Ğ': ['01110','00000','01110','10000','10111','10001','01110'],
+      'H': ['10001','10001','10001','11111','10001','10001','10001'],
+      'I': ['01110','00100','00100','00100','00100','00100','01110'],
+      'İ': ['00100','00000','01110','00100','00100','00100','01110'],
+      'J': ['00111','00010','00010','00010','10010','10010','01100'],
+      'K': ['10001','10010','10100','11000','10100','10010','10001'],
+      'L': ['10000','10000','10000','10000','10000','10000','11111'],
+      'M': ['10001','11011','10101','10101','10001','10001','10001'],
+      'N': ['10001','11001','10101','10011','10001','10001','10001'],
+      'O': ['01110','10001','10001','10001','10001','10001','01110'],
+      'Ö': ['01010','00000','01110','10001','10001','10001','01110'],
+      'P': ['11110','10001','10001','11110','10000','10000','10000'],
+      'Q': ['01110','10001','10001','10001','10101','10010','01101'],
+      'R': ['11110','10001','10001','11110','10100','10010','10001'],
+      'S': ['01111','10000','10000','01110','00001','00001','11110'],
+      'Ş': ['01111','10000','01110','00001','11110','00100','01000'],
+      'T': ['11111','00100','00100','00100','00100','00100','00100'],
+      'U': ['10001','10001','10001','10001','10001','10001','01110'],
+      'Ü': ['01010','00000','10001','10001','10001','10001','01110'],
+      'V': ['10001','10001','10001','10001','10001','01010','00100'],
+      'W': ['10001','10001','10001','10101','10101','11011','10001'],
+      'X': ['10001','10001','01010','00100','01010','10001','10001'],
+      'Y': ['10001','10001','01010','00100','00100','00100','00100'],
+      'Z': ['11111','00001','00010','00100','01000','10000','11111'],
+      '0': ['01110','10001','10011','10101','11001','10001','01110'],
+      '1': ['00100','01100','00100','00100','00100','00100','01110'],
+      '2': ['01110','10001','00001','00110','01000','10000','11111'],
+      '3': ['11110','00001','00001','01110','00001','00001','11110'],
+      '4': ['00010','00110','01010','10010','11111','00010','00010'],
+      '5': ['11111','10000','11110','00001','00001','10001','01110'],
+      '6': ['01110','10000','10000','11110','10001','10001','01110'],
+      '7': ['11111','00001','00010','00100','01000','01000','01000'],
+      '8': ['01110','10001','10001','01110','10001','10001','01110'],
+      '9': ['01110','10001','10001','01111','00001','00001','01110'],
+      '.': ['00000','00000','00000','00000','00000','01100','01100'],
+      ',': ['00000','00000','00000','00000','00100','00100','01000'],
+      ':': ['00000','01100','01100','00000','01100','01100','00000'],
+      ';': ['00000','01100','01100','00000','01100','00100','01000'],
+      '!': ['00100','00100','00100','00100','00100','00000','00100'],
+      '?': ['01110','10001','00001','00110','00100','00000','00100'],
+      '-': ['00000','00000','00000','11111','00000','00000','00000'],
+      '+': ['00000','00100','00100','11111','00100','00100','00000'],
+      '/': ['00001','00001','00010','00100','01000','10000','10000'],
+      '%': ['11001','11010','00010','00100','01000','01011','10011'],
+      '$': ['00100','01111','10100','01110','00101','11110','00100'],
+      '(': ['00010','00100','01000','01000','01000','00100','00010'],
+      ')': ['01000','00100','00010','00010','00010','00100','01000'],
+      '[': ['01110','01000','01000','01000','01000','01000','01110'],
+      ']': ['01110','00010','00010','00010','00010','00010','01110'],
+      '>': ['10000','01000','00100','00010','00100','01000','10000'],
+      '<': ['00010','00100','01000','10000','01000','00100','00010'],
+      '=': ['00000','00000','11111','00000','11111','00000','00000'],
+      '\'': ['00100','00100','00000','00000','00000','00000','00000'],
+      '"': ['01010','01010','00000','00000','00000','00000','00000'],
+      '#': ['01010','11111','01010','01010','11111','01010','00000'],
+      '&': ['01100','10010','10100','01000','10101','10010','01101'],
+      '·': ['00000','00000','00000','00100','00000','00000','00000'],
+      '—': ['00000','00000','00000','11111','00000','00000','00000'],
+      '~': ['00000','01001','10110','00000','00000','00000','00000'],
+      '✓': ['00000','00001','00010','10100','01000','00000','00000'],
+      '✗': ['10001','01010','00100','01010','10001','00000','00000'],
+      '→': ['00000','00100','00010','11111','00010','00100','00000'],
+      '▶': ['01000','01100','01110','01111','01110','01100','01000'],
+      '✦': ['00100','00100','01110','11111','01110','00100','00100'],
+    };
+
+    const BAYER4 = [
+      [0, 8, 2, 10],
+      [12, 4, 14, 6],
+      [3, 11, 1, 9],
+      [15, 7, 13, 5],
+    ];
+
+    function normGlyphChar(ch) {
+      if (FONT[ch]) return ch;
+      if (ch === 'i') return 'I';
+      if (ch === 'ı') return 'I';
+      if (ch === 'ş') return 'Ş';
+      if (ch === 'ğ') return 'Ğ';
+      if (ch === 'ç') return 'Ç';
+      if (ch === 'ö') return 'Ö';
+      if (ch === 'ü') return 'Ü';
+      const u = ch.toUpperCase();
+      return FONT[u] ? u : ' ';
+    }
+
+    // =========================================================================
+    // Canvas, Aspect & Hitbox State
+    // =========================================================================
+    const canvas = document.getElementById('screen');
+    const ctx = canvas.getContext('2d');
+    const elBtnAspect = document.getElementById('btn-aspect');
+    const elBtnFog = document.getElementById('btn-fog');
+    const elBtnSfx = document.getElementById('btn-sfx');
+    const elBtnFs = document.getElementById('btn-fs');
+
+    let aspectMode = 'AUTO'; // 'AUTO' | '21:9' | '16:9'
+    let VW = 640;
+    const VH = CONFIG.VIRTUAL_H;
+    let ox = 0; // Left offset of centered 640px safe zone
+    let hitButtons = []; // [{x, y, w, h, id, onDown, onClick}]
+    let hoveredBtnId = '';
+
+    function recomputeViewport() {
+      if (aspectMode === '21:9') {
+        VW = CONFIG.ULTRAWIDE_W; // 860x360 -> exact x4 on 3440x1440!
+      } else if (aspectMode === '16:9') {
+        VW = CONFIG.SAFE_W;
+      } else {
+        const ratio = window.innerWidth / Math.max(1, window.innerHeight);
+        VW = Math.max(CONFIG.SAFE_W, Math.min(960, Math.round(VH * ratio)));
+      }
+      if (canvas.width !== VW || canvas.height !== VH) {
+        canvas.width = VW;
+        canvas.height = VH;
+      }
+      ox = Math.floor((VW - CONFIG.SAFE_W) / 2);
+
+      // Fit cleanly in viewport keeping exact aspect ratio (fill 21:9 edge-to-edge!)
+      const scale = Math.min(window.innerWidth / VW, window.innerHeight / VH);
+      canvas.style.width = `${Math.floor(VW * scale)}px`;
+      canvas.style.height = `${Math.floor(VH * scale)}px`;
+      ctx.imageSmoothingEnabled = false;
+      elBtnAspect.textContent = aspectMode === 'AUTO' ? `AUTO (${VW}×360)` : aspectMode;
+    }
+
+    // Crisp integer pixel primitives (zero anti-aliased Flash vectors!)
+    function px(x, y, w, h, col) {
+      ctx.fillStyle = col;
+      ctx.fillRect(Math.floor(x), Math.floor(y), Math.floor(w), Math.floor(h));
+    }
+
+    function ditherBand(x, y, w, h, colA, colB, threshold01) {
+      px(x, y, w, h, colA);
+      ctx.fillStyle = colB;
+      const t = threshold01 * 16;
+      for (let yy = 0; yy < h; yy++) {
+        const row = BAYER4[(yy + Math.floor(y)) & 3];
+        for (let xx = 0; xx < w; xx++) {
+          if (row[(xx + Math.floor(x)) & 3] < t) {
+            ctx.fillRect(Math.floor(x + xx), Math.floor(y + yy), 1, 1);
+          }
+        }
+      }
+    }
+
+    function circlePx(cx, cy, r, col) {
+      ctx.fillStyle = col;
+      const r2 = r * r;
+      for (let dy = -r; dy <= r; dy++) {
+        for (let dx = -r; dx <= r; dx++) {
+          if (dx * dx + dy * dy <= r2) {
+            ctx.fillRect(Math.floor(cx + dx), Math.floor(cy + dy), 1, 1);
+          }
+        }
+      }
+    }
+
+    function linePx(x0, y0, x1, y1, col, size = 1) {
+      let ix0 = Math.floor(x0), iy0 = Math.floor(y0);
+      const ix1 = Math.floor(x1), iy1 = Math.floor(y1);
+      const dx = Math.abs(ix1 - ix0), dy = Math.abs(iy1 - iy0);
+      const sx = ix0 < ix1 ? 1 : -1, sy = iy0 < iy1 ? 1 : -1;
+      let err = dx - dy;
+      ctx.fillStyle = col;
+      for (let guard = 0; guard < 1200; guard++) {
+        ctx.fillRect(ix0, iy0, size, size);
+        if (ix0 === ix1 && iy0 === iy1) break;
+        const e2 = 2 * err;
+        if (e2 > -dy) { err -= dy; ix0 += sx; }
+        if (e2 < dx) { err += dx; iy0 += sy; }
+      }
+    }
+
+    function pixelPanel(x, y, w, h, bg, border, hi = 'rgba(255,255,255,0.16)') {
+      px(x, y, w, h, '#0c0818');
+      px(x + 1, y + 1, w - 2, h - 2, border);
+      px(x + 3, y + 3, w - 6, h - 6, bg);
+      px(x + 3, y + 3, w - 6, 1, hi);
+    }
+
+    function measureText(str, scale = 1) {
+      return str.length * 6 * scale - scale;
+    }
+
+    function drawText(str, x, y, col, scale = 1, align = 'left', shadow = '#0c0818') {
+      const s = String(str);
+      const totalW = measureText(s, scale);
+      let sx = Math.floor(align === 'center' ? x - totalW / 2 : (align === 'right' ? x - totalW : x));
+      const sy = Math.floor(y);
+      for (let i = 0; i < s.length; i++) {
+        const g = FONT[normGlyphChar(s[i])] || FONT[' '];
+        if (shadow) {
+          ctx.fillStyle = shadow;
+          for (let r = 0; r < 7; r++) {
+            for (let c = 0; c < 5; c++) {
+              if (g[r][c] === '1') ctx.fillRect(sx + c * scale + 1, sy + r * scale + 1, scale, scale);
+            }
+          }
+        }
+        ctx.fillStyle = col;
+        for (let r = 0; r < 7; r++) {
+          for (let c = 0; c < 5; c++) {
+            if (g[r][c] === '1') ctx.fillRect(sx + c * scale, sy + r * scale, scale, scale);
+          }
+        }
+        sx += 6 * scale;
+      }
+      return totalW;
+    }
+
+    // =========================================================================
+    // Procedural Pixel Environment Seed (stars, rain, water ripples, buildings)
+    // =========================================================================
+    const STARS = Array.from({ length: 70 }, (_, i) => ({
+      rx: ((i * 197 + 31) % 960),
+      ry: ((i * 73 + 9) % 108),
+      c: i % 5 === 0 ? '#45f0ff' : (i % 7 === 0 ? '#ff99c8' : '#e8dfff'),
+      twinkle: i * 1.3,
+    }));
+    const RAIN = Array.from({ length: 68 }, (_, i) => ({
+      x: (i * 47) % 960,
+      y: (i * 31) % 210,
+      spd: 120 + (i % 4) * 35,
+      len: 7 + (i % 3) * 4,
+    }));
+    const WATER_LINES = Array.from({ length: 48 }, (_, i) => ({
+      rx: (i * 83) % 960,
+      ry: 168 + (i % 12) * 3.2,
+      w: 10 + (i % 6) * 8,
+      c: i % 3 === 0 ? '#45f0ff' : (i % 3 === 1 ? '#ff3c8c' : '#ffd166'),
+      spd: 8 + (i % 4) * 4,
+    }));
+
+    // =========================================================================
+    // Game State
+    // =========================================================================
+    let phase = PHASES.IDLE;
+    let transTimer = 0;
+    let transDur = 0.65;
+    let steamFog = true;
+    let sfxEnabled = true;
+
+    let holding = false;
+    let mustReleaseBeforeHold = false;
+    let spaceHeld = false;
+    let pointerHeld = false;
+
+    let steep = 0;
+    let demPct = 0;
+    let waterPct = 0;
+    let sugarCubes = 0;
+    let scaldType = '';
+    let crispCount = 0;
+    let lastReceipt = null;
+    let warningText = '';
+
+    const suluk = { x: CONFIG.SULUK_REST.x, y: CONFIG.SULUK_REST.y, rot: 0 };
+    const demlik = { x: CONFIG.DEMLIK_REST.x, y: CONFIG.DEMLIK_REST.y, rot: 0 };
+    let banner = { text: '', col: '#ffd166', x: 168, y: 80, timer: 0, max: 0.7 };
+
+    let animTime = 0;
+    let screenShake = 0;
+    let particles = [];
+    let flyingCubes = [];
+    let stirTimer = 0;
+    let rippleTimer = 0;
+    let lastFrameTime = performance.now();
+
+    // =========================================================================
+    // Web Audio Micro-SFX
+    // =========================================================================
+    let audioCtx = null, noiseBuf = null, loopGain = null, loopFilter = null, loopSource = null;
+
+    function ensureAudio() {
+      if (!sfxEnabled) return null;
+      if (!audioCtx) {
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if (!AC) return null;
+        audioCtx = new AC();
+        const len = Math.floor(audioCtx.sampleRate * 1.5);
+        noiseBuf = audioCtx.createBuffer(1, len, audioCtx.sampleRate);
+        const data = noiseBuf.getChannelData(0);
+        for (let i = 0; i < len; i++) data[i] = Math.random() * 2 - 1;
+      }
+      if (audioCtx.state === 'suspended') audioCtx.resume().catch(() => {});
+      return audioCtx;
+    }
+
+    function updateLoopSound(active, freq, gainLevel, qVal = 2.0) {
+      if (!sfxEnabled || !active || !audioCtx || !noiseBuf) {
+        if (loopGain && audioCtx) loopGain.gain.setTargetAtTime(0.0001, audioCtx.currentTime, 0.04);
+        return;
+      }
+      if (!loopSource) {
+        loopSource = audioCtx.createBufferSource();
+        loopSource.buffer = noiseBuf;
+        loopSource.loop = true;
+        loopFilter = audioCtx.createBiquadFilter();
+        loopFilter.type = 'bandpass';
+        loopGain = audioCtx.createGain();
+        loopGain.gain.value = 0.0001;
+        loopSource.connect(loopFilter);
+        loopFilter.connect(loopGain);
+        loopGain.connect(audioCtx.destination);
+        loopSource.start();
+      }
+      const now = audioCtx.currentTime;
+      loopFilter.frequency.setTargetAtTime(freq, now, 0.05);
+      loopFilter.Q.setTargetAtTime(qVal, now, 0.05);
+      loopGain.gain.setTargetAtTime(gainLevel, now, 0.04);
+    }
+
+    function playTone(freq, dur, type = 'sine', vol = 0.08, delay = 0, freqEnd = null) {
+      const ac = ensureAudio();
+      if (!ac) return;
+      const t = ac.currentTime + delay;
+      const osc = ac.createOscillator();
+      const g = ac.createGain();
+      osc.type = type;
+      osc.frequency.setValueAtTime(freq, t);
+      if (freqEnd !== null) osc.frequency.exponentialRampToValueAtTime(freqEnd, t + dur);
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.linearRampToValueAtTime(vol, t + 0.012);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+      osc.connect(g);
+      g.connect(ac.destination);
+      osc.start(t);
+      osc.stop(t + dur + 0.02);
+    }
+
+    function playBurst(freq, dur, vol = 0.14) {
+      const ac = ensureAudio();
+      if (!ac || !noiseBuf) return;
+      const src = ac.createBufferSource();
+      src.buffer = noiseBuf;
+      const f = ac.createBiquadFilter();
+      f.type = 'bandpass'; f.frequency.value = freq; f.Q.value = 1.1;
+      const g = ac.createGain();
+      g.gain.setValueAtTime(vol, ac.currentTime);
+      g.gain.exponentialRampToValueAtTime(0.0001, ac.currentTime + dur);
+      src.connect(f); f.connect(g); g.connect(ac.destination);
+      src.start(ac.currentTime); src.stop(ac.currentTime + dur + 0.03);
+    }
+
+    function playCubePlink() {
+      playTone(1040, 0.09, 'triangle', 0.09, 0, 620);
+      playTone(1480, 0.07, 'sine', 0.05, 0.07, 1180);
+    }
+
+    function playOutcomeSfx(tier) {
+      if (tier === 'CRISP') {
+        playTone(523.25, 0.16, 'triangle', 0.08, 0);
+        playTone(659.25, 0.16, 'triangle', 0.08, 0.08);
+        playTone(783.99, 0.22, 'triangle', 0.09, 0.16);
+        playTone(1046.5, 0.30, 'sine', 0.07, 0.24);
+      } else if (tier === 'PASS') {
+        playTone(440, 0.14, 'triangle', 0.07, 0);
+        playTone(554.37, 0.22, 'triangle', 0.07, 0.10);
+      } else if (scaldType) {
+        playBurst(1800, 0.42, 0.15);
+        playTone(190, 0.26, 'sawtooth', 0.06, 0.02, 85);
+      } else {
+        playTone(300, 0.15, 'square', 0.04, 0);
+        playTone(220, 0.26, 'square', 0.04, 0.13);
+      }
+    }
+
+    // =========================================================================
+    // Tea Math & Grading
+    // =========================================================================
+    function clamp01(t) { return Math.max(0, Math.min(1, t)); }
+    function lerp(a, b, t) { return a + (b - a) * clamp01(t); }
+    function smoothstep(t) { const x = clamp01(t); return x * x * (3 - 2 * x); }
+    function isTransitioning() {
+      return phase === PHASES.TRANS_TO_DEM || phase === PHASES.TRANS_TO_WATER || phase === PHASES.TRANS_TO_SUGAR;
+    }
+
+    function teaHex(ratio, isRawDem = false) {
+      if (isRawDem || ratio >= 0.72) return ['#5c1210', '#8f2420'];
+      if (ratio < 0.22) return ['#e8c668', '#f5dfa0'];
+      if (ratio < 0.35) return ['#cc6d2e', '#eb964b'];
+      if (ratio <= 0.50) return ['#c92a22', '#ff5a4a']; // Tavşan Kanı glowing ruby!
+      if (ratio <= 0.62) return ['#8f1e1a', '#bf342e'];
+      return ['#3b120e', '#5c201a']; // Zift
+    }
+
+    function sugarStyle(c) {
+      if (c === 0) return 'ŞEKERSİZ (DİLAY WAY)';
+      if (c === 1) return 'TEK ŞEKER';
+      if (c === 2) return 'ÇİFT ŞEKER (MURAT WAY)';
+      return `${c} ŞEKER (ŞERBET!)`;
+    }
+
+    function evaluateBrew() {
+      const totalFill = demPct + waterPct;
+      const ratio = totalFill > 0 ? demPct / totalFill : 0;
+      if (scaldType === 'BOIL') {
+        return { tier: 'FAIL', title: 'FAIL — BOIL-OVER SCALD', sub: 'KETTLE HISSED ACROSS COUNTER! WATCH THE RATTLE.', col: '#ff4d6d', steep: '100%+', dem: '-', lip: '-', style: 'SCALDED' };
+      }
+      if (scaldType === 'OVERFLOW') {
+        return { tier: 'FAIL', title: 'FAIL — OVERFLOW SCALD', sub: 'SPILLED ON YOUR FINGERS! STOP BEFORE RIM.', col: '#ff4d6d', steep: `${Math.round(steep * 100)}%`, dem: `${Math.round(ratio * 100)}%`, lip: '100%+', style: 'SCALDED' };
+      }
+      const sTxt = `${Math.round(steep * 100)}%`, dTxt = `${Math.round(ratio * 100)}%`, lTxt = `${Math.round(totalFill * 100)}%`;
+      const st = sugarCubes === 0 ? 'ŞEKERSİZ' : `${sugarCubes} CUBE${sugarCubes === 1 ? '' : 'S'}`;
+
+      if (steep < CONFIG.STEEP_BAD_MIN) return { tier: 'FAIL', title: 'FAIL — ÇİĞ / LUKEWARM', sub: `WARM KARAKÖY RAIN WATER. ${sugarStyle(sugarCubes)}`, col: '#ff7070', steep: sTxt, dem: dTxt, lip: lTxt, style: st };
+      if (totalFill < CONFIG.FILL_BAD_MIN) return { tier: 'FAIL', title: 'FAIL — HALF CUP', sub: `BARELY TWO SIPS! FILL TO DUDAK PAYI. ${sugarStyle(sugarCubes)}`, col: '#ff7070', steep: sTxt, dem: dTxt, lip: lTxt, style: st };
+      if (ratio < CONFIG.RATIO_WEAK_MAX) return { tier: 'FAIL', title: 'FAIL — TOO WEAK (AÇIK)', sub: `HOT WATER WITH A RUMOR OF TEA. ${sugarStyle(sugarCubes)}`, col: '#ff7070', steep: sTxt, dem: dTxt, lip: lTxt, style: st };
+      if (ratio > CONFIG.RATIO_ZIFT_MIN) return { tier: 'FAIL', title: 'FAIL — TOO BITTER (ZİFT)', sub: `STRIPS PAINT OFF A FERRY. ${sugarStyle(sugarCubes)}`, col: '#ff7070', steep: sTxt, dem: dTxt, lip: lTxt, style: st };
+
+      const cS = steep >= CONFIG.STEEP_SWEET_MIN && steep <= CONFIG.STEEP_SWEET_MAX;
+      const cD = ratio >= CONFIG.RATIO_SWEET_MIN && ratio <= CONFIG.RATIO_SWEET_MAX;
+      const cL = totalFill >= CONFIG.FILL_SWEET_MIN && totalFill <= CONFIG.FILL_SWEET_MAX;
+      if (cS && cD && cL) {
+        return { tier: 'CRISP', title: 'CRISP — TAVŞAN KANI!', sub: `GLOWING RUBY PERFECTION! ${sugarStyle(sugarCubes)}`, col: '#ffd166', steep: sTxt, dem: dTxt, lip: lTxt, style: st };
+      }
+      const tips = [];
+      if (!cS) tips.push(steep < CONFIG.STEEP_SWEET_MIN ? 'STEEP LONGER' : 'PULL EARLIER');
+      if (!cD) tips.push(ratio < CONFIG.RATIO_SWEET_MIN ? 'MORE DEM' : 'LESS DEM');
+      if (!cL) tips.push(totalFill < CONFIG.FILL_SWEET_MIN ? 'HIGHER FILL' : 'LEAVE LIP');
+      return { tier: 'PASS', title: 'PASS — İDARE EDER', sub: `SOLID CUP (${tips.join(', ')}). ${sugarStyle(sugarCubes)}`, col: '#5ef2b3', steep: sTxt, dem: dTxt, lip: lTxt, style: st };
+    }
+
+    // =========================================================================
+    // Flow Actions
+    // =========================================================================
+    function showBanner(text, col, x, y, dur = 0.72) {
+      banner = { text, col, x, y, timer: dur, max: dur };
+    }
+    function snapPropsHome() {
+      suluk.x = CONFIG.SULUK_REST.x; suluk.y = CONFIG.SULUK_REST.y; suluk.rot = 0;
+      demlik.x = CONFIG.DEMLIK_REST.x; demlik.y = CONFIG.DEMLIK_REST.y; demlik.rot = 0;
+    }
+
+    function resetToIdle() {
+      phase = PHASES.IDLE;
+      holding = false; mustReleaseBeforeHold = false;
+      steep = 0; demPct = 0; waterPct = 0; sugarCubes = 0;
+      scaldType = ''; lastReceipt = null; warningText = '';
+      particles = []; flyingCubes = []; stirTimer = 0; rippleTimer = 0; banner.timer = 0;
+      snapPropsHome(); updateLoopSound(false, 600, 0);
+    }
+
+    function startBrew() {
+      ensureAudio();
+      phase = PHASES.STEEP;
+      steep = 0; demPct = 0; waterPct = 0; sugarCubes = 0;
+      scaldType = ''; lastReceipt = null; warningText = '';
+      particles = []; flyingCubes = []; stirTimer = 0; rippleTimer = 0;
+      snapPropsHome();
+      playTone(320, 0.08, 'triangle', 0.06, 0, 460);
+    }
+
+    function startTransition(next, dur, txt, col, bx, by) {
+      phase = next; transTimer = 0; transDur = dur;
+      holding = false; mustReleaseBeforeHold = true; warningText = '';
+      updateLoopSound(false, 600, 0);
+      showBanner(txt, col, bx, by, dur + 0.16);
+      playTone(460, 0.09, 'sine', 0.05, 0, 580);
+    }
+
+    function triggerScald(type) {
+      scaldType = type; holding = false; mustReleaseBeforeHold = true; screenShake = 0.28;
+      updateLoopSound(false, 600, 0);
+      const sx = ox + (type === 'BOIL' ? suluk.x : CONFIG.GLASS_X);
+      const sy = type === 'BOIL' ? suluk.y - 54 : CONFIG.GLASS_TOP + 8;
+      for (let i = 0; i < 34; i++) {
+        particles.push({
+          x: sx + (Math.random() - 0.5) * 34, y: sy,
+          vx: (Math.random() - 0.5) * 165, vy: -48 - Math.random() * 110,
+          life: 0, maxLife: 0.5 + Math.random() * 0.45,
+          size: 3 + (i % 3), col: type === 'BOIL' ? '#e8f4ff' : (i % 2 === 0 ? '#ff5555' : '#ffb86c'),
+          kind: 'splash',
+        });
+      }
+      finishToReceipt();
+    }
+
+    function finishToReceipt() {
+      phase = PHASES.RECEIPT; holding = false;
+      updateLoopSound(false, 600, 0);
+      lastReceipt = evaluateBrew();
+      if (lastReceipt.tier === 'CRISP') {
+        crispCount += 1;
+        for (let i = 0; i < 28; i++) {
+          particles.push({
+            x: ox + CONFIG.GLASS_X + (Math.random() - 0.5) * 76,
+            y: 170 + (Math.random() - 0.5) * 70,
+            vx: (Math.random() - 0.5) * 44, vy: -26 - Math.random() * 52,
+            life: 0, maxLife: 0.9 + Math.random() * 0.9,
+            size: 2 + (i % 2) * 2, col: i % 2 === 0 ? '#ffd166' : '#ff99c8', kind: 'spark',
+          });
+        }
+      } else if (lastReceipt.tier === 'FAIL') {
+        screenShake = Math.max(screenShake, 0.2);
+      }
+      playOutcomeSfx(lastReceipt.tier);
+    }
+
+    function addSugarCube() {
+      if (phase !== PHASES.SUGAR) return;
+      ensureAudio();
+      sugarCubes += 1;
+      flyingCubes.push({
+        t: 0, dur: 0.46,
+        sx: CONFIG.BOWL_X, sy: CONFIG.BOWL_Y - 26,
+        ex: CONFIG.GLASS_X + (Math.random() - 0.5) * 16, ey: CONFIG.GLASS_BOT - 18,
+      });
+      playTone(880, 0.06, 'sine', 0.04, 0, 1200);
+    }
+
+    function setHoldInput(isDown) {
+      if (isDown) {
+        ensureAudio();
+        if (isTransitioning()) return;
+        if (phase === PHASES.IDLE || phase === PHASES.RECEIPT) { startBrew(); mustReleaseBeforeHold = true; return; }
+        if (phase === PHASES.SUGAR) { finishToReceipt(); mustReleaseBeforeHold = true; return; }
+        if (mustReleaseBeforeHold) return;
+        holding = true; warningText = '';
+      } else {
+        const was = holding;
+        holding = false;
+        if (!isTransitioning()) mustReleaseBeforeHold = false;
+        if (was) {
+          if (phase === PHASES.STEEP) {
+            if (steep < 0.04) { warningText = 'HOLD LONGER TO HEAT KETTLE!'; return; }
+            startTransition(PHASES.TRANS_TO_DEM, CONFIG.TRANS_TO_DEM_DUR, 'STEEP LOCKED!', '#ffd166', CONFIG.STOVE_X, 92);
+          } else if (phase === PHASES.POUR_DEM) {
+            if (demPct < CONFIG.DEM_MIN_ADVANCE) { warningText = 'HOLD TO POUR DEM!'; return; }
+            startTransition(PHASES.TRANS_TO_WATER, CONFIG.TRANS_TO_WATER_DUR, 'DEM SET!', '#ff99c8', CONFIG.GLASS_X, 82);
+          } else if (phase === PHASES.POUR_WATER) {
+            if (waterPct < CONFIG.WATER_MIN_ADVANCE) { warningText = 'HOLD TO POUR WATER!'; return; }
+            startTransition(PHASES.TRANS_TO_SUGAR, CONFIG.TRANS_TO_SUGAR_DUR, 'FILL LOCKED!', '#5ef2b3', CONFIG.GLASS_X, 82);
+          }
+        }
+      }
+    }
+
+    // =========================================================================
+    // Pixel-Art Kitchen Backdrop (Full W x 360 — faithful to pc_wallpaper_istanbul)
+    // =========================================================================
+    function drawKitchenScene() {
+      // Base wall across entire ultrawide viewport
+      px(0, 0, VW, 234, '#18102e');
+      ditherBand(0, 0, VW, 18, '#120a24', '#18102e', 0.45);
+
+      // Subtle dark subway wall tiles on left/right of the window
+      const winL = Math.max(0, ox - 30);
+      const winR = Math.min(VW, ox + 670);
+      for (let y = 16; y < 234; y += 22) {
+        px(0, y, VW, 1, '#22183f');
+        const shift = ((y / 22) & 1) * 18;
+        for (let x = shift; x < VW; x += 36) px(x, y, 1, 22, '#22183f');
+      }
+
+      // Panoramic rain-streaked Neo-Istanbul skyline window
+      const wy = 20, wh = 190;
+      const wx = Math.max(0, ox - 20);
+      const ww = Math.min(VW, ox + 660) - wx;
+
+      // Sky Bayer-dither bands (exact Sakura-Moon vibe!)
+      ditherBand(wx, wy, ww, 42, '#0e0820', '#1a1038', 0.5);
+      ditherBand(wx, wy + 42, ww, 44, '#1a1038', '#2b164d', 0.5);
+      ditherBand(wx, wy + 86, ww, 44, '#2b164d', '#471e5c', 0.5);
+      ditherBand(wx, wy + 130, ww, 34, '#471e5c', '#181030', 0.45);
+
+      // Stars
+      for (const s of STARS) {
+        const sx = (s.rx * VW / 960);
+        const sy = wy + s.ry;
+        if (sx < wx + 2 || sx > wx + ww - 2 || sy > wy + 110) continue;
+        if (Math.sin(animTime * 2.2 + s.twinkle) > -0.55) px(sx, sy, 1, 1, s.c);
+      }
+
+      // Pink Sakura Crescent Moon (pixel stepped)
+      const moonX = ox + 468, moonY = wy + 68;
+      circlePx(moonX, moonY, 34, 'rgba(255,153,200,0.12)');
+      circlePx(moonX, moonY, 26, '#ff99c8');
+      circlePx(moonX + 10, moonY - 5, 22, '#2b164d');
+
+      // Distant Bosphorus skyline towers across FULL window width (supports 21:9!)
+      for (let bx = wx - 8; bx < wx + ww; bx += 28) {
+        const idx = Math.abs(Math.floor(bx / 28));
+        const bh = 30 + ((idx * 37) % 44);
+        const by = wy + 164 - bh;
+        px(bx, by, 24, bh, '#0f0a22');
+        px(bx + 2, by, 20, 2, idx % 3 === 0 ? '#ff3c8c' : '#2a2252');
+        for (let wyi = by + 6; wyi < wy + 158; wyi += 9) {
+          for (let wxi = bx + 4; wxi < bx + 20; wxi += 6) {
+            if (((wxi * 13 + wyi * 7 + idx) % 11) < 3) {
+              px(wxi, wyi, 3, 4, (wxi + idx) % 2 === 0 ? '#45f0ff' : '#ffd166');
+            }
+          }
+        }
+      }
+
+      // Iconic Galata Tower centered-left in the window
+      const gtX = ox + 266;
+      px(gtX, wy + 82, 24, 82, '#140c29');
+      px(gtX + 2, wy + 82, 2, 82, '#2d1c4f');
+      // Conical roof stepped pixel triangle
+      for (let i = 0; i < 24; i++) {
+        const rw = Math.max(2, Math.floor((i / 24) * 28));
+        px(gtX + 12 - rw / 2, wy + 58 + i, rw, 1, '#120a24');
+      }
+      px(gtX + 11, wy + 46, 2, 12, '#ffd166');
+      px(gtX + 11, wy + 44, 2, 2, Math.sin(animTime * 4) > 0 ? '#ff3c8c' : '#45f0ff');
+      // Glowing arched windows
+      for (let ry = 0; ry < 4; ry++) {
+        px(gtX + 6, wy + 94 + ry * 14, 3, 6, '#ffd166');
+        px(gtX + 15, wy + 94 + ry * 14, 3, 6, '#ffd166');
+      }
+
+      // Bosphorus Bridge (left side)
+      const brL = ox + 46, brR = ox + 252, brDeck = wy + 132;
+      px(brL, brDeck, brR - brL, 3, '#45f0ff');
+      px(ox + 92, wy + 72, 4, 92, '#ff99c8');
+      px(ox + 206, wy + 72, 4, 92, '#ff99c8');
+      px(ox + 91, wy + 84, 6, 2, '#ffd166');
+      px(ox + 205, wy + 84, 6, 2, '#ffd166');
+      for (let xx = ox + 96; xx < ox + 206; xx += 4) {
+        const t = (xx - (ox + 96)) / 110;
+        const cy = Math.floor(wy + 74 + 48 * (1 - Math.pow(2 * t - 1, 2)));
+        px(xx, cy, 2, 2, '#ff99c8');
+        if (xx % 8 === 0) px(xx, cy + 2, 1, brDeck - cy - 2, 'rgba(255,153,200,0.28)');
+      }
+
+      // Bosphorus water with animated neon reflections
+      px(wx, wy + 164, ww, 26, '#090617');
+      for (const wl of WATER_LINES) {
+        const xw = wx + ((wl.rx + animTime * wl.spd) % Math.max(100, ww));
+        px(xw, wy + wl.ry, wl.w, 1, wl.c);
+      }
+
+      // Diagonal pixel rain streaks across the windowpane
+      for (const r of RAIN) {
+        const rx = wx + ((r.x + animTime * 28) % Math.max(100, ww));
+        const ry = wy + ((r.y + animTime * r.spd) % wh);
+        linePx(rx, ry, rx - 3, Math.min(wy + wh - 2, ry + r.len), 'rgba(130, 225, 255, 0.28)', 1);
+      }
+
+      // Window frame mullions & sill (keeps everything grounded!)
+      px(wx, wy - 4, ww, 5, '#0c0818');
+      px(wx, wy - 3, ww, 3, '#2d1c4f');
+      px(wx, wy + wh, ww, 6, '#0c0818');
+      px(wx, wy + wh + 1, ww, 4, '#3d2866');
+      // Subtle vertical mullions
+      for (const mx of [ox + 212, ox + 428]) {
+        if (mx > wx + 12 && mx < wx + ww - 12) px(mx, wy, 4, wh, '#1d1336');
+      }
+
+      // Fairy string lights draped along top of window
+      for (let i = 0; i < 16; i++) {
+        const fx = wx + 18 + i * (ww / 16);
+        const fy = wy + 10 + Math.floor(Math.sin(i * 0.9 + animTime * 1.1) * 2) + ((i % 2) * 3);
+        px(fx, fy, 4, 4, i % 3 === 0 ? '#ffd166' : (i % 3 === 1 ? '#ff99c8' : '#45f0ff'));
+        px(fx - 1, fy - 1, 6, 6, i % 3 === 0 ? 'rgba(255,209,102,0.18)' : 'rgba(69,240,255,0.15)');
+      }
+
+      // Ultrawide Side Wings! (Visible on 21:9 860x360 = 110px per side!)
+      if (ox >= 48) {
+        // Left wing: Wooden shelf with red/gold RİZE ÇAY tin, mugs & hanging monstera
+        const lw = ox - 18;
+        px(0, 0, ox - 16, 234, '#1b1133');
+        px(ox - 20, 0, 4, 234, '#0c0818');
+        // Shelf
+        px(12, 118, Math.max(40, lw - 16), 7, '#0c0818');
+        px(13, 119, Math.max(38, lw - 18), 4, '#6b4938');
+        // RİZE ÇAY tin
+        if (lw >= 52) {
+          px(20, 86, 26, 32, '#0c0818');
+          px(21, 87, 24, 30, '#b82538');
+          px(21, 96, 24, 10, '#ffd166');
+          drawText('CAY', 33, 98, '#0c0818', 1, 'center', null);
+          // Ceramic mugs
+          px(52, 98, 16, 20, '#0c0818');
+          px(53, 99, 14, 18, '#45f0ff');
+          px(67, 103, 5, 10, '#45f0ff');
+        }
+        // Hanging pixel plant
+        px(Math.floor(lw / 2), 0, 2, 34, '#3b2b61');
+        px(Math.floor(lw / 2) - 10, 34, 22, 14, '#6b4938');
+        circlePx(Math.floor(lw / 2) - 6, 48, 8, '#2d7a5e');
+        circlePx(Math.floor(lw / 2) + 8, 50, 9, '#3ca37c');
+        circlePx(Math.floor(lw / 2), 56, 7, '#5ef2b3');
+
+        // Right wing: Cozy neon "ÇAY" sign + hanging towel
+        const rx = ox + 656;
+        px(rx, 0, VW - rx, 234, '#1b1133');
+        px(rx, 0, 4, 234, '#0c0818');
+        if (VW - rx >= 72) {
+          const sx = rx + Math.floor((VW - rx - 62) / 2);
+          pixelPanel(sx, 54, 62, 32, '#120824', '#ff3c8c', 'rgba(255,60,140,0.4)');
+          drawText('ÇAY', sx + 31, 61, Math.sin(animTime * 3) > -0.8 ? '#ff99c8' : '#ffd166', 2, 'center', '#3b0b28');
+          // Hanging striped kitchen towel
+          px(sx + 18, 128, 28, 4, '#6b4938');
+          px(sx + 20, 132, 24, 52, '#0c0818');
+          px(sx + 21, 133, 22, 50, '#ebe2ff');
+          px(sx + 21, 142, 22, 6, '#e03e52');
+          px(sx + 21, 156, 22, 4, '#45f0ff');
+          px(sx + 21, 170, 22, 6, '#e03e52');
+        }
+      }
+
+      // Continuous full-width dark wood countertop (y: 234..304)
+      px(0, CONFIG.COUNTER_Y - 12, VW, 12, '#2d1c4f');
+      px(0, CONFIG.COUNTER_Y - 14, VW, 2, '#0c0818');
+      px(0, CONFIG.COUNTER_Y, VW, 70, '#3a261f');
+      px(0, CONFIG.COUNTER_Y, VW, 3, '#6b4938');
+      px(0, CONFIG.COUNTER_Y + 3, VW, 2, '#ff3c8c');
+      // Subtle pixel wood plank seams across full width
+      px(0, CONFIG.COUNTER_Y + 24, VW, 2, '#261814');
+      px(0, CONFIG.COUNTER_Y + 50, VW, 2, '#261814');
+      for (let px_x = 0; px_x < VW; px_x += 92) {
+        px(px_x, CONFIG.COUNTER_Y + 5, 2, 19, '#2b1b16');
+        px(px_x + 44, CONFIG.COUNTER_Y + 26, 2, 24, '#2b1b16');
+      }
+
+      // Trivet pad for demlik during POUR_WATER
+      const tx = ox + CONFIG.DEMLIK_TRIVET.x;
+      px(tx - 34, CONFIG.COUNTER_Y - 8, 68, 10, '#0c0818');
+      px(tx - 32, CONFIG.COUNTER_Y - 6, 64, 6, '#4c326e');
+      px(tx - 30, CONFIG.COUNTER_Y - 5, 60, 2, '#ff99c8');
+    }
+
+    function drawHeatGauge() {
+      const gx = ox + 36, gy = 70, gw = 20, gh = 138;
+      pixelPanel(gx - 4, gy - 4, gw + 8, gh + 8, '#100921', '#6b46a3');
+
+      const ySweetTop = gy + Math.floor(gh * (1 - CONFIG.STEEP_SWEET_MAX));
+      const ySweetBot = gy + Math.floor(gh * (1 - CONFIG.STEEP_SWEET_MIN));
+      px(gx, ySweetTop, gw, ySweetBot - ySweetTop, 'rgba(255,209,102,0.34)');
+      px(gx, gy, gw, ySweetTop - gy, 'rgba(255,77,109,0.30)');
+
+      const fillH = Math.floor(Math.min(1, steep) * gh);
+      const fillCol = steep >= 0.90 ? '#ff4d6d' : (steep >= CONFIG.STEEP_SWEET_MIN ? '#ffd166' : '#45f0ff');
+      px(gx + 1, gy + gh - fillH, gw - 2, fillH, fillCol);
+      px(gx + 2, gy + gh - fillH, 3, fillH, 'rgba(255,255,255,0.35)');
+
+      // Pixel-art billowing steam fog hides top 34% when enabled
+      if (steamFog) {
+        const fogH = Math.floor(gh * (1 - CONFIG.STEAM_FOG_START));
+        for (let i = 0; i < 6; i++) {
+          const cx = gx + gw / 2 + Math.floor(Math.sin(animTime * 2.2 + i * 1.4) * 10);
+          const cy = gy + Math.floor((i / 5) * fogH) + Math.floor(Math.cos(animTime * 1.7 + i) * 3);
+          circlePx(cx, cy, 13, '#d7cbf2');
+          circlePx(cx - 2, cy - 2, 10, '#f0eaff');
+        }
+        drawText('FOG', gx + gw / 2, gy + Math.floor(fogH * 0.48), '#3b2861', 1, 'center', null);
+      }
+
+      drawText('HEAT', gx + gw / 2, gy + gh + 10, '#ffd166', 1, 'center');
+    }
+
+    function drawStove() {
+      const sx = ox + CONFIG.STOVE_X;
+      px(sx - 56, CONFIG.COUNTER_Y - 12, 112, 16, '#0c0818');
+      px(sx - 54, CONFIG.COUNTER_Y - 10, 108, 12, '#2a2042');
+      px(sx - 48, CONFIG.COUNTER_Y - 12, 96, 4, '#5a4980');
+      // Burner knob
+      px(sx + 38, CONFIG.COUNTER_Y - 5, 8, 5, '#ff3c8c');
+
+      const heating = phase === PHASES.STEEP && holding;
+      if (heating || steep > 0.08) {
+        const gCol = steep >= 0.88 ? '#ff4d6d' : (steep >= 0.62 ? '#ff9f43' : '#45f0ff');
+        px(sx - 38, CONFIG.COUNTER_Y - 17, 76, 6, heating ? gCol : 'rgba(69,240,255,0.22)');
+        if (heating) {
+          for (let i = 0; i < 8; i++) {
+            const fx = sx - 36 + i * 10;
+            const fh = 5 + Math.floor((Math.sin(animTime * 22 + i * 1.4) + 1) * 4);
+            px(fx, CONFIG.COUNTER_Y - 12 - fh, 6, fh, i % 2 === 0 ? '#45f0ff' : (steep > 0.7 ? '#ffd166' : '#9cf8ff'));
+          }
+        }
+      }
+      if (phase === PHASES.RECEIPT && scaldType === 'BOIL') {
+        px(sx - 68, CONFIG.COUNTER_Y + 4, 136, 12, 'rgba(180,225,255,0.42)');
+      }
+    }
+
+    function drawSuluk() {
+      let wx = 0, wy = 0;
+      if (phase === PHASES.STEEP && steep >= 0.90) {
+        wx = Math.round(Math.sin(animTime * 55) * 3); wy = Math.round(Math.cos(animTime * 48) * 2);
+      } else if (phase === PHASES.STEEP && steep >= CONFIG.STEEP_SWEET_MIN) {
+        wx = Math.round(Math.sin(animTime * 34) * 2); wy = Math.round(Math.cos(animTime * 30) * 1);
+      }
+      ctx.save();
+      ctx.translate(Math.floor(ox + suluk.x + wx), Math.floor(suluk.y + wy));
+      ctx.rotate(suluk.rot);
+
+      // Left handle
+      px(-50, -48, 22, 7, '#0c0818'); px(-48, -46, 18, 3, '#ff99c8');
+      px(-50, -48, 7, 32, '#0c0818'); px(-48, -46, 3, 28, '#ff99c8');
+      px(-50, -21, 22, 7, '#0c0818'); px(-48, -19, 18, 3, '#ff99c8');
+
+      // Right spout pointing toward glass
+      linePx(26, -20, 50, -44, '#0c0818', 11);
+      linePx(26, -20, 50, -44, '#c0b2de', 7);
+      linePx(28, -22, 48, -42, '#ebe2ff', 2);
+
+      // Stepped pixel silver-lavender kettle body
+      px(-38, -56, 76, 56, '#0c0818');
+      px(-36, -54, 72, 52, '#b5a6d9');
+      px(-36, -54, 22, 52, '#d8cdf2');
+      px(-30, -48, 8, 36, '#fff8ff');
+      px(18, -54, 18, 52, '#7d6ca8');
+      px(-36, -54, 72, 4, '#ebe2ff');
+      if (steep > 0.2 && Math.abs(suluk.x - CONFIG.STOVE_X) < 30) {
+        px(-34, -8, 68, 5, steep >= 0.90 ? '#ff4d6d' : (steep >= 0.72 ? '#ffd166' : '#45f0ff'));
+      }
+      ctx.restore();
+    }
+
+    function drawDemlik() {
+      let wx = 0, wy = 0, lidBounce = 0;
+      const onStove = Math.abs(demlik.x - CONFIG.STOVE_X) < 30 && Math.abs(demlik.y - CONFIG.DEMLIK_REST.y) < 10;
+      if (phase === PHASES.STEEP && onStove) {
+        if (steep >= 0.90) { wx = Math.round(Math.sin(animTime * 55) * 3); wy = Math.round(Math.cos(animTime * 48) * 2); lidBounce = Math.floor(Math.abs(Math.sin(animTime * 38)) * 6); }
+        else if (steep >= CONFIG.STEEP_SWEET_MIN) { wx = Math.round(Math.sin(animTime * 34) * 2); wy = Math.round(Math.cos(animTime * 30) * 1); lidBounce = Math.floor(Math.abs(Math.sin(animTime * 18)) * 3); }
+      }
+      ctx.save();
+      ctx.translate(Math.floor(ox + demlik.x + wx), Math.floor(demlik.y + wy));
+      ctx.rotate(demlik.rot);
+
+      // Left handle
+      px(-40, -40, 18, 6, '#0c0818'); px(-38, -38, 14, 2, '#ffd166');
+      px(-40, -40, 6, 28, '#0c0818'); px(-38, -38, 2, 24, '#ffd166');
+      px(-40, -16, 18, 6, '#0c0818'); px(-38, -14, 14, 2, '#ffd166');
+
+      // Right spout pointing toward glass
+      linePx(20, -18, 42, -38, '#0c0818', 9);
+      linePx(20, -18, 42, -38, '#d93855', 5);
+      linePx(22, -20, 40, -36, '#ff809a', 2);
+
+      // Stepped pixel ruby-enamel body
+      px(-28, -46, 56, 46, '#0c0818');
+      px(-26, -44, 52, 42, '#c93452');
+      px(-26, -44, 16, 42, '#ff5c8a');
+      px(-21, -38, 6, 22, '#ffd4e0');
+      px(12, -44, 14, 42, '#821c33');
+
+      // Lid & Knob
+      px(-20, -52 - lidBounce, 40, 8, '#0c0818');
+      px(-18, -50 - lidBounce, 36, 4, '#ffd166');
+      px(-8, -60 - lidBounce, 16, 9, '#0c0818');
+      px(-6, -58 - lidBounce, 12, 5, '#ff3c8c');
+      ctx.restore();
+    }
+
+    function getSpoutTip(prop, localX, localY) {
+      const c = Math.cos(prop.rot), s = Math.sin(prop.rot);
+      return { x: ox + prop.x + localX * c - localY * s, y: prop.y + localX * s + localY * c };
+    }
+
+    function drawPourStream() {
+      if (!holding || (phase !== PHASES.POUR_DEM && phase !== PHASES.POUR_WATER)) return;
+      const isDem = phase === PHASES.POUR_DEM;
+      const tip = isDem ? getSpoutTip(demlik, 42, -38) : getSpoutTip(suluk, 50, -44);
+      const h = CONFIG.GLASS_BOT - CONFIG.GLASS_TOP;
+      const liqTop = CONFIG.GLASS_BOT - Math.min(1, demPct + waterPct) * h;
+      const gx = ox + CONFIG.GLASS_X;
+      const w = Math.floor(Math.sin(animTime * 28) * 1.5);
+      linePx(tip.x, tip.y, gx + w, Math.max(tip.y + 6, liqTop), isDem ? '#c92a22' : '#c7eaff', isDem ? 5 : 4);
+      linePx(tip.x, tip.y, gx + w, Math.max(tip.y + 6, liqTop), isDem ? '#ff6454' : '#f2fbff', 2);
+    }
+
+    // Half-widths of the pixel tulip glass row-by-row (0 = top rim, 1 = base)
+    function glassHalfWidthAt(t) {
+      if (t < 0.25) return Math.round(lerp(28, 22, t / 0.25));
+      if (t < 0.48) return Math.round(lerp(22, 16, (t - 0.25) / 0.23));
+      if (t < 0.78) return Math.round(lerp(16, 29, (t - 0.48) / 0.30));
+      return Math.round(lerp(29, 23, (t - 0.78) / 0.22));
+    }
+
+    function drawTulipGlass() {
+      const cx = ox + CONFIG.GLASS_X;
+      const topY = CONFIG.GLASS_TOP;
+      const botY = CONFIG.GLASS_BOT;
+      const h = botY - topY;
+
+      // Iconic Turkish saucer (red-and-cream pixel layers)
+      px(cx - 46, botY - 2, 92, 10, '#0c0818');
+      px(cx - 44, botY, 88, 6, '#f5ebff');
+      px(cx - 38, botY + 1, 76, 3, '#e03e52');
+      px(cx - 30, botY + 2, 60, 2, '#f5ebff');
+
+      if (phase === PHASES.RECEIPT && scaldType === 'OVERFLOW') {
+        px(cx - 64, CONFIG.COUNTER_Y + 4, 128, 12, 'rgba(205,45,35,0.58)');
+      }
+
+      const totalFill = Math.min(1, demPct + waterPct);
+      const ratio = totalFill > 0 ? demPct / totalFill : 0;
+      const [liqDark, liqHi] = teaHex(ratio, phase === PHASES.POUR_DEM || phase === PHASES.TRANS_TO_WATER);
+      const fillRows = Math.floor(totalFill * h);
+
+      // Scanline-draw crisp pixel tulip glass + liquid inside!
+      for (let ry = 0; ry <= h; ry++) {
+        const y = topY + ry;
+        const hw = glassHalfWidthAt(ry / h);
+        // Dark chunky pixel border
+        px(cx - hw - 2, y, 2, 1, '#0c0818');
+        px(cx + hw, y, 2, 1, '#0c0818');
+        // Glass inner rim
+        px(cx - hw, y, 2, 1, '#e8dfff');
+        px(cx + hw - 2, y, 2, 1, '#b8a8de');
+        // Translucent empty glass interior
+        px(cx - hw + 2, y, hw * 2 - 4, 1, 'rgba(210, 200, 240, 0.14)');
+
+        // Liquid fill row
+        if (ry >= h - fillRows) {
+          const isTopMeniscus = ry <= h - fillRows + 2;
+          px(cx - hw + 2, y, hw * 2 - 4, 1, isTopMeniscus ? liqHi : liqDark);
+          if (!isTopMeniscus && hw > 8) {
+            px(cx - hw + 5, y, 6, 1, liqHi); // Ruby backlight streak!
+          }
+        }
+        // Glass specular vertical pixel glint
+        if (ry > 8 && ry < h - 8) px(cx - hw + 4, y, 2, 1, 'rgba(255,255,255,0.48)');
+      }
+      // Top & bottom glass rims
+      const topHw = glassHalfWidthAt(0), botHw = glassHalfWidthAt(1);
+      px(cx - topHw - 1, topY - 2, topHw * 2 + 2, 2, '#0c0818');
+      px(cx - topHw, topY, topHw * 2, 2, '#f5ebff');
+      px(cx - botHw - 1, botY, botHw * 2 + 2, 2, '#0c0818');
+
+      // Settled sugar cubes inside glass bottom
+      for (let i = 0; i < Math.min(sugarCubes, 4); i++) {
+        px(cx - 12 + i * 7, botY - 8, 6, 6, '#fff9f0');
+        px(cx - 11 + i * 7, botY - 7, 4, 4, 'rgba(255,235,215,0.7)');
+      }
+
+      if (rippleTimer > 0) {
+        const yRip = botY - fillRows + 2;
+        px(cx - 14, yRip, 28, 2, 'rgba(255,255,255,0.75)');
+      }
+
+      // Contextual pour guide brackets
+      if (phase === PHASES.POUR_DEM || phase === PHASES.TRANS_TO_DEM) {
+        const yT = botY - Math.floor(CONFIG.DEM_GUIDE_MAX * h);
+        const yB = botY - Math.floor(CONFIG.DEM_GUIDE_MIN * h);
+        px(cx + 34, yT, 6, yB - yT, 'rgba(255,112,112,0.35)');
+        px(cx + 34, yT, 6, 2, '#ff99c8');
+        px(cx + 34, yB - 2, 6, 2, '#ff99c8');
+        drawText('DEM', cx + 44, Math.floor((yT + yB) / 2 - 3), '#ff99c8', 1);
+      } else if (phase === PHASES.POUR_WATER || phase === PHASES.TRANS_TO_WATER) {
+        const yT = botY - Math.floor(CONFIG.FILL_SWEET_MAX * h);
+        const yB = botY - Math.floor(CONFIG.FILL_SWEET_MIN * h);
+        px(cx + 34, yT, 6, yB - yT, 'rgba(94,242,179,0.42)');
+        px(cx + 34, yT, 6, 2, '#5ef2b3');
+        px(cx + 34, yB - 2, 6, 2, '#5ef2b3');
+        drawText('LIP', cx + 44, Math.floor((yT + yB) / 2 - 3), '#5ef2b3', 1);
+      }
+
+      // Crisp pixel halo
+      if (phase === PHASES.RECEIPT && lastReceipt && lastReceipt.tier === 'CRISP') {
+        const pulse = Math.sin(animTime * 6) > 0;
+        px(cx - 42, topY - 8, 84, 2, pulse ? '#ffd166' : '#ff99c8');
+        px(cx - 42, botY + 12, 84, 2, pulse ? '#ffd166' : '#ff99c8');
+      }
+    }
+
+    function drawSugarStation() {
+      const bx = ox + CONFIG.BOWL_X, by = CONFIG.BOWL_Y;
+      if (phase === PHASES.SUGAR) {
+        const on = Math.sin(animTime * 7) > 0;
+        px(bx - 30, by - 38, 60, 2, on ? '#ff99c8' : '#ffd166');
+        drawText('[E] +CUBE', bx, by - 50, on ? '#ffd166' : '#ff99c8', 1, 'center');
+      }
+      // Sugar bowl
+      px(bx - 24, by - 22, 48, 22, '#0c0818');
+      px(bx - 22, by - 20, 44, 18, '#ebe2ff');
+      px(bx - 22, by - 12, 44, 4, '#ff3c8c');
+      // Pyramid of crisp pixel sugar cubes
+      for (const [dx, dy] of [[-13, -30], [-1, -30], [11, -30], [-7, -39], [5, -39]]) {
+        px(bx + dx - 1, by + dy - 1, 10, 10, '#0c0818');
+        px(bx + dx, by + dy, 8, 8, '#fff9f0');
+        px(bx + dx + 5, by + dy + 5, 3, 3, '#d7cce8');
+      }
+      // Silver spoon (resting beside bowl or hopped over to stir glass!)
+      if (stirTimer <= 0) {
+        linePx(bx + 32, by + 2, bx + 42, by - 38, '#0c0818', 6);
+        linePx(bx + 32, by + 2, bx + 42, by - 38, '#e8e2fa', 3);
+      } else {
+        const gx = ox + CONFIG.GLASS_X;
+        const off = Math.round(Math.sin(animTime * 22) * 8);
+        linePx(gx + off, CONFIG.GLASS_BOT - 18, gx + 10 + Math.floor(off / 2), CONFIG.GLASS_TOP - 22, '#0c0818', 6);
+        linePx(gx + off, CONFIG.GLASS_BOT - 18, gx + 10 + Math.floor(off / 2), CONFIG.GLASS_TOP - 22, '#e8e2fa', 3);
+      }
+      drawText(sugarCubes === 0 ? 'SUGAR' : `CUBES:${sugarCubes}`, bx, CONFIG.COUNTER_Y + 12, phase === PHASES.SUGAR ? '#ffd166' : '#c9bae6', 1, 'center');
+    }
+
+    function drawBanner() {
+      if (banner.timer <= 0) return;
+      const bx = ox + banner.x;
+      const bw = Math.max(96, measureText(banner.text, 1) + 16);
+      pixelPanel(bx - bw / 2, banner.y - 10, bw, 18, '#0f0a20', banner.col);
+      drawText(banner.text, bx, banner.y - 4, banner.col, 1, 'center');
+    }
+
+    function drawBottomHud() {
+      hitButtons = [];
+      const hx = ox + 12, hy = 290, hw = 616, hh = 60;
+      const bCol = phase === PHASES.RECEIPT && lastReceipt ? lastReceipt.col : '#ff3c8c';
+      pixelPanel(hx, hy, hw, hh, '#140c29', bCol);
+
+      let badge = 'IDLE', title = 'BREW LATE-NIGHT ÇAY', sub = 'EVERYTHING STAYS ON THE COUNTER. STEEP, POUR, SUGAR.', chips = '';
+      let mainLbl = 'START [SPACE]', mainCol = '#5ef2b3';
+      let showCube = false, showEsc = phase !== PHASES.IDLE && phase !== PHASES.RECEIPT;
+
+      if (phase === PHASES.STEEP) {
+        badge = '1/3 STEEP'; title = holding ? 'HEATING ÇAYDANLIK...' : 'HOLD TO STEEP KETTLE';
+        sub = warningText || (steamFog ? 'STEAM HIDES TOP METER — WATCH KETTLE RATTLE!' : 'RELEASE IN AMBER BAND (100% = SCALD).');
+        const hTxt = (steep < CONFIG.STEAM_FOG_START || !steamFog) ? `${Math.round(steep * 100)}%` : (steep >= 0.90 ? 'HOT!' : 'FOG');
+        chips = `HEAT:${hTxt}`;
+        mainLbl = holding ? 'RELEASE!' : 'HOLD [SPACE]'; mainCol = holding ? '#ffd166' : '#ff99c8';
+      } else if (phase === PHASES.TRANS_TO_DEM) {
+        badge = 'GLIDING'; title = 'MOVING DEMLİK TO GLASS...'; sub = 'STEEP LOCKED! WATCH THE TOP POT GLIDE.';
+        chips = `STEEP:${Math.round(steep * 100)}%`; mainLbl = 'LIFTING...'; mainCol = '#4c3680';
+      } else if (phase === PHASES.POUR_DEM) {
+        badge = '2/3 DEM'; title = 'POUR TOP POT (DEM)';
+        sub = warningText || 'FILL DARK CONCENTRATE TO GLASS WAIST (34-46%).';
+        chips = `STEEP:${Math.round(steep * 100)}%  DEM:${Math.round(demPct * 100)}%`;
+        mainLbl = holding ? 'RELEASE!' : 'HOLD [SPACE]'; mainCol = holding ? '#ff7070' : '#ff99c8';
+      } else if (phase === PHASES.TRANS_TO_WATER) {
+        badge = 'SWAPPING'; title = 'RESTING DEMLİK · LIFTING KETTLE...'; sub = 'BOTH POTS STAY ON SCREEN.';
+        chips = `DEM:${Math.round(demPct * 100)}%`; mainLbl = 'SWAPPING...'; mainCol = '#4c3680';
+      } else if (phase === PHASES.POUR_WATER) {
+        const tot = demPct + waterPct;
+        const r = tot > 0 ? demPct / tot : 1;
+        badge = '2/3 WATER'; title = 'TOP WITH HOT WATER';
+        sub = warningText || 'AIM FOR RUBY TAVŞAN KANI AT DUDAK PAYI (82-94%).';
+        chips = `FILL:${Math.round(tot * 100)}%  DEM:${Math.round(r * 100)}%`;
+        mainLbl = holding ? 'RELEASE!' : 'HOLD [SPACE]'; mainCol = holding ? '#ffd166' : '#45f0ff';
+      } else if (phase === PHASES.TRANS_TO_SUGAR) {
+        badge = 'SETTLING'; title = 'REASSEMBLING ÇAYDANLIK...'; sub = 'SUGAR BOWL READY ON THE RIGHT!';
+        chips = `FILL:${Math.round((demPct + waterPct) * 100)}%`; mainLbl = 'SETTLING...'; mainCol = '#4c3680';
+      } else if (phase === PHASES.SUGAR) {
+        badge = '3/3 SUGAR'; title = 'KAÇ ŞEKER? (OPTIONAL)';
+        sub = sugarCubes === 0 ? "ŞEKERSİZ (DİLAY WAY) OR [E] TO ADD CUBES." : `${sugarCubes} CUBE${sugarCubes === 1 ? '' : 'S'} — ${sugarStyle(sugarCubes)}`;
+        chips = `CUBES:${sugarCubes}`; mainLbl = sugarCubes === 0 ? 'DRINK [SPACE]' : 'DRINK [SPACE]'; mainCol = '#5ef2b3'; showCube = true;
+      } else if (phase === PHASES.RECEIPT && lastReceipt) {
+        badge = lastReceipt.tier; title = lastReceipt.title; sub = lastReceipt.sub;
+        chips = `STEEP:${lastReceipt.steep}  DEM:${lastReceipt.dem}  LIP:${lastReceipt.lip}  CRISP:${crispCount}`;
+        mainLbl = 'BREW AGAIN [SPACE]'; mainCol = lastReceipt.tier === 'CRISP' ? '#ffd166' : '#5ef2b3';
+      }
+
+      // Badge & Title
+      pixelPanel(hx + 8, hy + 8, 76, 16, '#281a4a', bCol);
+      drawText(badge, hx + 46, hy + 13, '#ffd166', 1, 'center');
+      drawText(title, hx + 92, hy + 11, bCol === '#ff3c8c' ? '#ffd166' : bCol, 1, 'left');
+      drawText(sub, hx + 10, hy + 30, '#d8cdf2', 1, 'left');
+      if (chips) drawText(chips, hx + 10, hy + 44, '#45f0ff', 1, 'left');
+
+      // Interactive pixel buttons (right side of bottom HUD)
+      const mbW = 128, mbH = 26, mbX = hx + hw - mbW - 10, mbY = hy + 17;
+      const mHov = hoveredBtnId === 'primary';
+      pixelPanel(mbX, mbY, mbW, mbH, mHov ? '#fff4fc' : mainCol, '#0c0818', 'rgba(255,255,255,0.4)');
+      drawText(mainLbl, mbX + mbW / 2, mbY + 10, '#0c0818', 1, 'center', null);
+      hitButtons.push({ id: 'primary', x: mbX, y: mbY, w: mbW, h: mbH, hold: true });
+
+      if (showCube) {
+        const cbW = 86, cbX = mbX - cbW - 6;
+        pixelPanel(cbX, mbY, cbW, mbH, hoveredBtnId === 'cube' ? '#ff99c8' : '#281a4a', '#ff99c8');
+        drawText('+CUBE [E]', cbX + cbW / 2, mbY + 10, hoveredBtnId === 'cube' ? '#0c0818' : '#fff4fc', 1, 'center', null);
+        hitButtons.push({ id: 'cube', x: cbX, y: mbY, w: cbW, h: mbH, click: addSugarCube });
+      }
+      if (showEsc) {
+        const ebW = 46, ebX = (showCube ? mbX - 92 : mbX) - ebW - 6;
+        pixelPanel(ebX, mbY, ebW, mbH, hoveredBtnId === 'esc' ? '#ff4d6d' : '#1b1133', '#6b46a3');
+        drawText('ESC', ebX + ebW / 2, mbY + 10, '#e8dfff', 1, 'center', null);
+        hitButtons.push({ id: 'esc', x: ebX, y: mbY, w: ebW, h: mbH, click: resetToIdle });
+      }
+
+      // Click sugar bowl directly on counter too!
+      if (phase === PHASES.SUGAR) {
+        hitButtons.push({ id: 'bowl', x: ox + CONFIG.BOWL_X - 28, y: CONFIG.BOWL_Y - 46, w: 56, h: 52, click: addSugarCube });
+      }
+    }
+
+    function updateAndDrawFx(dt) {
+      if (banner.timer > 0) { banner.timer = Math.max(0, banner.timer - dt); banner.y -= dt * 10; }
+      if (screenShake > 0) screenShake = Math.max(0, screenShake - dt);
+
+      if ((phase === PHASES.STEEP || phase === PHASES.TRANS_TO_DEM) && steep > 0.16 && Math.random() < steep * 0.45) {
+        particles.push({
+          x: ox + demlik.x + 36, y: demlik.y - 42,
+          vx: (Math.random() - 0.5) * 14, vy: -22 - Math.random() * steep * 42,
+          life: 0, maxLife: 0.65 + Math.random() * 0.5, size: 5 + Math.floor(steep * 5),
+          col: 'rgba(235,226,255,0.45)', kind: 'steam',
+        });
+      }
+      if ((demPct + waterPct > 0.2) && !scaldType && Math.random() < 0.09) {
+        particles.push({
+          x: ox + CONFIG.GLASS_X + (Math.random() - 0.5) * 24, y: CONFIG.GLASS_TOP - 4,
+          vx: (Math.random() - 0.5) * 10, vy: -18 - Math.random() * 14,
+          life: 0, maxLife: 0.8 + Math.random() * 0.5, size: 4, col: 'rgba(235,226,255,0.36)', kind: 'steam',
+        });
+      }
+
+      for (let i = flyingCubes.length - 1; i >= 0; i--) {
+        const c = flyingCubes[i]; c.t += dt;
+        const p = clamp01(c.t / c.dur);
+        const cx = ox + lerp(c.sx, c.ex, p);
+        const cy = lerp(c.sy, c.ey, p) - Math.sin(p * Math.PI) * 78;
+        px(cx - 5, cy - 5, 10, 10, '#0c0818'); px(cx - 4, cy - 4, 8, 8, '#fff9f0');
+        if (p >= 1) {
+          flyingCubes.splice(i, 1);
+          rippleTimer = 1.0; stirTimer = 0.85; playCubePlink();
+          const [sc] = teaHex(demPct / Math.max(0.01, demPct + waterPct));
+          for (let j = 0; j < 8; j++) {
+            particles.push({
+              x: ox + c.ex, y: CONFIG.GLASS_BOT - Math.min(1, demPct + waterPct) * (CONFIG.GLASS_BOT - CONFIG.GLASS_TOP),
+              vx: (Math.random() - 0.5) * 60, vy: -32 - Math.random() * 44,
+              life: 0, maxLife: 0.35, size: 3, col: sc, kind: 'splash',
+            });
+          }
+        }
+      }
+
+      if (rippleTimer > 0) rippleTimer = Math.max(0, rippleTimer - dt * 1.6);
+      if (stirTimer > 0) stirTimer = Math.max(0, stirTimer - dt);
+
+      for (let i = particles.length - 1; i >= 0; i--) {
+        const p = particles[i]; p.life += dt;
+        if (p.life >= p.maxLife) { particles.splice(i, 1); continue; }
+        if (p.kind === 'splash') p.vy += 260 * dt;
+        p.x += p.vx * dt; p.y += p.vy * dt;
+        ctx.globalAlpha = Math.max(0, 1 - p.life / p.maxLife);
+        px(p.x, p.y, p.size, p.size, p.col);
+        ctx.globalAlpha = 1;
+      }
+    }
+
+    // =========================================================================
+    // Main Frame Loop
+    // =========================================================================
+    function tick(now) {
+      const dt = Math.min(0.05, (now - lastFrameTime) / 1000);
+      lastFrameTime = now;
+      animTime += dt;
+
+      if (phase === PHASES.TRANS_TO_DEM) {
+        transTimer += dt;
+        const e = smoothstep(transTimer / transDur);
+        demlik.x = lerp(CONFIG.DEMLIK_REST.x, CONFIG.DEMLIK_POUR.x, e);
+        demlik.y = lerp(CONFIG.DEMLIK_REST.y, CONFIG.DEMLIK_POUR.y, e) - Math.sin(e * Math.PI) * 26;
+        demlik.rot = lerp(0, 0.22, e);
+        if (transTimer >= transDur) {
+          phase = PHASES.POUR_DEM;
+          if (!spaceHeld && !pointerHeld) mustReleaseBeforeHold = false;
+        }
+      } else if (phase === PHASES.TRANS_TO_WATER) {
+        transTimer += dt;
+        const e = smoothstep(transTimer / transDur);
+        demlik.x = lerp(CONFIG.DEMLIK_POUR.x, CONFIG.DEMLIK_TRIVET.x, e);
+        demlik.y = lerp(CONFIG.DEMLIK_POUR.y, CONFIG.DEMLIK_TRIVET.y, e) - Math.sin(e * Math.PI) * 18;
+        demlik.rot = lerp(0.22, 0, e);
+        suluk.x = lerp(CONFIG.SULUK_REST.x, CONFIG.SULUK_POUR.x, e);
+        suluk.y = lerp(CONFIG.SULUK_REST.y, CONFIG.SULUK_POUR.y, e) - Math.sin(e * Math.PI) * 32;
+        suluk.rot = lerp(0, 0.20, e);
+        if (transTimer >= transDur) {
+          phase = PHASES.POUR_WATER;
+          if (!spaceHeld && !pointerHeld) mustReleaseBeforeHold = false;
+        }
+      } else if (phase === PHASES.TRANS_TO_SUGAR) {
+        transTimer += dt;
+        const e = smoothstep(transTimer / transDur);
+        suluk.x = lerp(CONFIG.SULUK_POUR.x, CONFIG.SULUK_REST.x, e);
+        suluk.y = lerp(CONFIG.SULUK_POUR.y, CONFIG.SULUK_REST.y, e) - Math.sin(e * Math.PI) * 22;
+        suluk.rot = lerp(0.20, 0, e);
+        demlik.x = lerp(CONFIG.DEMLIK_TRIVET.x, CONFIG.DEMLIK_REST.x, e);
+        demlik.y = lerp(CONFIG.DEMLIK_TRIVET.y, CONFIG.DEMLIK_REST.y, e) - Math.sin(e * Math.PI) * 34;
+        demlik.rot = 0;
+        if (transTimer >= transDur) {
+          snapPropsHome(); phase = PHASES.SUGAR;
+          if (!spaceHeld && !pointerHeld) mustReleaseBeforeHold = false;
+        }
+      }
+
+      if (phase === PHASES.POUR_DEM) demlik.rot = lerp(demlik.rot, holding ? 0.50 : 0.14, dt * 12);
+      else if (phase === PHASES.POUR_WATER) suluk.rot = lerp(suluk.rot, holding ? 0.48 : 0.12, dt * 12);
+
+      if (holding) {
+        if (phase === PHASES.STEEP) {
+          steep += (steep >= CONFIG.STEEP_HOT_THRESHOLD ? CONFIG.STEEP_HOT_RATE : CONFIG.STEEP_RATE) * dt;
+          updateLoopSound(true, 450 + steep * 1150, 0.04 + steep * 0.06, 2.5);
+          if (steep >= 1.0) { steep = 1.0; triggerScald('BOIL'); }
+        } else if (phase === PHASES.POUR_DEM) {
+          demPct += CONFIG.DEM_RATE * dt;
+          updateLoopSound(true, 620 + demPct * 420, 0.055, 3.0);
+          if (demPct >= CONFIG.DEM_OVERFLOW) { demPct = CONFIG.DEM_OVERFLOW; triggerScald('OVERFLOW'); }
+        } else if (phase === PHASES.POUR_WATER) {
+          waterPct += CONFIG.WATER_RATE * dt;
+          const tot = demPct + waterPct;
+          updateLoopSound(true, 760 + tot * 680, 0.06, 3.2);
+          if (tot >= 1.0) { waterPct = 1.0 - demPct; triggerScald('OVERFLOW'); }
+        }
+      } else {
+        updateLoopSound(false, 600, 0);
+      }
+
+      ctx.save();
+      if (screenShake > 0) {
+        ctx.translate(Math.round((Math.random() - 0.5) * 6), Math.round((Math.random() - 0.5) * 4));
+      }
+      drawKitchenScene();
+      drawHeatGauge();
+      drawStove();
+      drawSugarStation();
+      drawTulipGlass();
+      drawPourStream();
+      drawSuluk();
+      drawDemlik();
+      updateAndDrawFx(dt);
+      drawBanner();
+      drawBottomHud();
+      ctx.restore();
+
+      requestAnimationFrame(tick);
+    }
+
+    // =========================================================================
+    // Input & Utility Buttons
+    // =========================================================================
+    function canvasPoint(e) {
+      const r = canvas.getBoundingClientRect();
+      return { x: ((e.clientX - r.left) / r.width) * VW, y: ((e.clientY - r.top) / r.height) * VH };
+    }
+    function findHit(p) {
+      for (let i = hitButtons.length - 1; i >= 0; i--) {
+        const b = hitButtons[i];
+        if (p.x >= b.x && p.x <= b.x + b.w && p.y >= b.y && p.y <= b.y + b.h) return b;
+      }
+      return null;
+    }
+
+    canvas.addEventListener('pointermove', (e) => {
+      const h = findHit(canvasPoint(e));
+      hoveredBtnId = h ? h.id : '';
+      canvas.style.cursor = h ? 'pointer' : 'default';
+    });
+    canvas.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      const h = findHit(canvasPoint(e));
+      if (h && h.click) { h.click(); return; }
+      if (pointerHeld) return;
+      pointerHeld = true;
+      setHoldInput(true);
+    });
+    window.addEventListener('pointerup', () => {
+      if (!pointerHeld) return;
+      pointerHeld = false;
+      if (!spaceHeld) setHoldInput(false);
+    });
+    window.addEventListener('pointercancel', () => { pointerHeld = false; setHoldInput(false); });
+    window.addEventListener('blur', () => { spaceHeld = false; pointerHeld = false; setHoldInput(false); });
+
+    window.addEventListener('keydown', (e) => {
+      if (e.code === 'Escape' && phase !== PHASES.IDLE && phase !== PHASES.RECEIPT) { e.preventDefault(); resetToIdle(); return; }
+      if (e.code === 'KeyE' && phase === PHASES.SUGAR) { if (e.repeat) return; e.preventDefault(); addSugarCube(); return; }
+      if (e.code === 'Enter' && (phase === PHASES.IDLE || phase === PHASES.SUGAR || phase === PHASES.RECEIPT)) {
+        if (e.repeat) return; e.preventDefault(); setHoldInput(true); setHoldInput(false); return;
+      }
+      if (e.code === 'Space') { e.preventDefault(); if (e.repeat) return; spaceHeld = true; setHoldInput(true); }
+    });
+    window.addEventListener('keyup', (e) => {
+      if (e.code === 'Space') { e.preventDefault(); spaceHeld = false; if (!pointerHeld) setHoldInput(false); }
+    });
+
+    elBtnAspect.addEventListener('click', () => {
+      aspectMode = aspectMode === 'AUTO' ? '21:9' : (aspectMode === '21:9' ? '16:9' : 'AUTO');
+      recomputeViewport();
+    });
+    elBtnFog.addEventListener('click', () => {
+      steamFog = !steamFog;
+      elBtnFog.textContent = steamFog ? 'FOG: ON' : 'FOG: OFF';
+      elBtnFog.classList.toggle('active', steamFog);
+    });
+    elBtnSfx.addEventListener('click', () => {
+      sfxEnabled = !sfxEnabled;
+      elBtnSfx.textContent = sfxEnabled ? 'SFX: ON' : 'SFX: OFF';
+      elBtnSfx.classList.toggle('active', sfxEnabled);
+      if (!sfxEnabled) updateLoopSound(false, 600, 0); else ensureAudio();
+    });
+    elBtnFs.addEventListener('click', () => {
+      if (!document.fullscreenElement) document.documentElement.requestFullscreen?.().catch(() => {});
+      else document.exitFullscreen?.().catch(() => {});
+    });
+    window.addEventListener('resize', recomputeViewport);
+
+    recomputeViewport();
+    requestAnimationFrame(tick);
+  </script>
+</body>
+</html>

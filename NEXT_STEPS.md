@@ -2,7 +2,7 @@
 
 > **Living handoff doc** updated with each milestone so both contributors (**Dilay** & **Murat**) and both AI coding agents stay aligned without stepping on each other's toes.
 >
-> **Last updated:** 2026-12-26 (`main` @ `bae8d9d` · **PR #31 merged**, verified by Dilay on macOS)
+> **Last updated:** 2026-12-26 (`main` @ `8e60e74` · PR branch `murtaturta:feat/cay-and-coding-v2-demos`)
 > **Full Game Plan:** [`docs/design/MASTER_PLAN.md`](docs/design/MASTER_PLAN.md)
 
 ---
@@ -12,8 +12,8 @@
 > **Action Needed — Read This First:**
 > - Task tracking is moving to the Notion page **`Neon Bosphorus — Dev Hub`** (replacing the GitHub Kanban board).
 > - **Current blocker:** Dilay's remote agent **is connected** to Notion MCP (`Dilay's Notion` / `dilayduzler@gmail.com`, and Murat Papaker appears as a workspace member), **but `"Neon Bosphorus — Dev Hub"` is completely invisible to `Notion MCP`** (search, shared, recent, private, and teamspace queries all return empty).
-> - Dilay tried to grant access on her side and couldn't figure out how to expose the page to the MCP bot yet, so **everything we did, what we're doing next, and all handoff notes are written right here in Git (`NEXT_STEPS.md`)** for **Murat's agent** to read and mirror into Notion.
-> - **How to unblock later:**
+> - **Murat's status (2026-12-26):** Murat connected the Notion plugin mid-chat; MCP tools only load when a **new conversation** starts, so Murat's agent will mirror everything below into **`Neon Bosphorus — Dev Hub`** (with **each minigame separated into its own Kanban card**) in a fresh chat.
+> - **How to unblock Dilay's agent too:**
 >   1. If the page lives in Murat's personal Notion workspace, invite/move it into **`Dilay's Notion`**.
 >   2. On the **`Neon Bosphorus — Dev Hub`** page, open **`•••` (top right) → `Connections` → add `Notion MCP`**.
 >   3. Share the exact Notion page URL in chat if needed.
@@ -32,7 +32,28 @@
 
 ---
 
-## 2. What We Did — Recent Updates (Synced Through PR #31)
+## 2. What We Did — Recent Updates (Synced Through PR #32 + Murat's Minigame PR)
+
+### 2026-12-26 — Murat + Agent (`murtaturta:feat/cay-and-coding-v2-demos`)
+- **Primary Issue — [#12](https://github.com/dilayduzler/neon-bosphorus/issues/12)** *(separated into individual minigame Kanban cards below!)*
+- **Cross-Referenced Display Standard:** **`16:9` (`640×360`) + `21:9` Ultrawide (`3440×1440` → `860×360` @ `×4` exact integer scale)** — Murat plays on `3440×1440`. Recommend considering `window/stretch/aspect="expand"` in `game/project.godot` (currently `"keep"`) so ultrawide monitors fill edge-to-edge with zero black bars.
+- **Delivered (zero external dependencies — open directly in browser with `AUTO / 21:9 / 16:9` & `FULLSCREEN`):**
+  1. **[`tools/prototypes/cay_brewing_demo.html`](tools/prototypes/cay_brewing_demo.html)** *(NEW)* + **[`docs/design/minigames/cay_brewing.md`](docs/design/minigames/cay_brewing.md)** (`Status: READY_FOR_DEV`):
+     - Full-screen pixel-art midnight Neo-Istanbul kitchen counter diorama matching `pc_wallpaper_istanbul.png` (Bayer-dithered sky, Sakura crescent moon, Galata Tower, Bosphorus Bridge, diagonal rain, ultrawide side wings with `RİZE ÇAY` tin/mugs + neon `"ÇAY"` sign).
+     - **Continuous props (nothing disappears):** Heat gauge (toggleable `Steam Fog`), stove + *suluk* + *demlik*, trivet pad, *ince belli* tulip glass, and porcelain sugar bowl/spoon stay visible across smooth `0.60–0.70s` buffered transitions (`STEEP → POUR_DEM → POUR_WATER → SUGAR → RECEIPT`).
+     - Optional sugar choice (`0` = *Şekersiz* / Dilay's way, `1–2` = *Şekerli* / Murat's way, `3+` = *şerbet*); strict `FAIL / PASS / CRISP` grading; crisp `5×7` bitmap font with Turkish `Ç Ğ İ Ö Ş Ü`; synthesized Web Audio SFX.
+     - Economy, energy/HP, cooldowns, and Brewing Skill XP intentionally decoupled for v1 so core feel lands cleanly first (`sink_cay` hook ready).
+  2. **[`tools/prototypes/flow_state_terminal_demo.html`](tools/prototypes/flow_state_terminal_demo.html)** *(UPGRADED)* + **[`docs/design/minigames/coding_sprint_v2.md`](docs/design/minigames/coding_sprint_v2.md)** (`Status: READY_FOR_DEV` · v2.1):
+     - Full-screen pixel-art **`Bosphorus OS v4.0`** desktop (faithful skyline wallpaper, left icon column, **21:9 right-wing Neon Clock, `$1M` Sticky Note, and `SYS` monitor**, bottom taskbar progression pills `[1.ED]`, `[2.PR]`, `[3.SH]`).
+     - **3 Persistent OS Windows (`2+1` hybrid):** `01_EDITOR.EXE` (`✓ SAVED`) → `02_PR_REVIEW.EXE` (`✓ MERGED` + floating `MOCHI.POP` `[E]` `+$25`) → `03_GIT_PUSH.SH` (**cursor freezes on exact landing spot** for `0.60s` before `PAYOUT.TXT`). Preserves Dilay's Option B **`35%` kill-fee**, cooldowns, and Coding Skill XP.
+- **Separated Minigames Kanban Breakdown (For Notion `Neon Bosphorus — Dev Hub`):**
+
+| Notion Card Title | GitHub Ref | Status / Column | Notes |
+| :--- | :--- | :--- | :--- |
+| **Minigame: Coding Sprint v2 (Multi-Window CRT)** | `#12` | **Ready for Dev** | v2.0 ported (PR #19/#30); v2.1 3-window CRT + `0.60s` beats + 21:9 demo & spec ready |
+| **Minigame: Çay Brewing (*Tavşan Kanı*)** | `#12` | **Ready for Dev** | Continuous pixel-art kitchen counter demo + spec ready (`sink_cay` hook; economy/skill deferred for v1) |
+| **Minigame: Photography & `NEONLAB` Career** | `#9` | **In Review / Testing** | Core loop live (PR #31); Beta Player Agent tuning next |
+| **Extra Bedroom Mini-Games (Backlog)** | `#12` | **Backlog** | Future vinyl / drums / cooking minigames |
 
 ### 2026-12-26 — Dilay + Agent (PR #31 — **MERGED** @ `bae8d9d`)
 - **Primary Issues — [#9](https://github.com/dilayduzler/neon-bosphorus/issues/9), [#11](https://github.com/dilayduzler/neon-bosphorus/issues/11), [#14](https://github.com/dilayduzler/neon-bosphorus/issues/14):**
@@ -84,8 +105,8 @@
 - [ ] **Paper-Doll v4 Remaining 11/36 Items (`#5`):** Once image-gen quota resets (expected ~21:24 CET Dec 26, 2026), generate the final **11/36** AI 3-view items + 2.5D room furniture sprites per [`docs/art/paper_doll_v4/NEXT_GENERATION_INSTRUCTIONS.md`](docs/art/paper_doll_v4/NEXT_GENERATION_INSTRUCTIONS.md).
 
 ### Murat + Agent Track
-- [ ] **Sync Notion `"Neon Bosphorus — Dev Hub"`:** Pull PR #24–#31 status and the TODOs above from this file into Notion; optionally help connect `Notion MCP` to the page so Dilay's agent can read/write directly next session.
-- [ ] **Çay Brewing (*Tavşan Kanı*) prototype (`#12`):** Next standalone HTML prototype + Godot porting spec (`Status: READY_FOR_DEV`).
+- [ ] **Sync Notion `"Neon Bosphorus — Dev Hub"` (in a fresh chat with Notion MCP loaded):** Pull PR #24–#32 + `murtaturta:feat/cay-and-coding-v2-demos` status and the TODOs above into Notion, keeping **each minigame as its own separate Kanban card** (see table in §2). Expose the page to `Notion MCP` via `••• → Connections` so Dilay's agent can read/write too.
+- [x] **Çay Brewing (*Tavşan Kanı*) + Coding v2.1 16:9 / 21:9 prototypes & specs (`#12`):** Exported to `tools/prototypes/` and `docs/design/minigames/` (`Status: READY_FOR_DEV`) — ready for Dilay's review/port.
 - [ ] **World Bible & District Specs (`#7`, `#13`, `#15`):** Beşiktaş, coffee shops, concert sneaking, and Paris/Tokyo hooks.
 
 ---
@@ -95,8 +116,11 @@
 ### Phase 1 — House / Bedroom Hub & Core Loops
 - **[#4](https://github.com/dilayduzler/neon-bosphorus/issues/4)** (`art`, `code`, `needs-design`) — **In Review / Testing:** Starter Apartment (`16×12` + `6×7`), Stardew `32×32` grid physics, `[B]` Carry Mode, wandering Mochi cat, bed/fridge fixes live (PR #25, #31). Swapping placeholder blocks for final 2.5D sprites later.
 - **[#5](https://github.com/dilayduzler/neon-bosphorus/issues/5)** (`art`, `code`, `needs-art`) — **Waiting (Art Quota):** **25/36** AI 3-view items live in `sprites/new/` (PR #21, #24, #26). **11/36** remain.
-- **[#11](https://github.com/dilayduzler/neon-bosphorus/issues/11)** (`art`, `code`, `needs-design`, `needs-art`) — **In Progress:** UI v3 + Hotbar/Held-Item Controls (`1–8` / Scroll / `[F]` / RMB) live (PR #29–#31). **Next:** `WASD` menu navigation + Beta Player Agent UX pass.
-- **[#12](https://github.com/dilayduzler/neon-bosphorus/issues/12)** (`minigame`, `ready-for-dev`) — **Ready:** Coding Sprint v2 ported & running inline in PC `TERMINAL` (PR #19, #30). **Çay Brewing** prototype next for Murat + agent.
+- **[#11](https://github.com/dilayduzler/neon-bosphorus/issues/11)** (`art`, `code`, `needs-design`, `needs-art`) — **In Progress:** UI v3 + Hotbar/Held-Item Controls (`1–8` / Scroll / `[F]` / RMB) live (PR #29–#31). **Next:** `WASD` menu navigation + Beta Player Agent UX pass + consider `aspect="expand"` for `21:9` (`3440×1440` → `860×360`).
+- **[#12](https://github.com/dilayduzler/neon-bosphorus/issues/12)** (`minigame`, `ready-for-dev`) — **Separated on Notion Kanban:**
+  - *Coding Sprint v2 (Multi-Window CRT):* v2.0 live (PR #19/#30); v2.1 3-window CRT + `0.60s` beats + 21:9 demo & spec ready (`murtaturta:feat/cay-and-coding-v2-demos`).
+  - *Çay Brewing (Tavşan Kanı):* Continuous counter 16:9/21:9 pixel-art demo & `READY_FOR_DEV` spec ready (`sink_cay` hook; economy/skill deferred for v1).
+  - *Extra Bedroom Mini-Games:* Backlog (vinyl / drums / cooking).
 - **[#6](https://github.com/dilayduzler/neon-bosphorus/issues/6)** (`code`) — Apartment exit `ZONE_PORTAL` to Karaköy Pier & Galata Rooftop. *(Backlog)*
 
 ### Phase 2 — Photography Career & Survival Core
