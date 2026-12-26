@@ -44,7 +44,19 @@ const SLOT_Z: Dictionary = {
 
 const WALK_ROWS: Array[int] = [1, 2, 3, 2]
 
+const ITEM_ICON_PATHS: Dictionary = {
+	"simit": "res://assets/ui/items/item_simit.png",
+	"cay_cup": "res://assets/ui/items/item_cay_cup.png",
+	"midnight_ramen": "res://assets/ui/items/item_midnight_ramen.png",
+	"film_roll": "res://assets/ui/items/item_film_roll.png",
+	"mochi_treat": "res://assets/ui/items/item_mochi_treat.png",
+	"usb_drive": "res://assets/ui/items/item_usb_drive.png",
+}
+
 var layers: Dictionary = {}
+var held_item_sprite: Sprite2D = null
+var _held_tex_cache: Dictionary = {}
+var _held_bounce_tween: Tween = null
 var current_dir: int = 0 # 0=down, 1=left, 2=right, 3=up
 var current_row: int = 0
 var _walk_timer: float = 0.0
@@ -57,8 +69,13 @@ func _ready() -> void:
 	_ensure_layers()
 	if is_inside_tree() and has_node("/root/EventBus"):
 		EventBus.appearance_changed.connect(_on_appearance_changed)
+		if not EventBus.hotbar_slot_changed.is_connected(_on_hotbar_slot_changed):
+			EventBus.hotbar_slot_changed.connect(_on_hotbar_slot_changed)
+		if not EventBus.inventory_changed.is_connected(refresh_held_item):
+			EventBus.inventory_changed.connect(refresh_held_item)
 	if is_inside_tree() and has_node("/root/GameState"):
 		apply_appearance(GameState.appearance)
+		refresh_held_item()
 
 
 func _ensure_layers() -> void:
@@ -76,9 +93,58 @@ func _ensure_layers() -> void:
 		add_child(sp)
 		layers[slot_name] = sp
 
+	held_item_sprite = Sprite2D.new()
+	held_item_sprite.name = "HeldItemSprite"
+	held_item_sprite.centered = true
+	held_item_sprite.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	held_item_sprite.scale = Vector2(0.85, 0.85)
+	held_item_sprite.z_index = 85
+	held_item_sprite.position = Vector2(14.0, -34.0)
+	add_child(held_item_sprite)
+
 
 func _on_appearance_changed(new_appearance: Dictionary) -> void:
 	apply_appearance(new_appearance)
+
+
+func _on_hotbar_slot_changed(_slot_index: int) -> void:
+	refresh_held_item()
+
+
+func refresh_held_item() -> void:
+	_ensure_layers()
+	if held_item_sprite == null:
+		return
+	if not is_inside_tree() or not has_node("/root/GameState"):
+		held_item_sprite.texture = null
+		return
+	var held: Dictionary = GameState.get_held_item()
+	var item_id: String = String(held.get("id", ""))
+	if item_id.is_empty() or not ITEM_ICON_PATHS.has(item_id):
+		held_item_sprite.texture = null
+		return
+	var tex: Texture2D = _held_tex_cache.get(item_id, null) as Texture2D
+	if tex == null:
+		var path: String = String(ITEM_ICON_PATHS[item_id])
+		if ResourceLoader.exists(path):
+			tex = load(path) as Texture2D
+			_held_tex_cache[item_id] = tex
+	held_item_sprite.texture = tex
+	_update_held_item_transform()
+
+
+func play_use_bounce() -> void:
+	if held_item_sprite == null or not is_inside_tree():
+		return
+	if _held_bounce_tween != null and _held_bounce_tween.is_valid():
+		_held_bounce_tween.kill()
+	_held_bounce_tween = create_tween()
+	_held_bounce_tween.set_parallel(true)
+	_held_bounce_tween.tween_property(held_item_sprite, "scale", Vector2(1.18, 1.18), 0.08)
+	_held_bounce_tween.tween_property(held_item_sprite, "offset:y", -7.0, 0.08)
+	_held_bounce_tween.chain().set_parallel(true)
+	_held_bounce_tween.tween_property(held_item_sprite, "scale", Vector2(0.85, 0.85), 0.12)
+	_held_bounce_tween.tween_property(held_item_sprite, "offset:y", 0.0, 0.12)
 
 
 func apply_appearance(app: Dictionary) -> void:
@@ -186,6 +252,33 @@ func set_walking(moving: bool, delta: float) -> void:
 		_apply_frame_and_z()
 
 
+func _update_held_item_transform() -> void:
+	if held_item_sprite == null:
+		return
+	var base_pos: Vector2 = Vector2(14.0, -34.0)
+	var target_z: int = 85
+	match current_dir:
+		0: # DOWN
+			base_pos = Vector2(14.0, -34.0)
+			target_z = 85
+		1: # LEFT
+			base_pos = Vector2(-15.0, -34.0)
+			target_z = 85
+		2: # RIGHT
+			base_pos = Vector2(15.0, -34.0)
+			target_z = 85
+		3: # UP
+			base_pos = Vector2(12.0, -36.0)
+			target_z = 5
+	var bob_y: float = 0.0
+	if current_row == 1 or current_row == 3:
+		bob_y = -1.5
+	elif current_row == 2:
+		bob_y = 0.5
+	held_item_sprite.position = base_pos + Vector2(0.0, bob_y)
+	held_item_sprite.z_index = target_z
+
+
 func _apply_frame_and_z() -> void:
 	var is_back: bool = (current_dir == 3)
 	for slot_name: String in layers.keys():
@@ -198,3 +291,4 @@ func _apply_frame_and_z() -> void:
 			sp.visible = not is_back
 		elif slot_name == "hair_back":
 			sp.z_index = 65 if is_back else 10
+	_update_held_item_transform()

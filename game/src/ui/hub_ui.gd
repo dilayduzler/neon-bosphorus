@@ -70,7 +70,7 @@ const TAB_DEFS: Array[Dictionary] = [
 	{"label": "Look", "icon": "wardrobe", "accent": "#ff529d"},
 	{"label": "Skills", "icon": "skills", "accent": "#45f0ff"},
 	{"label": "NPCs", "icon": "npcs", "accent": "#ff7ab8"},
-	{"label": "Quests", "icon": "quests", "accent": "#ffd166"},
+	{"label": "Gigs", "icon": "quests", "accent": "#ffd166"},
 	{"label": "Album", "icon": "album", "accent": "#b896ff"},
 	{"label": "Map", "icon": "map", "accent": "#5ef2b3"},
 ]
@@ -114,8 +114,16 @@ var preview_dir: int = 0
 var wardrobe_cat: String = "hair"
 var selected_npc_idx: int = 0
 var selected_map_idx: int = 0
+var quests_subtab: int = 0
+var album_subtab: int = 0
+var pitch_picker_gig_id: String = ""
+var pitch_selected_cat: String = "cozy"
+var deliver_picker_gig_id: String = ""
+var selected_portfolio_cat: String = "cozy"
+var portfolio_picker_open: bool = false
 var wardrobe_catalog: Dictionary = {}
 var _tex_cache: Dictionary = {}
+var _photo_tex_cache: Dictionary = {}
 
 
 func _ready() -> void:
@@ -130,8 +138,35 @@ func _ready() -> void:
 	EventBus.day_time_changed.connect(func(_d: int, _h: int, _m: int) -> void: _refresh_status_bar())
 	EventBus.appearance_changed.connect(_on_appearance_changed)
 	EventBus.photo_captured.connect(func(_e: Dictionary) -> void: _refresh_if_open())
+	EventBus.photo_updated.connect(_on_photo_updated)
+	EventBus.portfolio_changed.connect(func(_cat: String) -> void: _refresh_if_open())
+	EventBus.photo_gigs_changed.connect(_refresh_if_open)
+	EventBus.skills_changed.connect(_refresh_if_open)
 	EventBus.quest_accepted.connect(func(_a: Variant, _b: Variant) -> void: _refresh_if_open())
 	EventBus.quest_completed.connect(func(_a: Variant, _b: Variant) -> void: _refresh_if_open())
+
+
+func _on_photo_updated(_photo_id: String) -> void:
+	_photo_tex_cache.clear()
+	_refresh_if_open()
+
+
+func _load_photo_tex(path: String) -> Texture2D:
+	if path.is_empty():
+		return null
+	var global_p: String = ProjectSettings.globalize_path(path)
+	if not FileAccess.file_exists(global_p):
+		return null
+	var mtime: int = int(FileAccess.get_modified_time(global_p))
+	var cache_key: String = "%s::%d" % [global_p, mtime]
+	if _photo_tex_cache.has(cache_key):
+		return _photo_tex_cache[cache_key] as Texture2D
+	var img: Image = Image.load_from_file(global_p)
+	if img == null or img.is_empty():
+		return null
+	var tex: ImageTexture = ImageTexture.create_from_image(img)
+	_photo_tex_cache[cache_key] = tex
+	return tex
 
 
 func _preload_textures() -> void:
@@ -526,7 +561,7 @@ func _build_bag_tab() -> void:
 	sg.add_theme_constant_override("v_separation", 5)
 	stats_box.add_child(sg)
 	_mini_stat(sg, "stat_code", "LV %d" % GameState.get_coding_skill_level(), COL_CYAN)
-	_mini_stat(sg, "stat_photo", "LV %d" % (1 + int(GameState.photo_skill_xp / 50)), COL_PINK)
+	_mini_stat(sg, "stat_photo", "LV %d" % GameState.get_photo_skill_level(), COL_PINK)
 	_mini_stat(sg, "stat_net", "NET T%d" % GameState.get_networking_tier(), COL_GOLD)
 	_mini_stat(sg, "coin", "REP %d" % GameState.reputation, COL_MINT)
 
@@ -894,16 +929,19 @@ func _build_skills_tab() -> void:
 	grid.add_theme_constant_override("v_separation", 10)
 	content_host.add_child(grid)
 
+	var photo_prog: Dictionary = GameState.get_skill_progress(GameState.photo_skill_xp)
+	var edit_prog: Dictionary = GameState.get_skill_progress(GameState.editing_skill_xp)
 	var entries: Array[Dictionary] = [
-		{"name": "Coding", "icon": "stat_code", "lvl": GameState.get_coding_skill_level(), "xp": GameState.coding_skill_xp % 50, "max": 50, "col": COL_CYAN, "perk": "+8% pay/lv"},
-		{"name": "Photo", "icon": "stat_photo", "lvl": 1 + int(GameState.photo_skill_xp / 50), "xp": GameState.photo_skill_xp % 50, "max": 50, "col": COL_PINK, "perk": "+$12 edit/lv"},
-		{"name": "Network", "icon": "stat_net", "lvl": GameState.get_networking_tier(), "xp": mini(GameState.networking, 100), "max": 100, "col": COL_GOLD, "perk": "x%.2f mult" % GameState.get_networking_payout_multiplier()},
-		{"name": "Drums", "icon": "skills", "lvl": 0, "xp": 0, "max": 100, "col": Color("#6d5b8c"), "perk": "WIP"},
-		{"name": "Çay", "icon": "skills", "lvl": 0, "xp": 0, "max": 100, "col": Color("#6d5b8c"), "perk": "WIP"},
-		{"name": "Street", "icon": "map", "lvl": 0, "xp": 0, "max": 100, "col": Color("#6d5b8c"), "perk": "WIP"},
+		{"name": "Coding", "icon": "stat_code", "lvl": GameState.get_coding_skill_level(), "xp": GameState.coding_skill_xp % 50, "max": 50, "is_max": false, "col": COL_CYAN, "perk": "+8% pay/lv"},
+		{"name": "Photo", "icon": "stat_photo", "lvl": int(photo_prog["level"]), "xp": int(photo_prog["cur_xp"]), "max": maxi(1, int(photo_prog["next_xp"])), "is_max": bool(photo_prog["is_max"]), "col": COL_PINK, "perk": "-6% sway/lv"},
+		{"name": "Editing", "icon": "album", "lvl": int(edit_prog["level"]), "xp": int(edit_prog["cur_xp"]), "max": maxi(1, int(edit_prog["next_xp"])), "is_max": bool(edit_prog["is_max"]), "col": Color("#b896ff"), "perk": "+edit boost/lv"},
+		{"name": "Network", "icon": "stat_net", "lvl": GameState.get_networking_tier(), "xp": mini(GameState.networking, 100), "max": 100, "is_max": false, "col": COL_GOLD, "perk": "x%.2f mult" % GameState.get_networking_payout_multiplier()},
+		{"name": "Drums", "icon": "skills", "lvl": 0, "xp": 0, "max": 100, "is_max": false, "col": Color("#6d5b8c"), "perk": "WIP"},
+		{"name": "Çay", "icon": "skills", "lvl": 0, "xp": 0, "max": 100, "is_max": false, "col": Color("#6d5b8c"), "perk": "WIP"},
 	]
 	for e: Dictionary in entries:
 		var is_wip: bool = String(e["perk"]) == "WIP"
+		var is_max: bool = bool(e.get("is_max", false))
 		var card := PanelContainer.new()
 		card.custom_minimum_size = Vector2(232, 82)
 		card.add_theme_stylebox_override("panel", _box(COL_PANEL, Color("#403161") if is_wip else e["col"], 2 if not is_wip else 1, 8, 8))
@@ -929,12 +967,18 @@ func _build_skills_tab() -> void:
 		hdr.add_child(_lbl("WIP" if is_wip else "Lv.%d" % int(e["lvl"]), 8, COL_MUTED if is_wip else e["col"]))
 		v.add_child(hdr)
 		var bar := ProgressBar.new()
-		bar.max_value = float(e["max"]); bar.value = float(e["xp"]); bar.show_percentage = false
+		bar.max_value = float(e["max"]); bar.value = float(e["max"]) if is_max else float(e["xp"]); bar.show_percentage = false
 		bar.custom_minimum_size = Vector2(0, 8)
 		bar.add_theme_stylebox_override("background", _box(Color("#100c20"), Color("#3b2d5c"), 1, 0, 0))
 		bar.add_theme_stylebox_override("fill", _box(e["col"], e["col"], 0, 0, 0))
 		v.add_child(bar)
-		v.add_child(_lbl("WIP" if is_wip else "%d/%d XP • %s" % [int(e["xp"]), int(e["max"]), String(e["perk"])], 7, COL_MUTED))
+		var xp_txt: String = "WIP"
+		if not is_wip:
+			if is_max:
+				xp_txt = "MAX LV • %s" % String(e["perk"])
+			else:
+				xp_txt = "%d/%d XP • %s" % [int(e["xp"]), int(e["max"]), String(e["perk"])]
+		v.add_child(_lbl(xp_txt, 7, COL_MUTED))
 		grid.add_child(card)
 
 
@@ -1026,32 +1070,438 @@ func _build_npcs_tab() -> void:
 
 
 # ---------------------------------------------------------------------------
-# TAB 5: QUESTS — Built right into your Cyber Phone!
+# Shared Photo / Tag / Portfolio UI Helpers
+# ---------------------------------------------------------------------------
+
+func _make_tag_pill(tag_id: String, suffix: String = "") -> PanelContainer:
+	var cdef: Dictionary = GameState.get_photo_category_def(tag_id)
+	var col_str: String = String(cdef.get("color", "#45f0ff"))
+	var short_txt: String = String(cdef.get("short", tag_id.to_upper()))
+	var col := Color(col_str)
+	var pill := PanelContainer.new()
+	pill.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	pill.add_theme_stylebox_override("panel", _box(Color(col.r * 0.22, col.g * 0.22, col.b * 0.22, 0.95), col, 1, 4, 1))
+	var lbl := _lbl(short_txt + suffix, 6, col)
+	lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	pill.add_child(lbl)
+	return pill
+
+
+func _get_photo_display_path(entry: Dictionary) -> String:
+	var edited_p: String = String(entry.get("edited_path", ""))
+	if not edited_p.is_empty():
+		return edited_p
+	var raw_p: String = String(entry.get("raw_path", ""))
+	if not raw_p.is_empty():
+		return raw_p
+	return String(entry.get("path", ""))
+
+
+func _make_photo_thumb(entry: Dictionary, sz: Vector2) -> PanelContainer:
+	var frame := PanelContainer.new()
+	frame.custom_minimum_size = sz
+	frame.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	var border_col: Color = COL_MINT if bool(entry.get("is_edited", false)) else COL_VIOLET_LT
+	frame.add_theme_stylebox_override("panel", _box(Color("#120d26"), border_col, 1, 1, 1))
+	var tex: Texture2D = _load_photo_tex(_get_photo_display_path(entry))
+	if tex != null:
+		var tr := TextureRect.new()
+		tr.texture = tex
+		tr.custom_minimum_size = sz - Vector2(2, 2)
+		tr.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		tr.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		tr.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		tr.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		frame.add_child(tr)
+	else:
+		var ph := _lbl("NO\nIMG", 6, COL_MUTED)
+		ph.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		ph.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		ph.custom_minimum_size = sz - Vector2(2, 2)
+		frame.add_child(ph)
+	return frame
+
+
+func _is_photo_in_portfolio(category: String, photo_id: String) -> bool:
+	var raw_arr: Variant = GameState.portfolios.get(category, [])
+	if raw_arr is Array:
+		return (raw_arr as Array).has(photo_id)
+	return false
+
+
+func _cycle_primary_tag(photo_id: String, current_tag: String) -> void:
+	var cats: Array[Dictionary] = GameState.PHOTO_CATEGORIES
+	if cats.is_empty():
+		return
+	var cur_idx: int = 0
+	for i: int in range(cats.size()):
+		if String(cats[i]["id"]) == current_tag:
+			cur_idx = i
+			break
+	var next_tag: String = String(cats[(cur_idx + 1) % cats.size()]["id"])
+	GameState.set_photo_primary_tag(photo_id, next_tag)
+
+
+# ---------------------------------------------------------------------------
+# TAB 5: GIGS & QUESTS — Photo Gigs + Side Quests
 # ---------------------------------------------------------------------------
 
 func _build_quests_tab() -> void:
 	var card := PanelContainer.new()
-	card.position = Vector2(0, 2); card.size = Vector2(480, 274)
-	card.add_theme_stylebox_override("panel", _box(COL_PANEL, COL_GOLD, 1, 10, 10))
+	card.position = Vector2(0, 2)
+	card.size = Vector2(480, 274)
+	card.add_theme_stylebox_override("panel", _box(COL_PANEL, COL_GOLD, 1, 8, 6))
 	content_host.add_child(card)
-	var v := VBoxContainer.new(); v.add_theme_constant_override("separation", 7); card.add_child(v)
-	v.add_child(_lbl("ACTIVE QUESTS  (%d)" % GameState.active_quests.size(), 10, COL_GOLD))
+
+	var v := VBoxContainer.new()
+	v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	v.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	v.add_theme_constant_override("separation", 5)
+	card.add_child(v)
+
+	# Sub-toggle bar: [Photo Gigs] | [Side Quests]
+	var sub_row := HBoxContainer.new()
+	sub_row.add_theme_constant_override("separation", 6)
+	v.add_child(sub_row)
+
+	var gigs_btn := Button.new()
+	gigs_btn.text = "Photo Gigs (%d active)" % GameState.active_photo_gigs.size()
+	gigs_btn.custom_minimum_size = Vector2(140, 22)
+	gigs_btn.add_theme_font_size_override("font_size", 8)
+	_style_btn(gigs_btn, COL_GOLD if quests_subtab == 0 else COL_CARD, COL_TEXT if quests_subtab == 0 else COL_VIOLET_LT, COL_BG if quests_subtab == 0 else COL_TEXT, 1)
+	gigs_btn.pressed.connect(func() -> void:
+		quests_subtab = 0
+		_render_tab()
+	)
+	sub_row.add_child(gigs_btn)
+
+	var sq_btn := Button.new()
+	sq_btn.text = "Side Quests (%d)" % GameState.active_quests.size()
+	sq_btn.custom_minimum_size = Vector2(118, 22)
+	sq_btn.add_theme_font_size_override("font_size", 8)
+	_style_btn(sq_btn, COL_CYAN if quests_subtab == 1 else COL_CARD, COL_TEXT if quests_subtab == 1 else COL_VIOLET_LT, COL_BG if quests_subtab == 1 else COL_TEXT, 1)
+	sq_btn.pressed.connect(func() -> void:
+		quests_subtab = 1
+		_render_tab()
+	)
+	sub_row.add_child(sq_btn)
+
+	var sp_hdr := Control.new()
+	sp_hdr.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	sub_row.add_child(sp_hdr)
+	sub_row.add_child(_lbl("REP %d" % GameState.reputation, 7, COL_MINT))
+
+	if quests_subtab == 0:
+		_build_photo_gigs_view(v)
+	else:
+		_build_side_quests_view(v)
+
+
+func _build_photo_gigs_view(parent_v: VBoxContainer) -> void:
+	var scroll := ScrollContainer.new()
+	scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	parent_v.add_child(scroll)
+
+	var list_v := VBoxContainer.new()
+	list_v.custom_minimum_size = Vector2(448, 0)
+	list_v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	list_v.add_theme_constant_override("separation", 5)
+	scroll.add_child(list_v)
+
+	# --- Active Contracts ---
+	list_v.add_child(_lbl("ACTIVE CONTRACTS (%d)" % GameState.active_photo_gigs.size(), 8, COL_GOLD))
+	if GameState.active_photo_gigs.is_empty():
+		list_v.add_child(_lbl("No active photo gigs. Pitch a client below!", 7, COL_MUTED))
+	else:
+		for gig: Dictionary in GameState.active_photo_gigs:
+			var gid: String = String(gig.get("id", ""))
+			var req_tag: String = String(gig.get("required_tag", "street"))
+			var target_score: int = int(gig.get("target_score", 50))
+			var due_day: int = int(gig.get("deadline_day", GameState.day))
+			var offered: int = int(round(float(gig.get("base_payout", 0)) * GameState.get_networking_payout_multiplier()))
+
+			var gc := PanelContainer.new()
+			gc.add_theme_stylebox_override("panel", _box(COL_CARD, COL_GOLD, 1, 6, 5))
+			list_v.add_child(gc)
+			var gv := VBoxContainer.new()
+			gv.add_theme_constant_override("separation", 3)
+			gc.add_child(gv)
+
+			var top_r := HBoxContainer.new()
+			top_r.add_theme_constant_override("separation", 5)
+			gv.add_child(top_r)
+			top_r.add_child(_lbl(String(gig.get("title", gid)), 8, COL_GOLD))
+			top_r.add_child(_make_tag_pill(req_tag))
+			var tsp := Control.new()
+			tsp.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			top_r.add_child(tsp)
+			top_r.add_child(_lbl("$%d" % offered, 8, COL_MINT))
+
+			var meta_r := HBoxContainer.new()
+			meta_r.add_theme_constant_override("separation", 6)
+			gv.add_child(meta_r)
+			meta_r.add_child(_lbl("Target %d  •  Due Day %d  •  %s" % [target_score, due_day, String(gig.get("client_name", "Client"))], 7, COL_TEXT))
+			var msp := Control.new()
+			msp.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			meta_r.add_child(msp)
+
+			var del_btn := Button.new()
+			del_btn.text = "CLOSE PICKER" if deliver_picker_gig_id == gid else "DELIVER"
+			del_btn.add_theme_font_size_override("font_size", 7)
+			_style_btn(del_btn, COL_VIOLET, COL_MINT, COL_MINT, 1)
+			var cap_gid: String = gid
+			del_btn.pressed.connect(func() -> void:
+				deliver_picker_gig_id = "" if deliver_picker_gig_id == cap_gid else cap_gid
+				_render_tab()
+			)
+			meta_r.add_child(del_btn)
+
+			var can_btn := Button.new()
+			can_btn.text = "CANCEL (-10 Rep)"
+			can_btn.add_theme_font_size_override("font_size", 7)
+			_style_btn(can_btn, Color("#3b1a36"), COL_PINK, COL_PINK, 1)
+			can_btn.pressed.connect(func() -> void:
+				GameState.abandon_photo_gig(cap_gid)
+				if deliver_picker_gig_id == cap_gid:
+					deliver_picker_gig_id = ""
+				_render_tab()
+			)
+			meta_r.add_child(can_btn)
+
+			if deliver_picker_gig_id == gid:
+				_build_deliver_picker(gv, gid, req_tag, target_score)
+
+	# --- Available Gigs ---
+	var avail: Array[Dictionary] = GameState.get_available_photo_gigs()
+	list_v.add_child(_lbl("AVAILABLE GIGS (%d)" % avail.size(), 8, COL_CYAN))
+	if avail.is_empty():
+		list_v.add_child(_lbl("All gigs booked or completed!", 7, COL_MUTED))
+	else:
+		for g: Dictionary in avail:
+			var gid: String = String(g.get("id", ""))
+			var req_tag: String = String(g.get("required_tag", "street"))
+			var tier: int = int(g.get("tier", 0))
+			var min_port: int = int(g.get("min_portfolio_score", 0))
+			var base_pay: int = int(g.get("base_payout", 0))
+			var rej_today: bool = bool(g.get("rejected_today", false))
+
+			var gc := PanelContainer.new()
+			gc.add_theme_stylebox_override("panel", _box(COL_CARD, COL_VIOLET_LT if not rej_today else Color("#3c2e54"), 1, 6, 5))
+			list_v.add_child(gc)
+			var gv := VBoxContainer.new()
+			gv.add_theme_constant_override("separation", 3)
+			gc.add_child(gv)
+
+			var top_r := HBoxContainer.new()
+			top_r.add_theme_constant_override("separation", 5)
+			gv.add_child(top_r)
+			top_r.add_child(_lbl("T%d • %s" % [tier, String(g.get("title", gid))], 8, COL_MUTED if rej_today else COL_TEXT))
+			top_r.add_child(_make_tag_pill(req_tag))
+			var tsp := Control.new()
+			tsp.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			top_r.add_child(tsp)
+			top_r.add_child(_lbl("Base $%d" % base_pay, 7, COL_GOLD if not rej_today else COL_MUTED))
+
+			var meta_r := HBoxContainer.new()
+			meta_r.add_theme_constant_override("separation", 6)
+			gv.add_child(meta_r)
+			meta_r.add_child(_lbl("Min Port %d  •  Target %d  •  %dd" % [min_port, int(g.get("target_score", 50)), int(g.get("duration_days", 2))], 7, COL_MUTED))
+			var msp := Control.new()
+			msp.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			meta_r.add_child(msp)
+
+			var pbtn := Button.new()
+			pbtn.text = "RETRY TMRW" if rej_today else ("CLOSE" if pitch_picker_gig_id == gid else "PITCH")
+			pbtn.disabled = rej_today
+			pbtn.add_theme_font_size_override("font_size", 7)
+			_style_btn(pbtn, COL_VIOLET, COL_CYAN, COL_CYAN, 1)
+			var cap_gid: String = gid
+			var cap_req: String = req_tag
+			pbtn.pressed.connect(func() -> void:
+				if pitch_picker_gig_id == cap_gid:
+					pitch_picker_gig_id = ""
+				else:
+					pitch_picker_gig_id = cap_gid
+					pitch_selected_cat = cap_req
+				_render_tab()
+			)
+			meta_r.add_child(pbtn)
+
+			if pitch_picker_gig_id == gid and not rej_today:
+				_build_pitch_picker(gv, g)
+
+
+func _build_deliver_picker(parent_v: VBoxContainer, gig_id: String, req_tag: String, target_score: int) -> void:
+	var box := PanelContainer.new()
+	box.add_theme_stylebox_override("panel", _box(Color("#120d26"), COL_MINT, 1, 5, 4))
+	parent_v.add_child(box)
+	var bv := VBoxContainer.new()
+	bv.add_theme_constant_override("separation", 3)
+	box.add_child(bv)
+	bv.add_child(_lbl("SELECT PHOTO TO DELIVER (needs %s, target %d):" % [req_tag.capitalize(), target_score], 6, COL_MINT))
+	if GameState.photo_album.is_empty():
+		bv.add_child(_lbl("Album empty! Press [C] in the world to shoot a photo.", 7, COL_MUTED))
+		return
+
+	var sorted_photos: Array[Dictionary] = []
+	for p: Dictionary in GameState.photo_album:
+		sorted_photos.append(p)
+	sorted_photos.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+		var a_ok: bool = GameState.is_photo_tag_verified(a, req_tag)
+		var b_ok: bool = GameState.is_photo_tag_verified(b, req_tag)
+		if a_ok != b_ok:
+			return a_ok
+		return GameState.get_photo_effective_score(a) > GameState.get_photo_effective_score(b)
+	)
+
+	for p: Dictionary in sorted_photos:
+		var pid: String = String(p.get("id", ""))
+		var verified: bool = GameState.is_photo_tag_verified(p, req_tag)
+		var eff: int = GameState.get_photo_effective_score(p)
+		var grade: String = GameState.get_photo_grade(eff)
+
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 6)
+		bv.add_child(row)
+		row.add_child(_make_photo_thumb(p, Vector2(36, 24)))
+		var info_txt: String = "%s  •  %d (%s) vs %d" % [String(p.get("subject_label", pid)), eff, grade, target_score]
+		if not verified:
+			info_txt += "  ⚠ Off-Genre"
+		var ilbl := _lbl(info_txt, 7, COL_TEXT if verified else COL_MUTED)
+		ilbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		row.add_child(ilbl)
+
+		var send_btn := Button.new()
+		send_btn.text = "SEND" if verified else "MISMATCH"
+		send_btn.disabled = not verified
+		send_btn.add_theme_font_size_override("font_size", 6)
+		_style_btn(send_btn, Color("#1c3d3b"), COL_MINT, COL_MINT, 1)
+		var cap_pid: String = pid
+		send_btn.pressed.connect(func() -> void:
+			var res: Dictionary = GameState.deliver_photo_gig(gig_id, cap_pid)
+			if bool(res.get("ok", false)):
+				var verdict: String = String(res.get("verdict", ""))
+				var pay: int = int(res.get("payout", 0))
+				var rdelta: int = int(res.get("rep_delta", 0))
+				var rcol: Color = COL_MINT if (verdict == "CRISP" or verdict == "PASS") else COL_PINK
+				var rstr: String = ("+%d" % rdelta) if rdelta >= 0 else ("%d" % rdelta)
+				EventBus.toast_requested.emit("%s! Score %d/%d • $%d • Rep %s" % [verdict, int(res.get("score", 0)), int(res.get("target_score", 0)), pay, rstr], rcol)
+				deliver_picker_gig_id = ""
+			else:
+				EventBus.toast_requested.emit(String(res.get("reason", "Delivery failed.")), COL_PINK)
+			_render_tab()
+		)
+		row.add_child(send_btn)
+
+
+func _build_pitch_picker(parent_v: VBoxContainer, gig: Dictionary) -> void:
+	var gid: String = String(gig.get("id", ""))
+	var offered: int = int(round(float(gig.get("base_payout", 0)) * GameState.get_networking_payout_multiplier()))
+	var box := PanelContainer.new()
+	box.add_theme_stylebox_override("panel", _box(Color("#120d26"), COL_CYAN, 1, 5, 4))
+	parent_v.add_child(box)
+	var bv := VBoxContainer.new()
+	bv.add_theme_constant_override("separation", 4)
+	box.add_child(bv)
+	bv.add_child(_lbl("PICK PORTFOLIO TO PITCH:", 6, COL_CYAN))
+
+	var cat_row := HBoxContainer.new()
+	cat_row.add_theme_constant_override("separation", 3)
+	bv.add_child(cat_row)
+	for cat: Dictionary in GameState.PHOTO_CATEGORIES:
+		var cid: String = String(cat["id"])
+		var is_sel: bool = (cid == pitch_selected_cat)
+		var ccol := Color(String(cat["color"]))
+		var cbtn := Button.new()
+		cbtn.text = String(cat["short"])
+		cbtn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		cbtn.add_theme_font_size_override("font_size", 6)
+		_style_btn(cbtn, ccol if is_sel else COL_PANEL, COL_TEXT if is_sel else ccol, COL_BG if is_sel else ccol, 1)
+		var cap_cid: String = cid
+		cbtn.pressed.connect(func() -> void:
+			pitch_selected_cat = cap_cid
+			_render_tab()
+		)
+		cat_row.add_child(cbtn)
+
+	var ev: Dictionary = GameState.evaluate_gig_pitch(gid, pitch_selected_cat)
+	var genre_match: bool = bool(ev.get("genre_match", false))
+	var p_score: int = int(ev.get("portfolio_score", 0))
+	var min_score: int = int(ev.get("min_score", 0))
+	var chance_pct: int = int(round(float(ev.get("accept_chance", 0.0)) * 100.0))
+	var can_pitch: bool = bool(ev.get("ok", false))
+
+	var stat_row := HBoxContainer.new()
+	stat_row.add_theme_constant_override("separation", 8)
+	bv.add_child(stat_row)
+	stat_row.add_child(_lbl("✓ Genre Match" if genre_match else "✗ Off-Genre", 7, COL_MINT if genre_match else COL_PINK))
+	stat_row.add_child(_lbl("Port %d/%d" % [p_score, min_score], 7, COL_CYAN if p_score >= min_score else COL_GOLD))
+	stat_row.add_child(_lbl("Accept %d%%" % chance_pct, 7, COL_GOLD))
+	var ssp := Control.new()
+	ssp.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	stat_row.add_child(ssp)
+	stat_row.add_child(_lbl("Offered $%d" % offered, 7, COL_MINT))
+
+	var act_row := HBoxContainer.new()
+	act_row.add_theme_constant_override("separation", 6)
+	bv.add_child(act_row)
+	var reason_lbl := _lbl(String(ev.get("reason", "")), 6, COL_MUTED if can_pitch else COL_PINK)
+	reason_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	act_row.add_child(reason_lbl)
+
+	var send_p := Button.new()
+	send_p.text = "SEND PITCH (-5 EN)"
+	send_p.disabled = not can_pitch
+	send_p.add_theme_font_size_override("font_size", 7)
+	_style_btn(send_p, Color("#1c3d42"), COL_CYAN, COL_CYAN, 1)
+	send_p.pressed.connect(func() -> void:
+		var res: Dictionary = GameState.pitch_photo_gig(gid, pitch_selected_cat)
+		if not bool(res.get("ok", false)):
+			EventBus.toast_requested.emit(String(res.get("reason", "Pitch failed.")), COL_PINK)
+		else:
+			pitch_picker_gig_id = ""
+		_render_tab()
+	)
+	act_row.add_child(send_p)
+
+
+func _build_side_quests_view(parent_v: VBoxContainer) -> void:
+	var scroll := ScrollContainer.new()
+	scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	parent_v.add_child(scroll)
+
+	var qlist := VBoxContainer.new()
+	qlist.custom_minimum_size = Vector2(448, 0)
+	qlist.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	qlist.add_theme_constant_override("separation", 5)
+	scroll.add_child(qlist)
+
 	if GameState.active_quests.is_empty():
-		v.add_child(_lbl("No active quests yet.\nTap below to pull a fresh gig from your network!", 8, COL_MUTED))
+		qlist.add_child(_lbl("No active side quests yet.\nTap below to pull a fresh quest from your network!", 8, COL_MUTED))
 	else:
 		for k: Variant in GameState.active_quests.keys():
 			var q: Dictionary = GameState.active_quests[k] as Dictionary
 			var qc := PanelContainer.new()
 			qc.add_theme_stylebox_override("panel", _box(COL_CARD, COL_CYAN, 1, 8, 6))
-			var qv := VBoxContainer.new(); qv.add_theme_constant_override("separation", 2); qc.add_child(qv)
+			var qv := VBoxContainer.new()
+			qv.add_theme_constant_override("separation", 2)
+			qc.add_child(qv)
 			qv.add_child(_lbl("★ %s   (+$%d)" % [String(q.get("title", k)), int(q.get("reward_money", 0))], 9, COL_GOLD))
-			var qd := _lbl(String(q.get("description", "")), 7, COL_TEXT); qd.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; qv.add_child(qd)
-			v.add_child(qc)
-	var sp := Control.new(); sp.size_flags_vertical = Control.SIZE_EXPAND_FILL; v.add_child(sp)
+			var qd := _lbl(String(q.get("description", "")), 7, COL_TEXT)
+			qd.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			qv.add_child(qd)
+			qlist.add_child(qc)
+
 	var ref_btn := Button.new()
 	ref_btn.text = "↻ Refresh Networking Feed (Grab Quest)"
-	ref_btn.custom_minimum_size = Vector2(0, 30)
-	ref_btn.add_theme_font_size_override("font_size", 9)
+	ref_btn.custom_minimum_size = Vector2(0, 28)
+	ref_btn.add_theme_font_size_override("font_size", 8)
 	_style_btn(ref_btn, COL_VIOLET, COL_CYAN, COL_TEXT, 1)
 	ref_btn.pressed.connect(func() -> void:
 		for qp: String in QUEST_POOL:
@@ -1060,28 +1510,327 @@ func _build_quests_tab() -> void:
 				break
 		_render_tab()
 	)
-	v.add_child(ref_btn)
+	parent_v.add_child(ref_btn)
 
 
 # ---------------------------------------------------------------------------
-# TAB 6: ALBUM — Built right into your Cyber Phone!
+# TAB 6: ALBUM & PORTFOLIO — Real Thumbnails + Tagging + 6 Portfolios
 # ---------------------------------------------------------------------------
 
 func _build_album_tab() -> void:
 	var card := PanelContainer.new()
-	card.position = Vector2(0, 2); card.size = Vector2(480, 274)
-	card.add_theme_stylebox_override("panel", _box(COL_PANEL, Color("#b896ff"), 1, 10, 10))
+	card.position = Vector2(0, 2)
+	card.size = Vector2(480, 274)
+	card.add_theme_stylebox_override("panel", _box(COL_PANEL, Color("#b896ff"), 1, 8, 6))
 	content_host.add_child(card)
-	var v := VBoxContainer.new(); v.add_theme_constant_override("separation", 6); card.add_child(v)
-	v.add_child(_lbl("PHOTO ALBUM  (%d shots)" % GameState.photo_album.size(), 10, Color("#b896ff")))
-	if GameState.photo_album.is_empty():
-		v.add_child(_lbl("No photos captured yet!\nPress [C] in your apartment to snap the Neo-Istanbul skyline.", 8, COL_MUTED))
+
+	var v := VBoxContainer.new()
+	v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	v.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	v.add_theme_constant_override("separation", 5)
+	card.add_child(v)
+
+	# Sub-toggle bar: [Photos] | [Portfolio]
+	var sub_row := HBoxContainer.new()
+	sub_row.add_theme_constant_override("separation", 6)
+	v.add_child(sub_row)
+
+	var photos_btn := Button.new()
+	photos_btn.text = "Photos (%d)" % GameState.photo_album.size()
+	photos_btn.custom_minimum_size = Vector2(104, 22)
+	photos_btn.add_theme_font_size_override("font_size", 8)
+	_style_btn(photos_btn, Color("#b896ff") if album_subtab == 0 else COL_CARD, COL_TEXT if album_subtab == 0 else COL_VIOLET_LT, COL_BG if album_subtab == 0 else COL_TEXT, 1)
+	photos_btn.pressed.connect(func() -> void:
+		album_subtab = 0
+		_render_tab()
+	)
+	sub_row.add_child(photos_btn)
+
+	var port_btn := Button.new()
+	port_btn.text = "Portfolio"
+	port_btn.custom_minimum_size = Vector2(88, 22)
+	port_btn.add_theme_font_size_override("font_size", 8)
+	_style_btn(port_btn, COL_PINK if album_subtab == 1 else COL_CARD, COL_TEXT if album_subtab == 1 else COL_VIOLET_LT, COL_BG if album_subtab == 1 else COL_TEXT, 1)
+	port_btn.pressed.connect(func() -> void:
+		album_subtab = 1
+		portfolio_picker_open = false
+		_render_tab()
+	)
+	sub_row.add_child(port_btn)
+
+	var sp_hdr := Control.new()
+	sp_hdr.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	sub_row.add_child(sp_hdr)
+	sub_row.add_child(_lbl("PHOTO LV.%d • EDIT LV.%d" % [GameState.get_photo_skill_level(), GameState.get_editing_skill_level()], 6, COL_MUTED))
+
+	if album_subtab == 0:
+		_build_album_photos_view(v)
 	else:
+		_build_portfolio_view(v)
+
+
+func _build_album_photos_view(parent_v: VBoxContainer) -> void:
+	if GameState.photo_album.is_empty():
+		parent_v.add_child(_lbl("No photos captured yet!\nPress [C] in your apartment to snap Mochi or the skyline.", 8, COL_MUTED))
+		return
+
+	var scroll := ScrollContainer.new()
+	scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	parent_v.add_child(scroll)
+
+	var list_v := VBoxContainer.new()
+	list_v.custom_minimum_size = Vector2(448, 0)
+	list_v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	list_v.add_theme_constant_override("separation", 4)
+	scroll.add_child(list_v)
+
+	for i: int in range(GameState.photo_album.size() - 1, -1, -1):
+		var p: Dictionary = GameState.photo_album[i]
+		var pid: String = String(p.get("id", ""))
+		var p_tag: String = String(p.get("primary_tag", "street"))
+		var cdef: Dictionary = GameState.get_photo_category_def(p_tag)
+		var tag_col := Color(String(cdef.get("color", "#45f0ff")))
+		var tag_short: String = String(cdef.get("short", p_tag.to_upper()))
+		var verified: bool = GameState.is_photo_tag_verified(p, p_tag)
+		var is_edited: bool = bool(p.get("is_edited", false))
+		var eff: int = GameState.get_photo_effective_score(p)
+		var raw_s: int = int(p.get("raw_score", eff))
+		var grade: String = GameState.get_photo_grade(eff)
+		var pinned: bool = _is_photo_in_portfolio(p_tag, pid)
+
+		var pc := PanelContainer.new()
+		pc.add_theme_stylebox_override("panel", _box(COL_CARD, COL_MINT if is_edited else COL_PINK, 1, 5, 4))
+		list_v.add_child(pc)
+
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 7)
+		pc.add_child(row)
+		row.add_child(_make_photo_thumb(p, Vector2(56, 36)))
+
+		var info_v := VBoxContainer.new()
+		info_v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		info_v.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		info_v.add_theme_constant_override("separation", 2)
+		row.add_child(info_v)
+		info_v.add_child(_lbl("%s  •  D%d" % [String(p.get("subject_label", p.get("subject_tag", "photo"))), int(p.get("day", 1))], 8, COL_TEXT))
+		var score_txt: String = "%d %s [EDITED] (Raw %d)" % [eff, grade, raw_s] if is_edited else "%d %s  (Raw)" % [eff, grade]
+		info_v.add_child(_lbl(score_txt, 7, COL_MINT if is_edited else COL_GOLD))
+
+		var act_v := VBoxContainer.new()
+		act_v.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		act_v.add_theme_constant_override("separation", 2)
+		row.add_child(act_v)
+
+		var tag_btn := Button.new()
+		tag_btn.text = "%s %s" % [tag_short, "✓" if verified else "⚠ Off-Genre"]
+		tag_btn.custom_minimum_size = Vector2(92, 16)
+		tag_btn.add_theme_font_size_override("font_size", 6)
+		_style_btn(tag_btn, Color("#18132e"), tag_col if verified else COL_PINK, tag_col if verified else COL_PINK, 1)
+		var cap_pid: String = pid
+		var cap_tag: String = p_tag
+		tag_btn.pressed.connect(func() -> void:
+			_cycle_primary_tag(cap_pid, cap_tag)
+			_render_tab()
+		)
+		act_v.add_child(tag_btn)
+
+		var pin_btn := Button.new()
+		pin_btn.text = "Pinned ✓" if pinned else "+ Pin"
+		pin_btn.custom_minimum_size = Vector2(92, 16)
+		pin_btn.add_theme_font_size_override("font_size", 6)
+		_style_btn(pin_btn, Color("#1f3b3a") if pinned else COL_VIOLET, COL_MINT if pinned else COL_CYAN, COL_MINT if pinned else COL_TEXT, 1)
+		pin_btn.pressed.connect(func() -> void:
+			var res: Dictionary = GameState.toggle_photo_in_portfolio(cap_tag, cap_pid)
+			if not bool(res.get("ok", false)):
+				EventBus.toast_requested.emit(String(res.get("message", "Could not pin photo.")), COL_PINK)
+			_render_tab()
+		)
+		act_v.add_child(pin_btn)
+
+
+func _build_portfolio_view(parent_v: VBoxContainer) -> void:
+	# 6 Category Selector Buttons
+	var cat_row := HBoxContainer.new()
+	cat_row.add_theme_constant_override("separation", 3)
+	parent_v.add_child(cat_row)
+	for cat: Dictionary in GameState.PHOTO_CATEGORIES:
+		var cid: String = String(cat["id"])
+		var ccol := Color(String(cat["color"]))
+		var csum: Dictionary = GameState.get_portfolio_summary(cid)
+		var is_sel: bool = (cid == selected_portfolio_cat)
+		var cb := Button.new()
+		cb.text = "%s\n%d (%s)" % [String(cat["short"]), int(csum["score"]), String(csum["rank"])]
+		cb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		cb.custom_minimum_size = Vector2(0, 26)
+		cb.add_theme_font_size_override("font_size", 6)
+		_style_btn(cb, ccol if is_sel else COL_CARD, COL_TEXT if is_sel else ccol, COL_BG if is_sel else ccol, 1)
+		var cap_cid: String = cid
+		cb.pressed.connect(func() -> void:
+			selected_portfolio_cat = cap_cid
+			portfolio_picker_open = false
+			_render_tab()
+		)
+		cat_row.add_child(cb)
+
+	var summary: Dictionary = GameState.get_portfolio_summary(selected_portfolio_cat)
+	var cat_def: Dictionary = GameState.get_photo_category_def(selected_portfolio_cat)
+	var cat_col := Color(String(cat_def.get("color", "#45f0ff")))
+	var cat_name: String = String(cat_def.get("name", selected_portfolio_cat.capitalize()))
+
+	var hdr := PanelContainer.new()
+	hdr.add_theme_stylebox_override("panel", _box(COL_CARD, cat_col, 1, 7, 4))
+	parent_v.add_child(hdr)
+	var hr := HBoxContainer.new()
+	hr.add_theme_constant_override("separation", 8)
+	hdr.add_child(hr)
+	hr.add_child(_lbl(cat_name, 8, cat_col))
+	var hsp := Control.new()
+	hsp.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	hr.add_child(hsp)
+	hr.add_child(_lbl("Score %d/100 (%s)  •  Verified %d/4  •  Unique %d" % [
+		int(summary["score"]),
+		String(summary["rank"]),
+		int(summary["verified_count"]),
+		int(summary["unique_subjects"]),
+	], 7, COL_TEXT))
+
+	var scroll := ScrollContainer.new()
+	scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	parent_v.add_child(scroll)
+
+	var body_v := VBoxContainer.new()
+	body_v.custom_minimum_size = Vector2(448, 0)
+	body_v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	body_v.add_theme_constant_override("separation", 5)
+	scroll.add_child(body_v)
+
+	# 2x2 Showcase Grid (4 slots)
+	var grid := GridContainer.new()
+	grid.columns = 2
+	grid.add_theme_constant_override("h_separation", 6)
+	grid.add_theme_constant_override("v_separation", 5)
+	body_v.add_child(grid)
+
+	var photo_ids: Array = summary.get("photo_ids", []) as Array
+	for slot_i: int in range(GameState.PORTFOLIO_MAX_SLOTS):
+		if slot_i < photo_ids.size():
+			var pid: String = String(photo_ids[slot_i])
+			var p: Dictionary = GameState.get_photo_by_id(pid)
+			var verified: bool = GameState.is_photo_tag_verified(p, selected_portfolio_cat)
+			var eff: int = GameState.get_photo_effective_score(p)
+			var grade: String = GameState.get_photo_grade(eff)
+
+			var sc := PanelContainer.new()
+			sc.custom_minimum_size = Vector2(220, 62)
+			sc.add_theme_stylebox_override("panel", _box(COL_CARD, cat_col if verified else COL_PINK, 1, 5, 4))
+			var srow := HBoxContainer.new()
+			srow.add_theme_constant_override("separation", 6)
+			sc.add_child(srow)
+			srow.add_child(_make_photo_thumb(p, Vector2(60, 40)))
+
+			var sv := VBoxContainer.new()
+			sv.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			sv.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+			sv.add_theme_constant_override("separation", 1)
+			srow.add_child(sv)
+			sv.add_child(_lbl(String(p.get("subject_label", pid)), 7, COL_TEXT))
+			sv.add_child(_lbl("%d %s%s" % [eff, grade, " [ED]" if bool(p.get("is_edited", false)) else ""], 7, COL_MINT if verified else COL_GOLD))
+			sv.add_child(_lbl("✓ Verified" if verified else "⚠ Off-Genre (x0.35)", 6, COL_MINT if verified else COL_PINK))
+
+			var rem_btn := Button.new()
+			rem_btn.text = "×"
+			rem_btn.custom_minimum_size = Vector2(18, 18)
+			rem_btn.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+			rem_btn.add_theme_font_size_override("font_size", 8)
+			_style_btn(rem_btn, Color("#3b1a36"), COL_PINK, COL_PINK, 1)
+			var cap_pid: String = pid
+			rem_btn.pressed.connect(func() -> void:
+				GameState.toggle_photo_in_portfolio(selected_portfolio_cat, cap_pid)
+				_render_tab()
+			)
+			srow.add_child(rem_btn)
+			grid.add_child(sc)
+		else:
+			var empty_btn := Button.new()
+			empty_btn.text = "+ Add Photo"
+			empty_btn.custom_minimum_size = Vector2(220, 62)
+			empty_btn.add_theme_font_size_override("font_size", 8)
+			_style_btn(empty_btn, Color("#161029"), Color("#564380"), COL_MUTED, 1)
+			empty_btn.pressed.connect(func() -> void:
+				portfolio_picker_open = not portfolio_picker_open
+				_render_tab()
+			)
+			grid.add_child(empty_btn)
+
+	# Inline Album Picker sorted by score descending
+	if portfolio_picker_open:
+		var pk_box := PanelContainer.new()
+		pk_box.add_theme_stylebox_override("panel", _box(Color("#120d26"), COL_CYAN, 1, 6, 5))
+		body_v.add_child(pk_box)
+		var pv := VBoxContainer.new()
+		pv.add_theme_constant_override("separation", 3)
+		pk_box.add_child(pv)
+
+		var pk_hdr := HBoxContainer.new()
+		pv.add_child(pk_hdr)
+		pk_hdr.add_child(_lbl("ADD TO %s PORTFOLIO (sorted by score)" % cat_name.to_upper(), 6, COL_CYAN))
+		var psp := Control.new()
+		psp.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		pk_hdr.add_child(psp)
+		var close_pk := Button.new()
+		close_pk.text = "Done"
+		close_pk.add_theme_font_size_override("font_size", 6)
+		_style_btn(close_pk, COL_CARD, COL_VIOLET_LT, COL_TEXT, 1)
+		close_pk.pressed.connect(func() -> void:
+			portfolio_picker_open = false
+			_render_tab()
+		)
+		pk_hdr.add_child(close_pk)
+
+		var candidates: Array[Dictionary] = []
 		for p: Dictionary in GameState.photo_album:
-			var pc := PanelContainer.new()
-			pc.add_theme_stylebox_override("panel", _box(COL_CARD, COL_PINK, 1, 8, 5))
-			pc.add_child(_lbl("Day %d  •  %s   |   Score: %d   |   +$%d" % [int(p.get("day", 1)), String(p.get("subject_tag", "photo")), int(p.get("score", 0)), int(p.get("payout", 0))], 8, COL_TEXT))
-			v.add_child(pc)
+			var cid: String = String(p.get("id", ""))
+			if not photo_ids.has(cid):
+				candidates.append(p)
+		candidates.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+			return GameState.get_photo_effective_score(a) > GameState.get_photo_effective_score(b)
+		)
+
+		if candidates.is_empty():
+			pv.add_child(_lbl("No other photos available. Shoot more with [C]!", 7, COL_MUTED))
+		else:
+			for p: Dictionary in candidates:
+				var cid: String = String(p.get("id", ""))
+				var eff: int = GameState.get_photo_effective_score(p)
+				var grade: String = GameState.get_photo_grade(eff)
+				var verified: bool = GameState.is_photo_tag_verified(p, selected_portfolio_cat)
+				var prow := HBoxContainer.new()
+				prow.add_theme_constant_override("separation", 6)
+				pv.add_child(prow)
+				prow.add_child(_make_photo_thumb(p, Vector2(36, 24)))
+				var txt: String = "%s  •  %d (%s)  %s" % [String(p.get("subject_label", cid)), eff, grade, "✓" if verified else "⚠ Off-Genre"]
+				var lbl := _lbl(txt, 7, COL_TEXT if verified else COL_MUTED)
+				lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+				prow.add_child(lbl)
+				var add_b := Button.new()
+				add_b.text = "ADD"
+				add_b.add_theme_font_size_override("font_size", 6)
+				_style_btn(add_b, COL_VIOLET, cat_col if verified else COL_GOLD, COL_TEXT, 1)
+				var cap_cid: String = cid
+				add_b.pressed.connect(func() -> void:
+					var res: Dictionary = GameState.toggle_photo_in_portfolio(selected_portfolio_cat, cap_cid)
+					if not bool(res.get("ok", false)):
+						EventBus.toast_requested.emit(String(res.get("message", "Portfolio full.")), COL_PINK)
+						portfolio_picker_open = false
+					elif int(GameState.get_portfolio_summary(selected_portfolio_cat)["count"]) >= GameState.PORTFOLIO_MAX_SLOTS:
+						portfolio_picker_open = false
+					_render_tab()
+				)
+				prow.add_child(add_b)
 
 
 # ---------------------------------------------------------------------------

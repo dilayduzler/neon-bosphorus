@@ -26,6 +26,27 @@ const TILE: int = 32
 const WORLD_W: int = 22 * TILE # 704px
 const WORLD_H: int = 12 * TILE # 384px
 
+const PHOTO_SUBJECT_DEFS: Dictionary = {
+	"drums": {
+		"subject_id": "apt_drums",
+		"subject_label": "Midnight Jam Kit",
+		"subject_tag": &"drums_jam",
+		"photo_tags": ["event", "cozy"],
+	},
+	"wardrobe": {
+		"subject_id": "apt_wardrobe",
+		"subject_label": "Goth-Cyber Lookbook",
+		"subject_tag": &"wardrobe_fit",
+		"photo_tags": ["editorial", "portrait"],
+	},
+	"pc_desk": {
+		"subject_id": "apt_desk",
+		"subject_label": "Bosphorus Desk Setup",
+		"subject_tag": &"lofi_desk",
+		"photo_tags": ["cozy", "editorial"],
+	},
+}
+
 @onready var photography_system: CanvasLayer = $PhotographySystem
 @onready var player: CharacterBody2D = $Player
 @onready var cam: Camera2D = $Camera2D
@@ -66,7 +87,7 @@ func _ready() -> void:
 
 
 func _process(_delta: float) -> void:
-	if cam != null and player != null:
+	if cam != null and player != null and not bool(cam.get_meta("photo_override", false)):
 		# Smoothly clamp camera within the 22x12 tile apartment bounds
 		var half_w: float = 320.0
 		var half_h: float = 180.0
@@ -471,8 +492,20 @@ func _spawn_mochi() -> void:
 	mochi = CharacterBody2D.new()
 	mochi.name = "MochiCat"
 	mochi.set_script(MochiScript)
+	mochi.set_meta("npc_id", "mochi")
+	mochi.set_meta("subject_tag", &"istanbul_cat")
+	mochi.set_meta("subject_id", "mochi_cat")
+	mochi.set_meta("subject_label", "Mochi the Cat")
+	mochi.set_meta("photo_tags", ["cozy", "portrait"])
 	room_sort.add_child(mochi)
 	mochi.call("setup", grid, Vector2i(8, 7))
+	if photography_system != null and photography_system.has_method("register_subject"):
+		photography_system.register_subject(mochi, {
+			"subject_id": "mochi_cat",
+			"subject_label": "Mochi the Cat",
+			"subject_tag": &"istanbul_cat",
+			"photo_tags": ["cozy", "portrait"],
+		})
 
 
 func _register_skyline_photo_subject() -> void:
@@ -480,9 +513,17 @@ func _register_skyline_photo_subject() -> void:
 	skyline_marker.name = "CyberSkylineSubject"
 	skyline_marker.position = Vector2(7.5 * TILE, 1.5 * TILE)
 	skyline_marker.set_meta("subject_tag", &"cyber_skyline")
+	skyline_marker.set_meta("subject_id", "apt_skyline")
+	skyline_marker.set_meta("subject_label", "Istanbul Rain Skyline")
+	skyline_marker.set_meta("photo_tags", ["landscape", "street"])
 	add_child(skyline_marker)
 	if photography_system != null and photography_system.has_method("register_subject"):
-		photography_system.register_subject(skyline_marker)
+		photography_system.register_subject(skyline_marker, {
+			"subject_id": "apt_skyline",
+			"subject_label": "Istanbul Rain Skyline",
+			"subject_tag": &"cyber_skyline",
+			"photo_tags": ["landscape", "street"],
+		})
 
 
 # ---------------------------------------------------------------------------
@@ -578,12 +619,27 @@ func _spawn_furniture_node(res: Resource, origin: Vector2i, rot: int) -> Node2D:
 	furniture_nodes[iid] = node
 	if iid == "lamp" and lamp_light != null:
 		lamp_light.position = Vector2(origin.x * TILE + size_px.x * 0.5, origin.y * TILE + size_px.y * 0.5)
+	if PHOTO_SUBJECT_DEFS.has(iid) and photography_system != null and photography_system.has_method("register_subject"):
+		var sdef: Dictionary = PHOTO_SUBJECT_DEFS[iid] as Dictionary
+		node.set_meta("subject_tag", sdef["subject_tag"])
+		node.set_meta("subject_id", sdef["subject_id"])
+		node.set_meta("subject_label", sdef["subject_label"])
+		node.set_meta("photo_tags", sdef["photo_tags"])
+		photography_system.register_subject(node, sdef)
 	return node
 
 
 # ---------------------------------------------------------------------------
 # Facing-Tile [E] Interaction (Moves Automatically With Furniture!)
 # ---------------------------------------------------------------------------
+
+func get_facing_npc_id(facing_cell: Vector2i, player_cell: Vector2i) -> String:
+	if mochi != null and is_instance_valid(mochi):
+		var mcell: Vector2i = mochi.call("get_current_cell")
+		if mcell == facing_cell or player_cell.distance_squared_to(mcell) <= 1:
+			return "mochi"
+	return ""
+
 
 func _get_target_info(facing_cell: Vector2i, player_cell: Vector2i) -> Dictionary:
 	# 1. Check Mochi first if she's on the facing tile (or overlapping)
@@ -626,18 +682,13 @@ func try_facing_interact(facing_cell: Vector2i, player_cell: Vector2i) -> bool:
 			EventBus.pc_desktop_toggled.emit(true)
 			return true
 		"sleep":
-			GameState.rest_player(true)
-			GameState.save_game()
-			EventBus.toast_requested.emit("Slept soundly! Next morning + saved.", Color(0.37, 0.95, 0.70))
+			GameState.sleep_to_next_day()
 			return true
 		"wardrobe":
 			EventBus.hub_toggled.emit(1)
 			return true
 		"fridge":
-			if GameState.eat_food(12, 45, 20):
-				EventBus.toast_requested.emit("Ate a late-night snack! +45 Food", Color(0.37, 0.95, 0.70))
-			else:
-				EventBus.toast_requested.emit("Need $12 for a snack!", Color(1.0, 0.55, 0.45))
+			GameState.eat_food(45, 10, 12, "Late-Night Snack")
 			return true
 		"lamp":
 			lamp_on = not lamp_on

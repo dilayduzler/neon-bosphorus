@@ -200,6 +200,18 @@ func _spawn_world_entities() -> void:
 		"We are pitching tomorrow and need a crisp neon photo of the Galata Tower spire.",
 		"Press [C], frame the glowing tower above the railing, and hit [SPACE] for $450!"
 	]))
+	kaan.set_meta("npc_id", "kaan")
+	kaan.set_meta("subject_tag", &"kaan_founder")
+	kaan.set_meta("subject_id", "kaan_founder")
+	kaan.set_meta("subject_label", "Kaan at Galata")
+	kaan.set_meta("photo_tags", ["portrait", "editorial"])
+	if photography_system != null and photography_system.has_method("register_subject"):
+		photography_system.register_subject(kaan, {
+			"subject_id": "kaan_founder",
+			"subject_label": "Kaan at Galata",
+			"subject_tag": &"kaan_founder",
+			"photo_tags": ["portrait", "editorial"],
+		})
 
 	# 2. Startup Dual-Monitor Coding Desk (triggers Coding Mini-Game!)
 	var desk := _make_interactable(
@@ -236,21 +248,54 @@ func _spawn_world_entities() -> void:
 	tower_marker.name = "GalataTowerSubject"
 	tower_marker.position = Vector2(236, 48)
 	tower_marker.set_meta("subject_tag", &"galata_tower")
+	tower_marker.set_meta("subject_id", "galata_tower")
+	tower_marker.set_meta("subject_label", "Galata Tower Spire")
+	tower_marker.set_meta("photo_tags", ["landscape", "street"])
 	add_child(tower_marker)
 	if photography_system != null and photography_system.has_method("register_subject"):
-		photography_system.register_subject(tower_marker)
+		photography_system.register_subject(tower_marker, {
+			"subject_id": "galata_tower",
+			"subject_label": "Galata Tower Spire",
+			"subject_tag": &"galata_tower",
+			"photo_tags": ["landscape", "street"],
+		})
 
 	# 6. Tuxedo Rooftop Cat photo subject
 	var cat := Node2D.new()
 	cat.name = "RooftopTuxedoCat"
 	cat.position = Vector2(392, 118)
 	cat.set_meta("subject_tag", &"rooftop_cat")
+	cat.set_meta("subject_id", "rooftop_cat")
+	cat.set_meta("subject_label", "Rooftop Tuxedo Cat")
+	cat.set_meta("photo_tags", ["cozy"])
 	var cat_sprite := Sprite2D.new()
 	cat_sprite.texture = TUXEDO_CAT_TEXTURE
 	cat.add_child(cat_sprite)
 	add_child(cat)
 	if photography_system != null and photography_system.has_method("register_subject"):
-		photography_system.register_subject(cat)
+		photography_system.register_subject(cat, {
+			"subject_id": "rooftop_cat",
+			"subject_label": "Rooftop Tuxedo Cat",
+			"subject_tag": &"rooftop_cat",
+			"photo_tags": ["cozy"],
+		})
+
+	# 7. Night Roof Stage vibe photo subject marker
+	var stage_marker := Node2D.new()
+	stage_marker.name = "NightRoofStage"
+	stage_marker.position = Vector2(316, 62)
+	stage_marker.set_meta("subject_tag", &"roof_night_stage")
+	stage_marker.set_meta("subject_id", "roof_night_stage")
+	stage_marker.set_meta("subject_label", "Night Roof Vibe")
+	stage_marker.set_meta("photo_tags", ["event", "street"])
+	add_child(stage_marker)
+	if photography_system != null and photography_system.has_method("register_subject"):
+		photography_system.register_subject(stage_marker, {
+			"subject_id": "roof_night_stage",
+			"subject_label": "Night Roof Vibe",
+			"subject_tag": &"roof_night_stage",
+			"photo_tags": ["event", "street"],
+		})
 
 
 func _make_interactable(node_name: String, pos: Vector2, tex: Texture2D, prompt: String) -> Node2D:

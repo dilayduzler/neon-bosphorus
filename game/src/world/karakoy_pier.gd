@@ -199,6 +199,18 @@ func _spawn_world_entities() -> void:
 		"An indie magazine editor just stopped by looking for a crisp shot of our orange tabby on Pier 07.",
 		"Press [C] to pull up your camera and [SPACE] to snap the cat! Pays $300 toward your $1M goal."
 	]))
+	deniz.set_meta("npc_id", "barista")
+	deniz.set_meta("subject_tag", &"deniz_barista")
+	deniz.set_meta("subject_id", "deniz_barista")
+	deniz.set_meta("subject_label", "Barista Deniz")
+	deniz.set_meta("photo_tags", ["portrait", "street"])
+	if photography_system != null and photography_system.has_method("register_subject"):
+		photography_system.register_subject(deniz, {
+			"subject_id": "deniz_barista",
+			"subject_label": "Barista Deniz",
+			"subject_tag": &"deniz_barista",
+			"photo_tags": ["portrait", "street"],
+		})
 
 	# 2. Freelance Coding Desk (Real-time cozy coding gig station)
 	var desk := _make_interactable(
@@ -251,12 +263,37 @@ func _spawn_world_entities() -> void:
 	cat.name = "IstanbulCat"
 	cat.position = Vector2(328, 224)
 	cat.set_meta("subject_tag", &"istanbul_cat")
+	cat.set_meta("subject_id", "pier_cat")
+	cat.set_meta("subject_label", "Pier 07 Tabby")
+	cat.set_meta("photo_tags", ["cozy", "street"])
 	var cat_sprite := Sprite2D.new()
 	cat_sprite.texture = CAT_TEXTURE
 	cat.add_child(cat_sprite)
 	add_child(cat)
 	if photography_system != null and photography_system.has_method("register_subject"):
-		photography_system.register_subject(cat)
+		photography_system.register_subject(cat, {
+			"subject_id": "pier_cat",
+			"subject_label": "Pier 07 Tabby",
+			"subject_tag": &"istanbul_cat",
+			"photo_tags": ["cozy", "street"],
+		})
+
+	# 6. Karaköy Neon Sign photo subject marker
+	var neon_marker := Node2D.new()
+	neon_marker.name = "PierNeonSign"
+	neon_marker.position = Vector2(290, 52)
+	neon_marker.set_meta("subject_tag", &"pier_neon")
+	neon_marker.set_meta("subject_id", "pier_neon")
+	neon_marker.set_meta("subject_label", "Karaköy Neon Sign")
+	neon_marker.set_meta("photo_tags", ["street", "landscape"])
+	add_child(neon_marker)
+	if photography_system != null and photography_system.has_method("register_subject"):
+		photography_system.register_subject(neon_marker, {
+			"subject_id": "pier_neon",
+			"subject_label": "Karaköy Neon Sign",
+			"subject_tag": &"pier_neon",
+			"photo_tags": ["street", "landscape"],
+		})
 
 
 func _make_interactable(node_name: String, pos: Vector2, tex: Texture2D, prompt: String) -> Node2D:

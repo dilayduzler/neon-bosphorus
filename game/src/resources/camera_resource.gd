@@ -16,3 +16,8 @@ extends Resource
 @export var sway_speed: float = 2.4
 @export var focus_sweet_width: float = 0.16   # Width of sharp focus window (0..1)
 @export var payout_multiplier: float = 0.85
+@export var max_raw_score: int = 52
+@export var min_zoom: float = 1.0
+@export var max_zoom: float = 1.4
+@export var lens_softness: float = 0.55
+@export var color_cast: Color = Color(0.92, 0.96, 0.88, 1.0)
