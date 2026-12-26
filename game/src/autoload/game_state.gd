@@ -75,6 +75,31 @@ var earnings_by_source: Dictionary = {
 }
 
 var room_layouts: Dictionary = {} # room_id -> Array[{id, cell:[x,y], rot}]
+var photo_skill_xp: int = 0
+
+const BAG_TIERS: Array[Dictionary] = [
+	{"slots": 8, "cost": 0, "name": "Starter Tote"},
+	{"slots": 16, "cost": 350, "name": "Messenger Bag"},
+	{"slots": 24, "cost": 900, "name": "Cyber Courier Pack"},
+]
+
+const ITEM_CATALOG: Dictionary = {
+	"simit": {"name": "Simit", "short": "SM", "desc": "Sesame bagel. +25 Food, +5 HP.", "color": "#d49a52", "stack_max": 10, "kind": "food", "hunger": 25, "health": 5, "energy": 0, "price": 12},
+	"cay_cup": {"name": "Hot Çay", "short": "CY", "desc": "Tavşan kanı tea. +20 Energy, +8 Food.", "color": "#ff665e", "stack_max": 8, "kind": "food", "hunger": 8, "health": 4, "energy": 20, "price": 10},
+	"midnight_ramen": {"name": "Ramen", "short": "RM", "desc": "Late-night cup ramen. +45 Food, +12 HP.", "color": "#ff8f4a", "stack_max": 6, "kind": "food", "hunger": 45, "health": 12, "energy": 10, "price": 20},
+	"film_roll": {"name": "Film Roll", "short": "FL", "desc": "35mm ISO 400 roll. Photo gear (WIP).", "color": "#45f0ff", "stack_max": 5, "kind": "gear", "price": 45},
+	"mochi_treat": {"name": "Cat Treat", "short": "CT", "desc": "Mochi's favorite salmon snack!", "color": "#ff7ab8", "stack_max": 10, "kind": "gift", "price": 8},
+	"usb_drive": {"name": "Code USB", "short": "US", "desc": "Neon Bosphorus client build backups.", "color": "#a970ff", "stack_max": 1, "kind": "key", "price": 0},
+}
+
+var bag_slots: int = 8
+var inventory: Array[Dictionary] = [
+	{"id": "simit", "qty": 2},
+	{"id": "cay_cup", "qty": 1},
+	{"id": "film_roll", "qty": 1},
+	{"id": "mochi_treat", "qty": 2},
+	{"id": "usb_drive", "qty": 1},
+]
 
 enum InputMode {
 	EXPLORE,
@@ -84,6 +109,8 @@ enum InputMode {
 	CODING,
 	WARDROBE,
 	BUILD,
+	HUB,
+	PC_DESKTOP,
 }
 
 var input_mode: InputMode = InputMode.EXPLORE
@@ -538,7 +565,132 @@ func to_save_dict() -> Dictionary:
 		"completed_activities": completed_activities.duplicate(true),
 		"earnings_by_source": earnings_by_source.duplicate(true),
 		"room_layouts": room_layouts.duplicate(true),
+		"bag_slots": bag_slots,
+		"inventory": inventory.duplicate(true),
+		"photo_skill_xp": photo_skill_xp,
 	}
+
+
+func get_bag_next_cost() -> int:
+	for tier: Dictionary in BAG_TIERS:
+		if int(tier["slots"]) > bag_slots:
+			return int(tier["cost"])
+	return -1
+
+
+func get_bag_next_slots() -> int:
+	for tier: Dictionary in BAG_TIERS:
+		if int(tier["slots"]) > bag_slots:
+			return int(tier["slots"])
+	return bag_slots
+
+
+func upgrade_bag() -> bool:
+	var cost: int = get_bag_next_cost()
+	if cost < 0 or money < cost:
+		return false
+	money -= cost
+	bag_slots = get_bag_next_slots()
+	EventBus.money_changed.emit(money, -cost)
+	EventBus.inventory_changed.emit()
+	EventBus.toast_requested.emit("Bag upgraded to %d slots!" % bag_slots, Color(0.27, 0.94, 1.0))
+	return true
+
+
+func add_item(item_id: String, qty: int = 1) -> bool:
+	if not ITEM_CATALOG.has(item_id) or qty <= 0:
+		return false
+	var def: Dictionary = ITEM_CATALOG[item_id] as Dictionary
+	var stack_max: int = maxi(1, int(def.get("stack_max", 1)))
+	var left: int = qty
+	# Fill existing stacks first
+	for slot: Dictionary in inventory:
+		if String(slot.get("id", "")) == item_id:
+			var cur: int = int(slot.get("qty", 0))
+			var space: int = stack_max - cur
+			if space > 0:
+				var take: int = mini(left, space)
+				slot["qty"] = cur + take
+				left -= take
+				if left <= 0:
+					EventBus.inventory_changed.emit()
+					return true
+	# Create new stacks if bag has free slots
+	while left > 0:
+		if inventory.size() >= bag_slots:
+			EventBus.toast_requested.emit("Bag is full! (%d/%d)" % [inventory.size(), bag_slots], Color(1.0, 0.42, 0.50))
+			EventBus.inventory_changed.emit()
+			return false
+		var take_new: int = mini(left, stack_max)
+		inventory.append({"id": item_id, "qty": take_new})
+		left -= take_new
+	EventBus.inventory_changed.emit()
+	return true
+
+
+func remove_item(item_id: String, qty: int = 1) -> bool:
+	if qty <= 0:
+		return false
+	for i: int in range(inventory.size() - 1, -1, -1):
+		var slot: Dictionary = inventory[i]
+		if String(slot.get("id", "")) != item_id:
+			continue
+		var cur: int = int(slot.get("qty", 0))
+		if cur > qty:
+			slot["qty"] = cur - qty
+		else:
+			inventory.remove_at(i)
+		EventBus.inventory_changed.emit()
+		return true
+	return false
+
+
+func use_item(slot_index: int) -> bool:
+	if slot_index < 0 or slot_index >= inventory.size():
+		return false
+	var slot: Dictionary = inventory[slot_index]
+	var iid: String = String(slot.get("id", ""))
+	if not ITEM_CATALOG.has(iid):
+		return false
+	var def: Dictionary = ITEM_CATALOG[iid] as Dictionary
+	var kind: String = String(def.get("kind", ""))
+	if kind == "food":
+		hunger = clampi(hunger + int(def.get("hunger", 0)), 0, max_hunger)
+		health = clampi(health + int(def.get("health", 0)), 0, max_health)
+		energy = clampi(energy + int(def.get("energy", 0)), 0, max_energy)
+		EventBus.hunger_changed.emit(hunger, max_hunger)
+		EventBus.health_changed.emit(health, max_health)
+		EventBus.energy_changed.emit(energy, max_energy)
+		EventBus.toast_requested.emit("Used %s!" % String(def.get("name", iid)), Color(0.37, 0.95, 0.70))
+		var cur_q: int = int(slot.get("qty", 1))
+		if cur_q > 1:
+			slot["qty"] = cur_q - 1
+		else:
+			inventory.remove_at(slot_index)
+		EventBus.inventory_changed.emit()
+		return true
+	elif kind == "gift":
+		EventBus.toast_requested.emit("Save %s for Mochi! (WIP gift action)" % String(def.get("name", iid)), Color(1.0, 0.62, 0.80))
+		return false
+	EventBus.toast_requested.emit("%s (WIP / key item)" % String(def.get("name", iid)), Color(0.60, 0.85, 1.0))
+	return false
+
+
+func complete_photo_edit(match_pct: float) -> int:
+	if energy < 10:
+		EventBus.toast_requested.emit("Too tired to edit! Rest or drink çay.", Color(1.0, 0.45, 0.50))
+		return 0
+	energy = maxi(0, energy - 10)
+	var skill_bonus: int = int(photo_skill_xp / 50) * 12
+	var payout: int = int(round(30.0 + clampf(match_pct, 0.0, 1.0) * 110.0)) + skill_bonus
+	money += payout
+	photo_skill_xp += 20
+	earnings_by_source["photography"] = int(earnings_by_source.get("photography", 0)) + payout
+	advance_minutes(25)
+	EventBus.energy_changed.emit(energy, max_energy)
+	EventBus.money_changed.emit(money, payout)
+	EventBus.toast_requested.emit("Edited & sold photo! +$%d (%d%% match)" % [payout, int(round(match_pct * 100.0))], Color(0.37, 0.95, 0.70))
+	return payout
 
 
 func load_from_dict(data: Dictionary) -> bool:
@@ -608,6 +760,18 @@ func load_from_dict(data: Dictionary) -> bool:
 		room_layouts = (saved_layouts as Dictionary).duplicate(true)
 	else:
 		room_layouts = {}
+	bag_slots = clampi(int(data.get("bag_slots", 8)), 8, 24)
+	photo_skill_xp = maxi(0, int(data.get("photo_skill_xp", 0)))
+	var saved_inv: Variant = data.get("inventory", null)
+	if saved_inv is Array:
+		inventory.clear()
+		for slot_v: Variant in (saved_inv as Array):
+			if slot_v is Dictionary:
+				var sd: Dictionary = slot_v as Dictionary
+				var sid: String = String(sd.get("id", ""))
+				if ITEM_CATALOG.has(sid):
+					inventory.append({"id": sid, "qty": maxi(1, int(sd.get("qty", 1)))})
+	EventBus.inventory_changed.emit()
 	EventBus.money_changed.emit(money, 0)
 	EventBus.energy_changed.emit(energy, max_energy)
 	EventBus.health_changed.emit(health, max_health)

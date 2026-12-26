@@ -295,6 +295,36 @@ func _test_room_grid_physics_and_mochi() -> void:
 	# Save/load room_layouts roundtrip check
 	var gs: Node = root.get_node("/root/GameState")
 	gs.room_layouts["apartment"] = g.call("serialize_layout")
+	_test_inventory_hub_and_pc()
+
+
+func _test_inventory_hub_and_pc() -> void:
+	var gs: Node = root.get_node("/root/GameState")
+	_assert_true(gs.bag_slots == 8, "Starter bag starts with 8 unlocked slots")
+	_assert_true(gs.add_item("simit", 2), "Stacking existing simit succeeds")
+	var simit_qty: int = 0
+	for s: Dictionary in gs.inventory:
+		if String(s.get("id", "")) == "simit":
+			simit_qty = int(s.get("qty", 0))
+	_assert_true(simit_qty == 4, "Simit stack increments cleanly to 4")
+
+	gs.money = 100
+	_assert_true(not gs.upgrade_bag(), "Cannot upgrade bag without $350")
+	gs.money = 500
+	_assert_true(gs.upgrade_bag() and gs.bag_slots == 16, "Upgrades bag from 8 to 16 slots for $350")
+	_assert_true(gs.money == 150, "Bag upgrade deducts $350")
+
+	gs.hunger = 50
+	gs.energy = 100
+	var pre_xp: int = gs.photo_skill_xp
+	var paid: int = gs.complete_photo_edit(0.95)
+	_assert_true(paid > 100 and gs.photo_skill_xp == pre_xp + 20, "PC NeonLab photo edit pays out & grants +20 Photo XP")
+	_assert_true(gs.energy == 90, "PC NeonLab photo edit costs 10 Energy")
+
+	var hub_s := load("res://src/ui/hub_ui.gd") as GDScript
+	var pc_s := load("res://src/ui/pc_desktop_ui.gd") as GDScript
+	_assert_true(hub_s != null, "HubUI script loads cleanly")
+	_assert_true(pc_s != null, "PCDesktopUI script loads cleanly")
 
 
 func _test_save_and_load_roundtrip() -> void:

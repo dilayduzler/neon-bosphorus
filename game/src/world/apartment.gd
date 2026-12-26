@@ -179,7 +179,7 @@ func _build_catalog() -> void:
 	# Main Room (16x12)
 	_make_item("pc_desk", "PC desk", Vector2i(3, 1), SOLID,
 		Color("#6b4938"), Color("#2c1d18"), true, true,
-		"coding", "[E] Code Sprint v2", "", false, false, Color("#24d2f5"), 16)
+		"coding", "[E] Open PC Desktop", "", false, false, Color("#24d2f5"), 16)
 	_make_item("speaker", "Speaker", Vector2i(1, 2), SOLID,
 		Color("#2e3148"), Color("#181928"), true, true,
 		"wip", "[E] Lo-Fi Speaker (WIP)", "Music player minigame coming soon! (WIP)", false, false, Color("#606890"), 14)
@@ -623,7 +623,7 @@ func try_facing_interact(facing_cell: Vector2i, player_cell: Vector2i) -> bool:
 	var ik: String = String(res.get("interaction_kind"))
 	match ik:
 		"coding":
-			EventBus.coding_minigame_requested.emit(CODING_GIG)
+			EventBus.pc_desktop_toggled.emit(true)
 			return true
 		"sleep":
 			GameState.rest_player(true)

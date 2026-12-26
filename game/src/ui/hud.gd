@@ -111,7 +111,7 @@ func _build_hud() -> void:
 
 	hint_label = Label.new()
 	hint_label.position = Vector2(12, 343)
-	hint_label.text = "[WASD] Move  [E] Interact  [B] Arrange  [O] Wardrobe  [C] Camera  [TAB] Phone  [F5] Save"
+	hint_label.text = "[WASD] Move  [E] Use  [H] Hub  [I] Bag  [B] Arrange  [O] Wardrobe  [C] Cam  [TAB] Phone"
 	hint_label.add_theme_font_size_override("font_size", 9)
 	hint_label.add_theme_color_override("font_color", Color(0.84, 0.90, 0.98, 0.95))
 	root.add_child(hint_label)
