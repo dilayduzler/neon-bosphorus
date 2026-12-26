@@ -74,6 +74,8 @@ var earnings_by_source: Dictionary = {
 	"quests": 0,
 }
 
+var room_layouts: Dictionary = {} # room_id -> Array[{id, cell:[x,y], rot}]
+
 enum InputMode {
 	EXPLORE,
 	DIALOGUE,
@@ -81,6 +83,7 @@ enum InputMode {
 	PHONE,
 	CODING,
 	WARDROBE,
+	BUILD,
 }
 
 var input_mode: InputMode = InputMode.EXPLORE
@@ -534,6 +537,7 @@ func to_save_dict() -> Dictionary:
 		"photo_album": photo_album.duplicate(true),
 		"completed_activities": completed_activities.duplicate(true),
 		"earnings_by_source": earnings_by_source.duplicate(true),
+		"room_layouts": room_layouts.duplicate(true),
 	}
 
 
@@ -599,6 +603,11 @@ func load_from_dict(data: Dictionary) -> bool:
 			"coding": 0,
 			"quests": 0,
 		}
+	var saved_layouts: Variant = data.get("room_layouts", null)
+	if saved_layouts is Dictionary:
+		room_layouts = (saved_layouts as Dictionary).duplicate(true)
+	else:
+		room_layouts = {}
 	EventBus.money_changed.emit(money, 0)
 	EventBus.energy_changed.emit(energy, max_energy)
 	EventBus.health_changed.emit(health, max_health)

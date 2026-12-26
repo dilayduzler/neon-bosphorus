@@ -4,10 +4,10 @@
 [ext_resource type="Script" path="res://src/player/paper_doll.gd" id="2_paper_doll_script"]
 
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_body"]
-size = Vector2(22, 12)
+size = Vector2(20, 12)
 
 [sub_resource type="CircleShape2D" id="CircleShape2D_interact"]
-radius = 40.0
+radius = 30.0
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_prompt"]
 bg_color = Color(0.05, 0.06, 0.13, 0.92)
@@ -22,29 +22,31 @@ content_margin_right = 6.0
 content_margin_bottom = 2.0
 
 [node name="Player" type="CharacterBody2D"]
+collision_layer = 4
+collision_mask = 11
 script = ExtResource("1_player_script")
 
 [node name="PaperDoll" type="Node2D" parent="."]
-position = Vector2(0, 18)
+position = Vector2(0, 2)
 scale = Vector2(0.56, 0.56)
 script = ExtResource("2_paper_doll_script")
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="."]
-position = Vector2(0, 18)
+position = Vector2(0, -4)
 shape = SubResource("RectangleShape2D_body")
 
 [node name="InteractArea" type="Area2D" parent="."]
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="InteractArea"]
-position = Vector2(0, 10)
+position = Vector2(0, -4)
 shape = SubResource("CircleShape2D_interact")
 
 [node name="PromptPanel" type="PanelContainer" parent="."]
 z_index = 90
-offset_left = -80.0
-offset_top = -72.0
-offset_right = 80.0
-offset_bottom = -52.0
+offset_left = -88.0
+offset_top = -78.0
+offset_right = 88.0
+offset_bottom = -58.0
 theme_override_styles/panel = SubResource("StyleBoxFlat_prompt")
 
 [node name="PromptLabel" type="Label" parent="PromptPanel"]
