@@ -52,3 +52,23 @@ See `.agents/subagents/ROSTER.md` for full role prompts and handoff contracts.
 
 ## 4. Mandatory Verification Before Committing or Reporting Done
 Always run `.agents/skills/godot-remote-verify/scripts/verify_godot.sh` (which runs `check_godot_project.py`, `check_pixel_assets.py`, `godot --headless --import`, `res://tests/run_tests.gd`, and optionally `xvfb-run` screenshot capture) and confirm **0 errors and 0 test failures**.
+
+## 5. Room Physics, Tile Footprints & Object Interaction Rules (Learned 2026-12-26)
+Follow *Stardew Valley*-style 2.5D top-down grid physics for **every** room/house scene (full spec: [`docs/design/room_grid_physics_spec.md`](docs/design/room_grid_physics_spec.md)):
+
+- **Single Tile Grid (`TILE_SIZE = 32` px on `640×360` = `20×11`):** Every furniture object is defined by grid `origin: Vector2i`, `footprint: Vector2i`, and `rot: int` — **never** arbitrary pixel coordinates or hand-guessed collision rectangles.
+- **Foot-Only Solid Collision:** Generate `StaticBody2D` strictly from `footprint * TILE_SIZE` (e.g., a `2×1` table blocks 2 full tiles = `64×32` px so the player can **never** stand on it). Tall visual art rises *above* the footprint so the player walks cleanly *behind* tall objects.
+- **Sole-Anchored Y-Sorting:** Anchor every furniture `Node2D` at bottom-center of its footprint AND anchor `Player`'s root at her **soles** (not waist/hip offset).
+- **4-Layer Placement & Exact Validation:** `FLOOR_SOLID`, `RUG` (walkable; solids can sit on top), `WALL_DECOR`, `TABLETOP`. `can_place()` checks ALL cells of the rotated footprint: inside room bounds & layer, zero same-layer overlap (a `2×1` table only fits on 2 contiguous free tiles), never on the player's current cell, never blocking `protected_cells` (doors/wake-up tile).
+- **Atomic Move Preview:** Pick up → vacate old cells temporarily → green/cyan vs red tile highlight → `[R]` rotate / `[ESC]` cancel restores old cells → commit rebuilds `StaticBody2D` + saves JSON layout `[{id, cell, rot}]`.
+- **Top-Down Movement & Layers:** Always set `motion_mode = CharacterBody2D.MOTION_MODE_FLOATING` with a collider slightly smaller than 1 tile (`~20×12` px) so gliding around corners feels smooth. Use explicit collision layers (`1=world_walls`, `2=furniture_solid`, `3=player`, `4=npcs_pets`, `5=interactables`).
+- **Parented Facing-Tile Interactions:** Attach `[E]` interaction metadata directly to each furniture node so it moves automatically with the object, and target `player_cell + facing_dir_vec` instead of a giant circle trigger.
+
+### Known Current Room Bugs to Fix (Audit 2026-12-26 — Tracked in `#4`)
+- [ ] `game/src/world/apartment.gd`: hardcoded pixel positions & guessed `col_size` instead of `32×32` grid + `FurnitureResource` footprints.
+- [ ] `game/src/player/player.gd`: missing `motion_mode = CharacterBody2D.MOTION_MODE_FLOATING`.
+- [ ] `game/scenes/player.tscn`: `Player` root is at `(0, 0)` while `PaperDoll` & `CollisionShape2D` sit at `(0, 18)` (wrong Y-sort origin).
+- [ ] `game/src/world/apartment.gd`: `CodingDeskSpot` / `CozyBedSpot` are disconnected static invisible nodes (won't move with furniture).
+- [ ] `game/src/world/apartment.gd`: `LofiCat` (`Mochi`) has no `StaticBody2D` collision (player walks through her).
+- [ ] `game/scenes/player.tscn` & `player.gd`: oversized `CircleShape2D(radius=40)` `InteractArea` instead of facing-tile selection.
+
