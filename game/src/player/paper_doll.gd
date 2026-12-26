@@ -53,6 +53,8 @@ const ITEM_ICON_PATHS: Dictionary = {
 	"usb_drive": "res://assets/ui/items/item_usb_drive.png",
 }
 
+@export var show_held_item: bool = true
+
 var layers: Dictionary = {}
 var held_item_sprite: Sprite2D = null
 var _held_tex_cache: Dictionary = {}
@@ -115,13 +117,19 @@ func refresh_held_item() -> void:
 	_ensure_layers()
 	if held_item_sprite == null:
 		return
+	if not show_held_item:
+		held_item_sprite.texture = null
+		held_item_sprite.visible = false
+		return
 	if not is_inside_tree() or not has_node("/root/GameState"):
 		held_item_sprite.texture = null
+		held_item_sprite.visible = false
 		return
 	var held: Dictionary = GameState.get_held_item()
 	var item_id: String = String(held.get("id", ""))
 	if item_id.is_empty() or not ITEM_ICON_PATHS.has(item_id):
 		held_item_sprite.texture = null
+		held_item_sprite.visible = false
 		return
 	var tex: Texture2D = _held_tex_cache.get(item_id, null) as Texture2D
 	if tex == null:
@@ -130,11 +138,12 @@ func refresh_held_item() -> void:
 			tex = load(path) as Texture2D
 			_held_tex_cache[item_id] = tex
 	held_item_sprite.texture = tex
+	held_item_sprite.visible = (tex != null)
 	_update_held_item_transform()
 
 
 func play_use_bounce() -> void:
-	if held_item_sprite == null or not is_inside_tree():
+	if not show_held_item or held_item_sprite == null or not is_inside_tree():
 		return
 	if _held_bounce_tween != null and _held_bounce_tween.is_valid():
 		_held_bounce_tween.kill()
@@ -255,6 +264,9 @@ func set_walking(moving: bool, delta: float) -> void:
 func _update_held_item_transform() -> void:
 	if held_item_sprite == null:
 		return
+	if not show_held_item:
+		held_item_sprite.visible = false
+		return
 	var base_pos: Vector2 = Vector2(14.0, -34.0)
 	var target_z: int = 85
 	match current_dir:
@@ -291,4 +303,9 @@ func _apply_frame_and_z() -> void:
 			sp.visible = not is_back
 		elif slot_name == "hair_back":
 			sp.z_index = 65 if is_back else 10
+	if held_item_sprite != null:
+		if not show_held_item:
+			held_item_sprite.visible = false
+			return
+		held_item_sprite.visible = (held_item_sprite.texture != null)
 	_update_held_item_transform()

@@ -21,8 +21,12 @@ var path_cells: Array[Vector2i] = []
 var walk_bob_t: float = 0.0
 var rng := RandomNumberGenerator.new()
 
+const HEART_DURATION: float = 1.4
+
 var sprite: Sprite2D
 var zzz_label: Label
+var heart_label: Label
+var _heart_timer: float = 0.0
 
 
 func _ready() -> void:
@@ -55,6 +59,16 @@ func _ready() -> void:
 	zzz_label.visible = false
 	add_child(zzz_label)
 
+	heart_label = Label.new()
+	heart_label.text = "♥"
+	heart_label.position = Vector2(-4, -30)
+	heart_label.add_theme_font_size_override("font_size", 10)
+	heart_label.add_theme_color_override("font_color", Color(1.0, 0.45, 0.72, 1.0))
+	heart_label.add_theme_color_override("font_shadow_color", Color(0.05, 0.04, 0.10, 0.9))
+	heart_label.add_theme_constant_override("shadow_offset_y", 1)
+	heart_label.visible = false
+	add_child(heart_label)
+
 
 func setup(grid_manager: RefCounted, start_cell: Vector2i) -> void:
 	room_grid = grid_manager
@@ -80,16 +94,31 @@ func notify_layout_changed() -> void:
 
 
 func pet() -> void:
-	EventBus.dialogue_requested.emit(
-		"Mochi",
-		PackedStringArray(["Mrrr... *cyan eyes blink happily and curl closer*"]),
-		"res://assets/sprites_v2/obj_cat_mochi.png"
-	)
+	var gained: bool = GameState.pet_mochi()
+	if not gained:
+		EventBus.toast_requested.emit("Mochi purrs softly and blinks at you.", Color(1.0, 0.68, 0.86))
+	_trigger_heart()
 	_enter_state(CatState.IDLE_SIT)
 	state_timer = 3.5
 
 
+func _trigger_heart() -> void:
+	_heart_timer = HEART_DURATION
+	if heart_label != null:
+		heart_label.visible = true
+		heart_label.position = Vector2(-4.0, -30.0)
+		heart_label.modulate = Color(1.0, 1.0, 1.0, 1.0)
+
+
 func _physics_process(delta: float) -> void:
+	if _heart_timer > 0.0:
+		_heart_timer = maxf(0.0, _heart_timer - delta)
+		if heart_label != null:
+			var t: float = 1.0 - (_heart_timer / HEART_DURATION)
+			heart_label.position.y = -30.0 - t * 18.0
+			heart_label.modulate.a = clampf(_heart_timer / HEART_DURATION, 0.0, 1.0)
+			if _heart_timer <= 0.0:
+				heart_label.visible = false
 	state_timer -= delta
 	match state:
 		CatState.SLEEP:

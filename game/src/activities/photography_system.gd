@@ -87,6 +87,8 @@ func _ready() -> void:
 	if is_inside_tree() and has_node("/root/EventBus"):
 		EventBus.camera_mode_toggled.connect(_set_active)
 		EventBus.camera_equipped.connect(_on_camera_equipped)
+		EventBus.player_fainted.connect(_on_player_fainted)
+		EventBus.input_mode_changed.connect(_on_input_mode_changed)
 	_sync_from_camera()
 	_set_active(false)
 
@@ -482,6 +484,27 @@ func _set_active(is_active: bool) -> void:
 		GameState.set_input_mode(GameState.InputMode.CAMERA)
 	_layout_chrome()
 	_update_telemetry()
+
+
+func _on_player_fainted(_hospital_fee: int) -> void:
+	_force_close_camera()
+
+
+func _on_input_mode_changed(new_mode: int) -> void:
+	if active and is_inside_tree() and has_node("/root/GameState") and new_mode != int(GameState.InputMode.CAMERA):
+		_force_close_camera()
+
+
+func _force_close_camera() -> void:
+	active = false
+	flash_alpha = 0.0
+	_capturing_photo = false
+	if vf_chrome_root != null:
+		vf_chrome_root.visible = false
+	_hide_breakdown()
+	if shutter_flash != null:
+		shutter_flash.color.a = 0.0
+	_release_world_cam()
 
 
 func _get_active_world_cam() -> Camera2D:
@@ -913,10 +936,13 @@ func _compute_ideal_grade(cam: CameraRes) -> Dictionary:
 
 
 func take_photo() -> void:
-	if _capturing_photo:
+	if _capturing_photo or not active:
 		return
 	if is_inside_tree() and has_node("/root/GameState"):
 		if not GameState.spend_energy(PHOTO_ENERGY_COST):
+			return
+		if not active or GameState.input_mode != GameState.InputMode.CAMERA:
+			_force_close_camera()
 			return
 
 	_capturing_photo = true
@@ -1005,6 +1031,9 @@ func take_photo() -> void:
 
 	var saved_path: String = await _save_cropped_snapshot(cam, capture_pos)
 	_capturing_photo = false
+	if not active or (is_inside_tree() and has_node("/root/GameState") and GameState.input_mode != GameState.InputMode.CAMERA):
+		_force_close_camera()
+		return
 	flash_alpha = 0.85
 	if shutter_flash != null:
 		shutter_flash.color.a = flash_alpha
@@ -1083,12 +1112,20 @@ func _save_cropped_snapshot(cam: CameraRes, capture_pos: Vector2) -> String:
 	var tex: Texture2D = vp.get_texture()
 	var img: Image = tex.get_image() if tex != null else null
 
-	if vf_chrome_root != null:
-		vf_chrome_root.visible = prev_chrome_vis
-	if breakdown_panel != null:
-		breakdown_panel.visible = prev_bd_vis
-	if shutter_flash != null:
-		shutter_flash.color.a = prev_flash_a
+	if active:
+		if vf_chrome_root != null:
+			vf_chrome_root.visible = prev_chrome_vis
+		if breakdown_panel != null:
+			breakdown_panel.visible = prev_bd_vis
+		if shutter_flash != null:
+			shutter_flash.color.a = prev_flash_a
+	else:
+		if vf_chrome_root != null:
+			vf_chrome_root.visible = false
+		if breakdown_panel != null:
+			breakdown_panel.visible = false
+		if shutter_flash != null:
+			shutter_flash.color.a = 0.0
 
 	if img == null or img.is_empty():
 		return file_path

@@ -70,6 +70,7 @@ var carry_rot_prev: int = 0
 var carry_rot: int = 0
 var hover_cell: Vector2i = Vector2i(-1, -1)
 var use_mouse_cursor: bool = false
+var layout_dirty: bool = false
 
 
 func _ready() -> void:
@@ -232,7 +233,7 @@ func _build_catalog() -> void:
 	# Kitchen (6x7)
 	_make_item("fridge", "Fridge", Vector2i(1, 1), SOLID,
 		Color("#54968f"), Color("#234240"), false, true,
-		"fridge", "[E] Grab Snack ($12)", "", false, false, Color("#98e0d8"), 20)
+		"fridge", "[E] Grab Snack ($16)", "", false, false, Color("#98e0d8"), 20)
 	_make_item("stove", "Stove", Vector2i(1, 1), SOLID,
 		Color("#90546e"), Color("#3e202e"), false, true,
 		"wip", "[E] Cook Meal (WIP)", "Cooking & recipes coming soon! (WIP)", false, false, Color("#f2a6c4"), 12)
@@ -374,7 +375,7 @@ func _build_static_architecture() -> void:
 	_make_rect("FrontDoor", door_rect, Color("#c79b5b"), -22)
 	var door_lbl := Label.new()
 	door_lbl.text = "Front door"
-	door_lbl.position = Vector2(6 * TILE, 12 * TILE - 25)
+	door_lbl.position = Vector2(6 * TILE, 12 * TILE - 38)
 	door_lbl.size = Vector2(4 * TILE, 14)
 	door_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	door_lbl.add_theme_font_size_override("font_size", 9)
@@ -688,7 +689,7 @@ func try_facing_interact(facing_cell: Vector2i, player_cell: Vector2i) -> bool:
 			EventBus.hub_toggled.emit(1)
 			return true
 		"fridge":
-			GameState.eat_food(45, 10, 12, "Late-Night Snack")
+			GameState.eat_food(35, 8, 16, "Late-Night Snack")
 			return true
 		"lamp":
 			lamp_on = not lamp_on
@@ -697,11 +698,7 @@ func try_facing_interact(facing_cell: Vector2i, player_cell: Vector2i) -> bool:
 			EventBus.toast_requested.emit("Lamp %s" % ("ON" if lamp_on else "OFF"), Color(1.0, 0.80, 0.44))
 			return true
 		"wip":
-			EventBus.dialogue_requested.emit(
-				String(res.get("display_name")),
-				PackedStringArray([String(res.get("wip_message"))]),
-				"res://assets/textures/portrait_hero.png"
-			)
+			EventBus.toast_requested.emit(String(res.get("wip_message")), Color(0.68, 0.85, 1.0))
 			return true
 	return false
 
@@ -713,6 +710,7 @@ func try_facing_interact(facing_cell: Vector2i, player_cell: Vector2i) -> bool:
 func _enter_build_mode() -> void:
 	build_mode = true
 	carrying_id = ""
+	layout_dirty = false
 	GameState.set_input_mode(GameState.InputMode.BUILD)
 	EventBus.toast_requested.emit("Arrange Mode: [E]/Click Pick Up, [R] Rotate, [ESC]/[B] Done", Color(0.28, 0.96, 1.0))
 
@@ -722,7 +720,7 @@ func _exit_build_mode(save_now: bool) -> void:
 		_cancel_carry()
 	build_mode = false
 	GameState.set_input_mode(GameState.InputMode.EXPLORE)
-	if save_now:
+	if save_now and layout_dirty:
 		_save_layout()
 
 
@@ -783,6 +781,7 @@ func _handle_build_confirm() -> void:
 		carrying_id = ""
 		if mochi != null:
 			mochi.call("notify_layout_changed")
+		layout_dirty = true
 		_save_layout()
 		EventBus.toast_requested.emit("Placed %s!" % String(res.get("display_name")), Color(0.37, 0.95, 0.70))
 
@@ -799,6 +798,8 @@ func _cancel_carry() -> void:
 
 func _save_layout() -> void:
 	GameState.room_layouts["apartment"] = grid.call("serialize_layout")
+	GameState.save_game()
+	layout_dirty = false
 
 
 # ---------------------------------------------------------------------------
@@ -853,6 +854,19 @@ func _draw_overlay() -> void:
 		var ghost_rect := Rect2(Vector2(cell * TILE), Vector2(fp * TILE))
 		overlay_node.draw_rect(ghost_rect, fill_c, true)
 		overlay_node.draw_rect(ghost_rect, line_c, false, 2.0)
+		var font: Font = ThemeDB.fallback_font
+		if font != null:
+			var label_name: String = String(res.get("display_name"))
+			var label_dims: String = "%dx%d" % [fp.x, fp.y]
+			var font_sz: int = 8 if ghost_rect.size.x >= 48.0 else 7
+			var text_col: Color = Color(0.95, 1.0, 0.98, 0.98) if valid else Color(1.0, 0.90, 0.92, 0.98)
+			var shadow_col := Color(0.05, 0.04, 0.10, 0.90)
+			var name_pos := Vector2(ghost_rect.position.x, ghost_rect.position.y + ghost_rect.size.y * 0.5 - 2.0)
+			var dims_pos := Vector2(ghost_rect.position.x, ghost_rect.position.y + ghost_rect.size.y * 0.5 + 8.0)
+			overlay_node.draw_string(font, name_pos + Vector2(0, 1), label_name, HORIZONTAL_ALIGNMENT_CENTER, ghost_rect.size.x, font_sz, shadow_col)
+			overlay_node.draw_string(font, name_pos, label_name, HORIZONTAL_ALIGNMENT_CENTER, ghost_rect.size.x, font_sz, text_col)
+			overlay_node.draw_string(font, dims_pos + Vector2(0, 1), label_dims, HORIZONTAL_ALIGNMENT_CENTER, ghost_rect.size.x, font_sz - 1, shadow_col)
+			overlay_node.draw_string(font, dims_pos, label_dims, HORIZONTAL_ALIGNMENT_CENTER, ghost_rect.size.x, font_sz - 1, line_c)
 	else:
 		var sel := Rect2(Vector2(cell * TILE), Vector2(TILE, TILE))
 		overlay_node.draw_rect(sel, Color(0.28, 0.96, 1.0, 0.20), true)

@@ -25,6 +25,7 @@ const PHONE_LINKS: Array[Dictionary] = [
 ]
 
 var hud_chrome: Control
+var link_col: VBoxContainer
 var toast_layer: CanvasLayer
 var money_label: Label
 var goal_bar: ProgressBar
@@ -67,11 +68,14 @@ func _ready() -> void:
 	EventBus.hotbar_slot_changed.connect(_on_hotbar_slot_changed)
 	EventBus.toast_requested.connect(_show_toast)
 	EventBus.dialogue_requested.connect(_open_dialogue)
+	EventBus.player_fainted.connect(func(_fee: int) -> void: _close_dialogue())
 	EventBus.input_mode_changed.connect(_on_input_mode_changed)
 	_refresh_all()
 
 
 func _on_input_mode_changed(mode_int: int) -> void:
+	if dialogue_panel != null and dialogue_panel.visible and mode_int != int(GameState.InputMode.DIALOGUE):
+		dialogue_panel.visible = false
 	var hide_chrome: bool = (
 		mode_int == int(GameState.InputMode.HUB)
 		or mode_int == int(GameState.InputMode.PC_DESKTOP)
@@ -79,8 +83,17 @@ func _on_input_mode_changed(mode_int: int) -> void:
 	)
 	if hud_chrome != null:
 		hud_chrome.visible = not hide_chrome
+	if link_col != null:
+		link_col.visible = (mode_int != int(GameState.InputMode.BUILD))
 	if toast_panel != null:
-		toast_panel.position = Vector2(170, 326) if hide_chrome else Vector2(170, 42)
+		if mode_int == int(GameState.InputMode.HUB):
+			toast_panel.position = Vector2(170, 2)
+		elif mode_int == int(GameState.InputMode.PC_DESKTOP):
+			toast_panel.position = Vector2(170, 22)
+		elif mode_int == int(GameState.InputMode.CAMERA):
+			toast_panel.position = Vector2(170, 326)
+		else:
+			toast_panel.position = Vector2(170, 42)
 
 
 func _build_hud() -> void:
@@ -122,7 +135,7 @@ func _build_hud() -> void:
 	wbox.add_child(goal_bar)
 
 	# Minimal, non-distracting vertical phone link list (left margin, whisper-clean!)
-	var link_col := VBoxContainer.new()
+	link_col = VBoxContainer.new()
 	link_col.position = Vector2(10, 42)
 	link_col.add_theme_constant_override("separation", 1)
 	hud_chrome.add_child(link_col)

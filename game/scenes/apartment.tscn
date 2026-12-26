@@ -1,12 +1,9 @@
-[gd_scene load_steps=10 format=3]
+[gd_scene load_steps=7 format=3]
 
 [ext_resource type="Script" path="res://src/world/apartment.gd" id="1_apt_script"]
 [ext_resource type="PackedScene" path="res://scenes/player.tscn" id="2_player_scene"]
 [ext_resource type="Script" path="res://src/ui/hud.gd" id="3_hud_script"]
 [ext_resource type="Script" path="res://src/activities/photography_system.gd" id="4_photo_script"]
-[ext_resource type="Script" path="res://src/ui/phone_ui.gd" id="5_phone_script"]
-[ext_resource type="Script" path="res://src/ui/coding_minigame.gd" id="6_coding_script"]
-[ext_resource type="Script" path="res://src/ui/wardrobe_ui.gd" id="7_wardrobe_script"]
 [ext_resource type="Script" path="res://src/ui/hub_ui.gd" id="8_hub_script"]
 [ext_resource type="Script" path="res://src/ui/pc_desktop_ui.gd" id="9_pc_script"]
 
@@ -25,15 +22,6 @@ script = ExtResource("3_hud_script")
 
 [node name="PhotographySystem" type="CanvasLayer" parent="."]
 script = ExtResource("4_photo_script")
-
-[node name="PhoneUI" type="CanvasLayer" parent="."]
-script = ExtResource("5_phone_script")
-
-[node name="CodingMinigame" type="CanvasLayer" parent="."]
-script = ExtResource("6_coding_script")
-
-[node name="WardrobeUI" type="CanvasLayer" parent="."]
-script = ExtResource("7_wardrobe_script")
 
 [node name="HubUI" type="CanvasLayer" parent="."]
 script = ExtResource("8_hub_script")

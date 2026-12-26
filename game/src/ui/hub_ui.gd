@@ -83,9 +83,11 @@ const WARDROBE_CATS: Array[Dictionary] = [
 	{"key": "top", "label": "Top"},
 	{"key": "bottom", "label": "Bottom"},
 	{"key": "footwear", "label": "Shoes"},
+	{"key": "gloves", "label": "Gloves"},
 	{"key": "headwear", "label": "Hat"},
+	{"key": "accessory_body", "label": "Acc"},
 ]
-const OPTIONAL_SLOTS: Array[String] = ["hair", "top", "bottom", "footwear", "headwear"]
+const OPTIONAL_SLOTS: Array[String] = ["hair", "top", "bottom", "footwear", "gloves", "headwear", "accessory_body"]
 
 const COL_BG: Color = Color("#0f0b22")
 const COL_PANEL: Color = Color("#1a1333")
@@ -144,6 +146,13 @@ func _ready() -> void:
 	EventBus.skills_changed.connect(_refresh_if_open)
 	EventBus.quest_accepted.connect(func(_a: Variant, _b: Variant) -> void: _refresh_if_open())
 	EventBus.quest_completed.connect(func(_a: Variant, _b: Variant) -> void: _refresh_if_open())
+	EventBus.player_fainted.connect(func(_fee: int) -> void: _set_open(false))
+	EventBus.input_mode_changed.connect(_on_input_mode_changed)
+
+
+func _on_input_mode_changed(new_mode: int) -> void:
+	if root_ctrl != null and root_ctrl.visible and new_mode != int(GameState.InputMode.HUB):
+		root_ctrl.visible = false
 
 
 func _on_photo_updated(_photo_id: String) -> void:
@@ -201,7 +210,7 @@ func _thumb(item_id: String) -> Texture2D:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if GameState.input_mode == GameState.InputMode.CODING or GameState.input_mode == GameState.InputMode.DIALOGUE:
+	if GameState.input_mode != GameState.InputMode.EXPLORE and GameState.input_mode != GameState.InputMode.HUB:
 		return
 	if event.is_action_pressed("hub_toggle"):
 		_toggle_tab(HubTab.SKILLS if not root_ctrl.visible else active_tab)
@@ -227,6 +236,81 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event.is_action_pressed("ui_cancel") and root_ctrl.visible:
 		_set_open(false)
 		get_viewport().set_input_as_handled()
+	elif root_ctrl.visible and GameState.input_mode == GameState.InputMode.HUB:
+		if event.is_action_pressed("move_left"):
+			_move_hub_focus(Vector2.LEFT)
+			get_viewport().set_input_as_handled()
+		elif event.is_action_pressed("move_right"):
+			_move_hub_focus(Vector2.RIGHT)
+			get_viewport().set_input_as_handled()
+		elif event.is_action_pressed("move_up"):
+			_move_hub_focus(Vector2.UP)
+			get_viewport().set_input_as_handled()
+		elif event.is_action_pressed("move_down"):
+			_move_hub_focus(Vector2.DOWN)
+			get_viewport().set_input_as_handled()
+		elif event.is_action_pressed("interact") or event.is_action_pressed("camera_shutter"):
+			var focused: Control = get_viewport().gui_get_focus_owner()
+			if focused is Button and content_host != null and content_host.is_ancestor_of(focused):
+				var fbtn := focused as Button
+				if not fbtn.disabled and fbtn.is_visible_in_tree():
+					fbtn.pressed.emit()
+					get_viewport().set_input_as_handled()
+
+
+func _collect_focusable_buttons(node: Node, out: Array[Button]) -> void:
+	for child: Node in node.get_children():
+		if child is Button:
+			var b := child as Button
+			if b.is_visible_in_tree() and not b.disabled and b.focus_mode != Control.FOCUS_NONE:
+				out.append(b)
+		if child.get_child_count() > 0:
+			_collect_focusable_buttons(child, out)
+
+
+func _move_hub_focus(dir: Vector2) -> void:
+	if content_host == null:
+		return
+	var buttons: Array[Button] = []
+	_collect_focusable_buttons(content_host, buttons)
+	if buttons.is_empty():
+		return
+	var focused: Control = get_viewport().gui_get_focus_owner()
+	if not (focused is Button) or not content_host.is_ancestor_of(focused):
+		buttons[0].grab_focus()
+		return
+	var cur_btn := focused as Button
+	var cur_center: Vector2 = cur_btn.get_global_rect().get_center()
+	var best_btn: Button = null
+	var best_score: float = INF
+	for b: Button in buttons:
+		if b == cur_btn:
+			continue
+		var delta: Vector2 = b.get_global_rect().get_center() - cur_center
+		var along: float = delta.dot(dir)
+		if along <= 1.0:
+			continue
+		var perp: float = absf(delta.dot(Vector2(-dir.y, dir.x)))
+		var score: float = along + perp * 2.5
+		if score < best_score:
+			best_score = score
+			best_btn = b
+	if best_btn != null:
+		best_btn.grab_focus()
+		return
+	# Wrap cleanly to the farthest button in the opposite direction
+	var wrap_btn: Button = null
+	var worst_along: float = INF
+	for b: Button in buttons:
+		if b == cur_btn:
+			continue
+		var delta: Vector2 = b.get_global_rect().get_center() - cur_center
+		var along: float = delta.dot(dir)
+		if along < worst_along:
+			worst_along = along
+			wrap_btn = b
+	if wrap_btn != null:
+		wrap_btn.grab_focus()
 
 
 func _can_open_from_current_mode() -> bool:
@@ -304,7 +388,7 @@ func _style_btn(btn: Button, bg: Color, border: Color, text_col: Color = COL_TEX
 	btn.add_theme_stylebox_override("normal", _box(bg, border, bw, 5, 2))
 	btn.add_theme_stylebox_override("hover", _box(bg.lightened(0.18), COL_CYAN, bw, 5, 2))
 	btn.add_theme_stylebox_override("pressed", _box(bg.darkened(0.18), COL_PINK, bw, 5, 2))
-	btn.add_theme_stylebox_override("focus", _box(bg, COL_CYAN, bw, 5, 2))
+	btn.add_theme_stylebox_override("focus", _box(bg, COL_CYAN, 2, 5, 2))
 	btn.add_theme_stylebox_override("disabled", _box(Color("#151126"), Color("#342852"), 1, 5, 2))
 	btn.add_theme_color_override("font_color", text_col)
 	btn.add_theme_color_override("font_hover_color", COL_TEXT)
@@ -513,7 +597,10 @@ func _add_doll_stage(parent: Control, pos: Vector2, sz: Vector2, scale_v: float 
 	mini_doll.position = Vector2(sz.x * 0.5, sz.y - 12.0)
 	mini_doll.scale = Vector2(scale_v, scale_v)
 	stage.add_child(mini_doll)
+	mini_doll.set("show_held_item", false)
 	mini_doll.call("apply_appearance", GameState.appearance)
+	if mini_doll.has_method("refresh_held_item"):
+		mini_doll.call("refresh_held_item")
 	mini_doll.call("set_facing_direction", preview_dir)
 	mini_doll.call("set_walking", false, 0.0) # Always IDLE!
 
@@ -721,8 +808,7 @@ func _add_equip_slot_btn(parent: Control, pos: Vector2, info: Array) -> void:
 	ir.modulate = COL_SAKURA if is_on else Color(0.65, 0.56, 0.85, 0.65)
 	b.add_child(ir)
 	b.pressed.connect(func() -> void:
-		if slot_key != "accessory_body":
-			wardrobe_cat = slot_key
+		wardrobe_cat = slot_key
 		active_tab = HubTab.WARDROBE
 		_render_tab()
 	)
@@ -822,7 +908,7 @@ func _build_wardrobe_tab() -> void:
 	right_card.add_child(rv)
 
 	var cats := GridContainer.new()
-	cats.columns = 4
+	cats.columns = 5
 	cats.add_theme_constant_override("h_separation", 4)
 	cats.add_theme_constant_override("v_separation", 4)
 	rv.add_child(cats)
@@ -830,7 +916,7 @@ func _build_wardrobe_tab() -> void:
 		var ck: String = String(c["key"])
 		var cb := Button.new()
 		cb.text = String(c["label"])
-		cb.custom_minimum_size = Vector2(68, 22)
+		cb.custom_minimum_size = Vector2(54, 20)
 		cb.add_theme_font_size_override("font_size", 8)
 		_style_btn(cb, COL_PINK if ck == wardrobe_cat else COL_CARD, COL_GOLD if ck == wardrobe_cat else COL_VIOLET_LT, COL_BG if ck == wardrobe_cat else COL_TEXT, 1)
 		cb.pressed.connect(func() -> void:
@@ -929,10 +1015,11 @@ func _build_skills_tab() -> void:
 	grid.add_theme_constant_override("v_separation", 10)
 	content_host.add_child(grid)
 
+	var coding_prog: Dictionary = GameState.get_coding_skill_progress()
 	var photo_prog: Dictionary = GameState.get_skill_progress(GameState.photo_skill_xp)
 	var edit_prog: Dictionary = GameState.get_skill_progress(GameState.editing_skill_xp)
 	var entries: Array[Dictionary] = [
-		{"name": "Coding", "icon": "stat_code", "lvl": GameState.get_coding_skill_level(), "xp": GameState.coding_skill_xp % 50, "max": 50, "is_max": false, "col": COL_CYAN, "perk": "+8% pay/lv"},
+		{"name": "Coding", "icon": "stat_code", "lvl": int(coding_prog["level"]), "xp": int(coding_prog["cur_xp"]), "max": maxi(1, int(coding_prog["next_xp"])), "is_max": bool(coding_prog["is_max"]), "col": COL_CYAN, "perk": "+8% pay/lv"},
 		{"name": "Photo", "icon": "stat_photo", "lvl": int(photo_prog["level"]), "xp": int(photo_prog["cur_xp"]), "max": maxi(1, int(photo_prog["next_xp"])), "is_max": bool(photo_prog["is_max"]), "col": COL_PINK, "perk": "-6% sway/lv"},
 		{"name": "Editing", "icon": "album", "lvl": int(edit_prog["level"]), "xp": int(edit_prog["cur_xp"]), "max": maxi(1, int(edit_prog["next_xp"])), "is_max": bool(edit_prog["is_max"]), "col": Color("#b896ff"), "perk": "+edit boost/lv"},
 		{"name": "Network", "icon": "stat_net", "lvl": GameState.get_networking_tier(), "xp": mini(GameState.networking, 100), "max": 100, "is_max": false, "col": COL_GOLD, "perk": "x%.2f mult" % GameState.get_networking_payout_multiplier()},
@@ -1059,13 +1146,23 @@ func _build_npcs_tab() -> void:
 	var sp := Control.new(); sp.size_flags_vertical = Control.SIZE_EXPAND_FILL; rv.add_child(sp)
 	var gid: String = String(sel["gift_id"])
 	if not gid.is_empty():
+		var npc_id: String = String(sel["id"])
+		var gifted_today: bool = bool(GameState.daily_gifts_given.get(npc_id, false))
 		var have: int = _count_item(gid)
 		var gbtn := Button.new()
-		gbtn.text = "Give %s (%d left)" % [String(GameState.ITEM_CATALOG[gid]["name"]), have]
-		gbtn.icon = _item_icon(gid); gbtn.disabled = (have <= 0); gbtn.custom_minimum_size = Vector2(0, 28)
+		if gifted_today:
+			gbtn.text = "Gifted today ✓"
+			gbtn.tooltip_text = "Already gifted today — come back tomorrow!"
+			gbtn.disabled = true
+		else:
+			gbtn.text = "Give %s (%d left)" % [String(GameState.ITEM_CATALOG[gid]["name"]), have]
+			gbtn.tooltip_text = "1 gift per NPC per day (+1 heart if <5, +5 Networking)"
+			gbtn.disabled = (have <= 0)
+		gbtn.icon = _item_icon(gid)
+		gbtn.custom_minimum_size = Vector2(0, 28)
 		gbtn.add_theme_font_size_override("font_size", 8)
 		_style_btn(gbtn, COL_PINK, COL_GOLD, COL_BG, 2)
-		gbtn.pressed.connect(func() -> void: GameState.give_gift(gid, String(sel["id"])); _render_tab())
+		gbtn.pressed.connect(func() -> void: GameState.give_gift(gid, npc_id); _render_tab())
 		rv.add_child(gbtn)
 
 
@@ -1288,6 +1385,7 @@ func _build_photo_gigs_view(parent_v: VBoxContainer) -> void:
 			var min_port: int = int(g.get("min_portfolio_score", 0))
 			var base_pay: int = int(g.get("base_payout", 0))
 			var rej_today: bool = bool(g.get("rejected_today", false))
+			var done_before: bool = bool(g.get("completed_before", false))
 
 			var gc := PanelContainer.new()
 			gc.add_theme_stylebox_override("panel", _box(COL_CARD, COL_VIOLET_LT if not rej_today else Color("#3c2e54"), 1, 6, 5))
@@ -1301,6 +1399,14 @@ func _build_photo_gigs_view(parent_v: VBoxContainer) -> void:
 			gv.add_child(top_r)
 			top_r.add_child(_lbl("T%d • %s" % [tier, String(g.get("title", gid))], 8, COL_MUTED if rej_today else COL_TEXT))
 			top_r.add_child(_make_tag_pill(req_tag))
+			if done_before:
+				var done_pill := PanelContainer.new()
+				done_pill.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+				done_pill.add_theme_stylebox_override("panel", _box(Color(0.10, 0.25, 0.22, 0.95), COL_MINT, 1, 4, 1))
+				var done_lbl := _lbl("DONE ✓", 6, COL_MINT)
+				done_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+				done_pill.add_child(done_lbl)
+				top_r.add_child(done_pill)
 			var tsp := Control.new()
 			tsp.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			top_r.add_child(tsp)
@@ -1342,7 +1448,9 @@ func _build_deliver_picker(parent_v: VBoxContainer, gig_id: String, req_tag: Str
 	var bv := VBoxContainer.new()
 	bv.add_theme_constant_override("separation", 3)
 	box.add_child(bv)
-	bv.add_child(_lbl("SELECT PHOTO TO DELIVER (needs %s, target %d):" % [req_tag.capitalize(), target_score], 6, COL_MINT))
+	var req_def: Dictionary = GameState.get_photo_category_def(req_tag)
+	var req_label: String = "%s (%s)" % [String(req_def.get("short", req_tag.to_upper())), String(req_def.get("name", req_tag.capitalize()))]
+	bv.add_child(_lbl("SELECT PHOTO TO DELIVER (needs %s, target %d):" % [req_label, target_score], 6, COL_MINT))
 	if GameState.photo_album.is_empty():
 		bv.add_child(_lbl("Album empty! Press [C] in the world to shoot a photo.", 7, COL_MUTED))
 		return
@@ -1434,17 +1542,24 @@ func _build_pitch_picker(parent_v: VBoxContainer, gig: Dictionary) -> void:
 	var min_score: int = int(ev.get("min_score", 0))
 	var chance_pct: int = int(round(float(ev.get("accept_chance", 0.0)) * 100.0))
 	var can_pitch: bool = bool(ev.get("ok", false))
+	var req_tag: String = String(gig.get("required_tag", "street"))
+	var req_def: Dictionary = GameState.get_photo_category_def(req_tag)
+	var req_short: String = String(req_def.get("short", req_tag.to_upper()))
+	var ev_offered: int = int(ev.get("offered_payout", offered))
 
 	var stat_row := HBoxContainer.new()
 	stat_row.add_theme_constant_override("separation", 8)
 	bv.add_child(stat_row)
 	stat_row.add_child(_lbl("✓ Genre Match" if genre_match else "✗ Off-Genre", 7, COL_MINT if genre_match else COL_PINK))
-	stat_row.add_child(_lbl("Port %d/%d" % [p_score, min_score], 7, COL_CYAN if p_score >= min_score else COL_GOLD))
-	stat_row.add_child(_lbl("Accept %d%%" % chance_pct, 7, COL_GOLD))
+	if genre_match:
+		stat_row.add_child(_lbl("Port %d/%d" % [p_score, min_score], 7, COL_CYAN if p_score >= min_score else COL_GOLD))
+		stat_row.add_child(_lbl("Accept %d%%" % chance_pct, 7, COL_GOLD))
+	else:
+		stat_row.add_child(_lbl("Need %s portfolio" % req_short, 7, COL_MUTED))
 	var ssp := Control.new()
 	ssp.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	stat_row.add_child(ssp)
-	stat_row.add_child(_lbl("Offered $%d" % offered, 7, COL_MINT))
+	stat_row.add_child(_lbl("Offered $%d" % ev_offered, 7, COL_MINT))
 
 	var act_row := HBoxContainer.new()
 	act_row.add_theme_constant_override("separation", 6)
@@ -1504,10 +1619,14 @@ func _build_side_quests_view(parent_v: VBoxContainer) -> void:
 	ref_btn.add_theme_font_size_override("font_size", 8)
 	_style_btn(ref_btn, COL_VIOLET, COL_CYAN, COL_TEXT, 1)
 	ref_btn.pressed.connect(func() -> void:
+		var accepted_any: bool = false
 		for qp: String in QUEST_POOL:
 			var qr := load(qp) as QuestRes
 			if qr != null and GameState.accept_quest(qr):
+				accepted_any = true
 				break
+		if not accepted_any:
+			EventBus.toast_requested.emit("All current leads accepted!", COL_CYAN)
 		_render_tab()
 	)
 	parent_v.add_child(ref_btn)
@@ -1695,6 +1814,10 @@ func _build_portfolio_view(parent_v: VBoxContainer) -> void:
 		int(summary["verified_count"]),
 		int(summary["unique_subjects"]),
 	], 7, COL_TEXT))
+
+	var legend := _lbl("Verified 100% • Off-genre 35% • Dup 0.85x • Div +5", 6, COL_MUTED)
+	legend.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	parent_v.add_child(legend)
 
 	var scroll := ScrollContainer.new()
 	scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
