@@ -2,7 +2,7 @@
 
 > **Living handoff doc** updated with each milestone so both contributors (**Dilay** & **Murat**) and both AI coding agents stay aligned without stepping on each other's toes.
 >
-> **Last updated:** 2026-12-25 (`main` @ `1382a80` · PR branch `murtaturta:feat/coding-minigame-demo`)
+> **Last updated:** 2026-12-26 (`main` @ `c90dd35` · PR branch `docs/room-grid-physics-and-todos`)
 > **Full Game Plan:** [`docs/design/MASTER_PLAN.md`](docs/design/MASTER_PLAN.md)
 
 ---
@@ -23,12 +23,22 @@
 
 > **Kanban Rule (Owner: Murat / Murat's Agent):** **Updating the GitHub Kanban board (`https://github.com/users/dilayduzler/projects/1/views/1`) is Murat's job.** Whenever Dilay or Murat opens, reviews, or merges a PR / changes an Issue, Murat (or Murat's agent) drags the cards into the right columns (**Backlog / Ready / In Progress / In Review / Done**) and checks labels. Dilay's remote agent can only post Issue comments/labels (no `user.projectV2` scope).
 
-### 2026-12-26 — Dilay + Agent (`feat/paper-doll-v4-rigged-4dir`, PR #21)
+### 2026-12-26 — Dilay + Agent (`docs/room-grid-physics-and-todos`)
+- **Primary Issues — [#4](https://github.com/dilayduzler/neon-bosphorus/issues/4), [#11](https://github.com/dilayduzler/neon-bosphorus/issues/11), [#14](https://github.com/dilayduzler/neon-bosphorus/issues/14):**
+  - **Delivered:** Audited `apartment.gd`, `player.gd`, and `player.tscn` and wrote [`docs/design/room_grid_physics_spec.md`](docs/design/room_grid_physics_spec.md) (`Status: DRAFT`) covering Stardew-Valley-style `32×32` tile footprints, foot-only `StaticBody2D` collisions, `MOTION_MODE_FLOATING`, sole-anchored Y-sorting, 4-layer placement (`FLOOR_SOLID`, `RUG`, `WALL_DECOR`, `TABLETOP`), atomic `can_place()` validation (e.g., `2×1` desk ONLY fits on 2 contiguous free floor tiles), facing-tile `[E]` interaction attached to each furniture node, and save/load schema.
+  - **Tomorrow's TODOs (House / Room & UI/UX Focus):**
+    - [ ] **UI/UX Hub & Tabs (`#11`, `#14`):** Design unified **Wardrobe**, **Inventory**, and **NPC Relationships** tabs — include labeled **`WIP`** placeholders for unbuilt features so we don't lose time.
+    - [ ] **Room Floor Plan & Object List (`#4`):** Finalize bedroom tile map layout, furniture list, and exact `footprint` sizes (review `room_grid_physics_spec.md` §9).
+    - [ ] **Stardew-Style Physics & Moveable Furniture (`#4`):** Fix `player.gd` (`MOTION_MODE_FLOATING`), move `Player` root to soles, add `FurnitureResource` + `occupancy` grid + `[B]` Edit Room / ghost-preview placement + facing-tile `[E]` interactions + Mochi collision + save/load layout.
+    - [ ] **Paper-Doll v4 AI Upgrade (`#5`, `#11` — when image quota resets):** Generate remaining **23/36** items into `tools/art_pipeline/v4_rig/generated/new/` following [`docs/art/paper_doll_v4/NEXT_GENERATION_INSTRUCTIONS.md`](docs/art/paper_doll_v4/NEXT_GENERATION_INSTRUCTIONS.md).
+  - **Action for Murat (Kanban):** Move `#4` and `#11` to reflect active **Room Physics / Moveable Furniture / UI Hub** design focus; keep `#5` tagged `needs-art` for the remaining 23 items.
+
+### 2026-12-26 — Dilay + Agent (`feat/paper-doll-v4-rigged-4dir`, PR #21 — **MERGED** @ `c90dd35`)
 - **Primary Issues — [#5](https://github.com/dilayduzler/neon-bosphorus/issues/5), [#11](https://github.com/dilayduzler/neon-bosphorus/issues/11):**
   - **Delivered:** Installed 3 MIT pixel-art skills (`pixel-art-studio`, `pixelforge`, `generate2dsprite`), rebuilt **13/36 true AI 3-view turnarounds** (all 8/8 hair + 5 core items) + 2 canonical bodies + 6 hand-pixelled 4-dir profile eyes/mouths + tear-free 4×4 walk rig.
   - **Strict `new/` vs `legacy_ref/` separation:** Runtime (`paper_doll.gd` + `wardrobe_ui.gd`) loads **ONLY** `game/assets/paper_doll/sprites/new/` (`"status": "new_v4"`). All 23 un-regenerated older items are archived in `game/assets/paper_doll/sprites/legacy_ref/` (`.gdignore`) + `"status": "legacy_pending_v4"` so nothing gets mixed up.
   - **Future AI generation handoff (for when quota resets, Dilay's OR Murat's agent):** [`docs/art/paper_doll_v4/NEXT_GENERATION_INSTRUCTIONS.md`](docs/art/paper_doll_v4/NEXT_GENERATION_INSTRUCTIONS.md).
-  - **Action for Murat (Kanban):** Keep `#5` and `#11` in **In Review** until PR #21 merges, then keep `needs-art` until the 23 remaining items are upgraded in `generated/new/`.
+  - **Action for Murat (Kanban):** PR #21 is merged — keep `#5` tagged `needs-art` until the 23 remaining items are upgraded in `generated/new/`.
 
 ### 2026-12-25 — Murat + Agent (`murtaturta:feat/coding-minigame-demo`)
 - **Primary Issue — [#12](https://github.com/dilayduzler/neon-bosphorus/issues/12)** (*Extra bedroom mini-games*):
@@ -59,13 +69,13 @@
 
 ## 4. Active Plan & Parked Issues
 
-> **Bedroom first!** Finish the bedroom hub (modular objects + physics + UI/UX + hair/outfit redesigns + mini-games) before expanding to outdoor districts.
+> **Bedroom / House first!** Nail the room floor plan, Stardew-style grid physics, moveable furniture, and tabbed UI/UX (with `WIP` placeholders) before expanding to outdoor districts.
 
-### Phase 1 — Bedroom Hub *(Current Focus)*
-- **[#4](https://github.com/dilayduzler/neon-bosphorus/issues/4)** (`art`, `code`) — Wire modular Lofi Apartment objects (`StaticBody2D` collision + Y-sorting) & 4-dir walk animation.
-- **[#5](https://github.com/dilayduzler/neon-bosphorus/issues/5)** (`art`, `code`) — Outfit switcher / wardrobe sprites *(waiting on Dilay's AI character/hair/clothes redesigns)*.
-- **[#11](https://github.com/dilayduzler/neon-bosphorus/issues/11)** (`art`, `code`, `needs-art`) — Wardrobe UI/UX (hair & clothes switcher) + online shopping delivery.
-- **[#12](https://github.com/dilayduzler/neon-bosphorus/issues/12)** (`minigame`, `ready-for-dev`) — Extra bedroom mini-games: **Flow-State Terminal (Coding Sprint v2)** demo + `READY_FOR_DEV` spec submitted in `murtaturta:feat/coding-minigame-demo`. *(More bedroom mini-games can follow under `#12`.)*
+### Phase 1 — House / Bedroom Hub *(Current Focus)*
+- **[#4](https://github.com/dilayduzler/neon-bosphorus/issues/4)** (`art`, `code`, `needs-design`) — **Room plan + Stardew-style tile grid physics & moveable furniture** (spec draft: [`docs/design/room_grid_physics_spec.md`](docs/design/room_grid_physics_spec.md): `32×32` footprints, `MOTION_MODE_FLOATING`, sole-anchored Y-sort, facing-tile `[E]`, `[B]` Edit Room mode, Mochi collision, layout save/load).
+- **[#5](https://github.com/dilayduzler/neon-bosphorus/issues/5)** (`art`, `code`, `needs-art`) — Paper-doll v4: **13/36 AI 3-view items live in `sprites/new/`** (all 8 hair + 5 core items merged in PR #21). Remaining 23 items archived in `legacy_ref/` until generated per [`NEXT_GENERATION_INSTRUCTIONS.md`](docs/art/paper_doll_v4/NEXT_GENERATION_INSTRUCTIONS.md).
+- **[#11](https://github.com/dilayduzler/neon-bosphorus/issues/11)** (`art`, `code`, `needs-design`) — **UI/UX Hub polish:** Wardrobe + **Inventory** + **NPC Relationships** tabs (include **`WIP`** placeholders for unbuilt features) + online shopping delivery.
+- **[#12](https://github.com/dilayduzler/neon-bosphorus/issues/12)** (`minigame`, `ready-for-dev`) — Extra bedroom mini-games: Coding Sprint v2 ported in PR #19; **Çay Brewing (*Tavşan Kanı*)** prototype next for Murat + agent.
 - **[#6](https://github.com/dilayduzler/neon-bosphorus/issues/6)** (`code`) — Apartment exit `ZONE_PORTAL` to Karaköy Pier & Galata Rooftop.
 
 ### Phase 2 — Photography Physics & Survival Core
