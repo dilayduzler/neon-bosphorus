@@ -52,8 +52,8 @@ var appearance: Dictionary = {
 	"bottom": "bottom_red_tartan_skirt",
 	"footwear": "shoes_platform_combat",
 	"headwear": "hat_leather_newsboy",
-	"gloves": "",
-	"accessory_body": "acc_starter_camera",
+	"gloves": "", # Pending v4 AI regeneration (see legacy_ref/gloves/)
+	"accessory_body": "", # Pending v4 AI regeneration (was acc_starter_camera -> legacy_ref/accessories/)
 }
 var owned_wardrobe_ids: Array[String] = [
 	"body_female_neckless_slim",

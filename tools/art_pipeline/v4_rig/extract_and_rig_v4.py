@@ -29,9 +29,9 @@ from PIL import Image, ImageDraw
 
 ROOT = Path(__file__).resolve().parents[3]
 RIG_DIR = Path(__file__).resolve().parent
-GEN_DIR = RIG_DIR / "generated"
+GEN_DIR = RIG_DIR / "generated" / "new"
 SRC_V3 = ROOT / "tools" / "art_pipeline" / "source_v3" / "sprites"
-OUT_SPRITES = ROOT / "game" / "assets" / "paper_doll" / "sprites"
+OUT_SPRITES = ROOT / "game" / "assets" / "paper_doll" / "sprites" / "new"
 QA_DIR = ROOT / "qa_output" / "v4_fitting"
 CATALOG_PATH = ROOT / "game" / "assets" / "paper_doll" / "wardrobe_catalog.json"
 
@@ -81,6 +81,10 @@ def shade_towards(c: RGBA, target: RGB, t: float) -> RGBA:
         int(round(c[2] * (1 - t) + target[2] * t)),
         c[3],
     )
+
+
+def is_green_bg(r: int, g: int, b: int) -> bool:
+    return g > 165 and r < 110 and b < 110
 
 
 def is_magenta_bg(r: int, g: int, b: int) -> bool:
@@ -280,10 +284,13 @@ def key_generated_sheet(jpg_path: Path) -> Image.Image:
     out = Image.new("RGBA", (TW, TH), (0, 0, 0, 0))
     ipx = raw.load()
     opx = out.load()
+    # Auto-detect green chroma screen (used for magenta-accent items like bottom_cyber_bondage_pants)
+    cr, cg, cb = ipx[2, 2]
+    use_green = is_green_bg(cr, cg, cb)
     for y in range(TH):
         for x in range(TW):
             r, g, b = ipx[x, y]
-            if is_magenta_bg(r, g, b):
+            if (use_green and is_green_bg(r, g, b)) or (not use_green and is_magenta_bg(r, g, b)):
                 continue
             opx[x, y] = (r, g, b, 255)
 
@@ -1548,6 +1555,11 @@ def build_qa_galleries(sheets: Dict[str, Dict[str, Image.Image]], ai_extracted_d
     ]
     wg = Image.new("RGBA", (FW * 4 * 2 + 24, FH * 4 * 2 + 56), (20, 18, 28, 255))
     wdr = ImageDraw.Draw(wg)
+    # Filter presets so QA only composes new_v4 items currently in sprites/new/
+    presets = [
+        (nm, {k: v for k, v in app.items() if k == "eye_color" or (k in sheets and v in sheets[k])})
+        for nm, app in presets
+    ]
     for i, (nm, app) in enumerate(presets):
         ox = (i % 2) * (FW * 4 + 16) + 4
         oy = (i // 2) * (FH * 4 + 24) + 20
@@ -1676,15 +1688,31 @@ def main() -> None:
     print("Saved 6 tintable eyes + 6 presets + 6 mouths (true single profile eye/mouth).")
 
     # Extract ALL 13 AI-generated 3-view sheets
+    # Auto-discover every AI 3-view JPG placed in tools/art_pipeline/v4_rig/generated/new/.
+    # Items without a JPG there are NOT written into sprites/new/ (kept safely in legacy_ref/).
     ai_items = {
         "hair": [
             "hair_streaked_braids", "hair_hime_cut", "hair_vkei_wolfcut", "hair_goth_updo",
             "hair_vkei_spiky_emo", "hair_punk_crimson_mullet", "hair_cyber_curtain_cyan", "hair_ash_half_ponytail",
         ],
-        "top": ["top_fur_punk_jacket", "top_goth_lace_blouse"],
-        "bottom": ["bottom_red_tartan_skirt"],
-        "footwear": ["shoes_platform_combat"],
-        "headwear": ["hat_leather_newsboy"],
+        "top": [
+            "top_fur_punk_jacket", "top_goth_lace_blouse",
+            "top_fishnet_punk_tank", "top_goth_vest_shirt", "top_grunge_chain_cardigan",
+            "top_lofi_cyber_hoodie", "top_striped_punk_knit", "top_vkei_belted_trench",
+        ],
+        "bottom": [
+            "bottom_red_tartan_skirt",
+            "bottom_black_tiered_skirt", "bottom_cyber_bondage_pants", "bottom_dagger_tights_shorts",
+            "bottom_grunge_cargos", "bottom_ripped_chain_jeans", "bottom_ruffle_skirt_pants",
+            "bottom_striped_tights_shorts",
+        ],
+        "footwear": ["shoes_platform_combat", "shoes_tall_buckled_boots"],
+        "headwear": ["hat_leather_newsboy", "hat_goth_headdress", "hat_lofi_headphones", "hat_spiked_punk_beanie"],
+        "gloves": ["gloves_fingerless_studded"],
+        "accessory_body": [
+            "acc_goth_lace_parasol", "acc_goth_star_bag", "acc_padlock_cross_choker",
+            "acc_pro_neon_camera", "acc_starter_camera",
+        ],
     }
     raw_dir_cache: Dict[str, List[Image.Image]] = {}
     for slot, ids in ai_items.items():
@@ -1701,6 +1729,7 @@ def main() -> None:
                     "hair_back": "hair_back", "hair_front": "hair_front",
                     "top": "tops", "bottom": "bottoms",
                     "footwear": "footwear", "headwear": "headwear",
+                    "gloves": "gloves", "accessory_body": "accessories",
                 }[lkey]
                 sh = pack_4x4(frs, lkey)
                 sheets[lkey][iid] = sh
@@ -1718,7 +1747,27 @@ def main() -> None:
             else:
                 ai_extracted_dirs[iid] = layers[slot]
 
-    # Build remaining anatomically-fitted 4-dir items (drop-in ready for future AI sheets)
+    # NEVER mix un-regenerated legacy items into sprites/new/!
+    # Legacy reference PNGs remain safely untouched in sprites/legacy_ref/ (.gdignore).
+    for ph in ("gloves", "accessories"):
+        phd = OUT_SPRITES / ph
+        phd.mkdir(parents=True, exist_ok=True)
+        if not any(f.suffix == ".png" for f in phd.iterdir()):
+            (phd / ".gitkeep").write_text("")
+    print(f"Extracted {len(ai_extracted_dirs)} brand-new AI 3-view items strictly into {OUT_SPRITES}")
+    print("Legacy items were NOT mixed in (safe in game/assets/paper_doll/sprites/legacy_ref/).")
+    if CATALOG_PATH.exists():
+        cat = json.loads(CATALOG_PATH.read_text(encoding="utf-8"))
+        cat["meta"]["version"] = "4.0"
+        cat["meta"]["sprite_frame_size"] = {"width": FW, "height": FH}
+        cat["meta"]["anchor_point"] = {"x": F_CX, "y": F_GROUND_Y}
+        CATALOG_PATH.write_text(json.dumps(cat, indent=2) + "\n", encoding="utf-8")
+    print("Building QA fitting galleries (NEW ONLY)...")
+    build_qa_galleries(sheets, ai_extracted_dirs)
+    print(f"DONE! Galleries saved to {QA_DIR}")
+    return
+
+    # --- Legacy fallback builders kept below ONLY for reference ---
     jacket_frs = raw_dir_cache["top:top_fur_punk_jacket"]
     blouse_frs = raw_dir_cache["top:top_goth_lace_blouse"]
     tartan_frs = raw_dir_cache["bottom:bottom_red_tartan_skirt"]

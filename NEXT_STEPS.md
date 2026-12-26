@@ -13,7 +13,7 @@
 | :--- | :--- | :--- | :--- |
 | **Core Code, Scenes & Art** | Dilay (+ agent) | Murat when needed | `game/src/`, `game/scenes/`, `game/assets/` |
 | **Story, Missions & Minigame Design** | Murat (+ agent) | Dilay for review & engine hooks | `docs/design/`, `game/dialogue/`, `tools/prototypes/` |
-| **Shared Task Tracking** | Both (+ both agents) | — | **[Neon Bosphorus Kanban Board](https://github.com/users/dilayduzler/projects/1/views/1)** + GitHub Issues |
+| **Shared Task Tracking / Kanban** | **Murat (+ agent)** | Dilay posts PR/Issue notes | **[Neon Bosphorus Kanban Board](https://github.com/users/dilayduzler/projects/1/views/1)** + GitHub Issues |
 
 > **Rule for agents (see [`AGENTS.md`](AGENTS.md) §0):** Reading this file + checking git/PRs/conflicts/issues is **first priority at the start of every new session** (once per session, not on every prompt). Only implement design docs in `docs/design/` marked **`Status: READY_FOR_DEV`** — ignore `DRAFT` files.
 
@@ -21,7 +21,14 @@
 
 ## 2. Recent Updates — Issues Worked On (For Kanban Sync)
 
-> **Note for Dilay's agent:** Murat's remote GitHub integration is read-only on `dilayduzler/*` (cannot edit issues, labels, or board columns directly). Whenever a PR from `murtaturta/neon-bosphorus` lands here, please update the listed Issues & Kanban cards to match.
+> **Kanban Rule (Owner: Murat / Murat's Agent):** **Updating the GitHub Kanban board (`https://github.com/users/dilayduzler/projects/1/views/1`) is Murat's job.** Whenever Dilay or Murat opens, reviews, or merges a PR / changes an Issue, Murat (or Murat's agent) drags the cards into the right columns (**Backlog / Ready / In Progress / In Review / Done**) and checks labels. Dilay's remote agent can only post Issue comments/labels (no `user.projectV2` scope).
+
+### 2026-12-26 — Dilay + Agent (`feat/paper-doll-v4-rigged-4dir`, PR #21)
+- **Primary Issues — [#5](https://github.com/dilayduzler/neon-bosphorus/issues/5), [#11](https://github.com/dilayduzler/neon-bosphorus/issues/11):**
+  - **Delivered:** Installed 3 MIT pixel-art skills (`pixel-art-studio`, `pixelforge`, `generate2dsprite`), rebuilt **13/36 true AI 3-view turnarounds** (all 8/8 hair + 5 core items) + 2 canonical bodies + 6 hand-pixelled 4-dir profile eyes/mouths + tear-free 4×4 walk rig.
+  - **Strict `new/` vs `legacy_ref/` separation:** Runtime (`paper_doll.gd` + `wardrobe_ui.gd`) loads **ONLY** `game/assets/paper_doll/sprites/new/` (`"status": "new_v4"`). All 23 un-regenerated older items are archived in `game/assets/paper_doll/sprites/legacy_ref/` (`.gdignore`) + `"status": "legacy_pending_v4"` so nothing gets mixed up.
+  - **Future AI generation handoff (for when quota resets, Dilay's OR Murat's agent):** [`docs/art/paper_doll_v4/NEXT_GENERATION_INSTRUCTIONS.md`](docs/art/paper_doll_v4/NEXT_GENERATION_INSTRUCTIONS.md).
+  - **Action for Murat (Kanban):** Keep `#5` and `#11` in **In Review** until PR #21 merges, then keep `needs-art` until the 23 remaining items are upgraded in `generated/new/`.
 
 ### 2026-12-25 — Murat + Agent (`murtaturta:feat/coding-minigame-demo`)
 - **Primary Issue — [#12](https://github.com/dilayduzler/neon-bosphorus/issues/12)** (*Extra bedroom mini-games*):
@@ -76,6 +83,6 @@
 ## 5. How to Keep This File Updated
 Whenever a milestone or PR is worked on:
 1. Update the **Last updated** date and commit/branch at the top.
-2. Add an entry under **Section 2 — Recent Updates** listing the **exact GitHub issue numbers worked on**, files delivered, and the **recommended Kanban column / label updates** for Dilay's agent.
+2. Add an entry under **Section 2 — Recent Updates** listing the **exact GitHub issue numbers worked on**, files delivered, and the **recommended Kanban column / label updates** for **Murat (+ agent)**.
 3. Update the corresponding issue line in **Section 4 — Active Plan**.
 4. Add 2–4 concrete next actions for the other person/agent so the handoff is always crystal clear.

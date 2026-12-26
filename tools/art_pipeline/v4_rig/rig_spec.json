@@ -77,5 +77,8 @@
     "acc_padlock_cross_choker",
     "acc_pro_neon_camera",
     "acc_starter_camera"
-  ]
+  ],
+  "generated_new_dir": "tools/art_pipeline/v4_rig/generated/new",
+  "runtime_new_dir": "game/assets/paper_doll/sprites/new",
+  "legacy_ref_dir": "game/assets/paper_doll/sprites/legacy_ref"
 }

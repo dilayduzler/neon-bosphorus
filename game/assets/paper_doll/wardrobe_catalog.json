@@ -85,20 +85,25 @@
         "note": "Newsboy cap, gothic headdress, spiked beanie, lofi headphones"
       }
     ],
-    "rig_note": "True 4-dir AI turnarounds for all 8 hair + 5 core items; hand-pixelled profile eyes/mouths; anatomically-fitted 4-dir layers + tear-free joint-rigged walk cycles."
+    "rig_note": "True 4-dir AI turnarounds for all 8 hair + 5 core items; hand-pixelled profile eyes/mouths; anatomically-fitted 4-dir layers + tear-free joint-rigged walk cycles.",
+    "active_sprite_dir": "game/assets/paper_doll/sprites/new/",
+    "legacy_reference_dir": "game/assets/paper_doll/sprites/legacy_ref/",
+    "separation_note": "ONLY items with status='new_v4' are loaded and shown in WardrobeUI. All 23 un-regenerated items are status='legacy_pending_v4' and kept in legacy_ref/ (.gdignore) for AI generation reference."
   },
   "bodies": [
     {
       "id": "body_female_neckless_slim",
       "name": "Female Slim Neckless Base (Blank Face)",
       "path": "sprites/bodies/body_female_neckless_slim.png",
-      "view_status": "4dir_128x44_strip"
+      "view_status": "4dir_128x44_strip",
+      "status": "new_v4"
     },
     {
       "id": "body_male_neckless_slim",
       "name": "Male Slim Neckless Base (Blank Face)",
       "path": "sprites/bodies/body_male_neckless_slim.png",
-      "view_status": "4dir_128x44_strip"
+      "view_status": "4dir_128x44_strip",
+      "status": "new_v4"
     }
   ],
   "eye_colors": [
@@ -153,7 +158,8 @@
       "unisex": true,
       "price_usd": 0,
       "path": "sprites/eyes/eyes_round_anime_tintmask.png",
-      "view_status": "front_standalone_png"
+      "view_status": "front_standalone_png",
+      "status": "new_v4"
     },
     {
       "id": "eyes_vkei_sharp",
@@ -163,7 +169,8 @@
       "unisex": true,
       "price_usd": 0,
       "path": "sprites/eyes/eyes_vkei_sharp_tintmask.png",
-      "view_status": "front_standalone_png"
+      "view_status": "front_standalone_png",
+      "status": "new_v4"
     },
     {
       "id": "eyes_sleepy_lidded",
@@ -173,7 +180,8 @@
       "unisex": true,
       "price_usd": 0,
       "path": "sprites/eyes/eyes_sleepy_lidded_tintmask.png",
-      "view_status": "front_standalone_png"
+      "view_status": "front_standalone_png",
+      "status": "new_v4"
     },
     {
       "id": "eyes_goth_cat",
@@ -183,7 +191,8 @@
       "unisex": true,
       "price_usd": 0,
       "path": "sprites/eyes/eyes_goth_cat_tintmask.png",
-      "view_status": "front_standalone_png"
+      "view_status": "front_standalone_png",
+      "status": "new_v4"
     },
     {
       "id": "eyes_starry_wide",
@@ -193,7 +202,8 @@
       "unisex": true,
       "price_usd": 0,
       "path": "sprites/eyes/eyes_starry_wide_tintmask.png",
-      "view_status": "front_standalone_png"
+      "view_status": "front_standalone_png",
+      "status": "new_v4"
     },
     {
       "id": "eyes_happy_closed",
@@ -203,7 +213,8 @@
       "unisex": true,
       "price_usd": 0,
       "path": "sprites/eyes/eyes_happy_closed_tintmask.png",
-      "view_status": "front_standalone_png"
+      "view_status": "front_standalone_png",
+      "status": "new_v4"
     },
     {
       "id": "mouth_neutral",
@@ -212,7 +223,8 @@
       "unisex": true,
       "price_usd": 0,
       "path": "sprites/mouths/mouth_neutral.png",
-      "view_status": "front_standalone_png"
+      "view_status": "front_standalone_png",
+      "status": "new_v4"
     },
     {
       "id": "mouth_punk_smirk",
@@ -221,7 +233,8 @@
       "unisex": true,
       "price_usd": 0,
       "path": "sprites/mouths/mouth_punk_smirk.png",
-      "view_status": "front_standalone_png"
+      "view_status": "front_standalone_png",
+      "status": "new_v4"
     },
     {
       "id": "mouth_cat_w",
@@ -230,7 +243,8 @@
       "unisex": true,
       "price_usd": 0,
       "path": "sprites/mouths/mouth_cat_w.png",
-      "view_status": "front_standalone_png"
+      "view_status": "front_standalone_png",
+      "status": "new_v4"
     },
     {
       "id": "mouth_vampire_fang",
@@ -239,7 +253,8 @@
       "unisex": true,
       "price_usd": 0,
       "path": "sprites/mouths/mouth_vampire_fang.png",
-      "view_status": "front_standalone_png"
+      "view_status": "front_standalone_png",
+      "status": "new_v4"
     },
     {
       "id": "mouth_surprised_o",
@@ -248,7 +263,8 @@
       "unisex": true,
       "price_usd": 0,
       "path": "sprites/mouths/mouth_surprised_o.png",
-      "view_status": "front_standalone_png"
+      "view_status": "front_standalone_png",
+      "status": "new_v4"
     },
     {
       "id": "mouth_grumpy_pout",
@@ -257,7 +273,8 @@
       "unisex": true,
       "price_usd": 0,
       "path": "sprites/mouths/mouth_grumpy_pout.png",
-      "view_status": "front_standalone_png"
+      "view_status": "front_standalone_png",
+      "status": "new_v4"
     },
     {
       "id": "hair_streaked_braids",
@@ -271,7 +288,8 @@
       ],
       "price_usd": 0,
       "path": "sprites/hair/hair_streaked_braids.png",
-      "view_status": "front_standalone_png"
+      "view_status": "front_standalone_png",
+      "status": "new_v4"
     },
     {
       "id": "hair_goth_updo",
@@ -285,7 +303,8 @@
       ],
       "price_usd": 65,
       "path": "sprites/hair/hair_goth_updo.png",
-      "view_status": "front_standalone_png"
+      "view_status": "front_standalone_png",
+      "status": "new_v4"
     },
     {
       "id": "hair_vkei_wolfcut",
@@ -299,7 +318,8 @@
       ],
       "price_usd": 80,
       "path": "sprites/hair/hair_vkei_wolfcut.png",
-      "view_status": "front_standalone_png"
+      "view_status": "front_standalone_png",
+      "status": "new_v4"
     },
     {
       "id": "hair_hime_cut",
@@ -312,7 +332,8 @@
       ],
       "price_usd": 75,
       "path": "sprites/hair/hair_hime_cut.png",
-      "view_status": "front_standalone_png"
+      "view_status": "front_standalone_png",
+      "status": "new_v4"
     },
     {
       "id": "hair_vkei_spiky_emo",
@@ -326,7 +347,8 @@
       ],
       "price_usd": 0,
       "path": "sprites/hair/hair_vkei_spiky_emo.png",
-      "view_status": "front_standalone_png"
+      "view_status": "front_standalone_png",
+      "status": "new_v4"
     },
     {
       "id": "hair_punk_crimson_mullet",
@@ -340,7 +362,8 @@
       ],
       "price_usd": 70,
       "path": "sprites/hair/hair_punk_crimson_mullet.png",
-      "view_status": "front_standalone_png"
+      "view_status": "front_standalone_png",
+      "status": "new_v4"
     },
     {
       "id": "hair_cyber_curtain_cyan",
@@ -354,7 +377,8 @@
       ],
       "price_usd": 85,
       "path": "sprites/hair/hair_cyber_curtain_cyan.png",
-      "view_status": "front_standalone_png"
+      "view_status": "front_standalone_png",
+      "status": "new_v4"
     },
     {
       "id": "hair_ash_half_ponytail",
@@ -368,7 +392,8 @@
       ],
       "price_usd": 90,
       "path": "sprites/hair/hair_ash_half_ponytail.png",
-      "view_status": "front_standalone_png"
+      "view_status": "front_standalone_png",
+      "status": "new_v4"
     },
     {
       "id": "top_fur_punk_jacket",
@@ -381,7 +406,8 @@
       ],
       "price_usd": 0,
       "path": "sprites/tops/top_fur_punk_jacket.png",
-      "view_status": "front_standalone_png"
+      "view_status": "front_standalone_png",
+      "status": "new_v4"
     },
     {
       "id": "top_goth_lace_blouse",
@@ -394,7 +420,8 @@
       ],
       "price_usd": 140,
       "path": "sprites/tops/top_goth_lace_blouse.png",
-      "view_status": "front_standalone_png"
+      "view_status": "front_standalone_png",
+      "status": "new_v4"
     },
     {
       "id": "top_striped_punk_knit",
@@ -407,7 +434,8 @@
       ],
       "price_usd": 95,
       "path": "sprites/tops/top_striped_punk_knit.png",
-      "view_status": "front_standalone_png"
+      "view_status": "front_standalone_png",
+      "status": "legacy_pending_v4"
     },
     {
       "id": "top_goth_vest_shirt",
@@ -420,7 +448,8 @@
       ],
       "price_usd": 160,
       "path": "sprites/tops/top_goth_vest_shirt.png",
-      "view_status": "front_standalone_png"
+      "view_status": "front_standalone_png",
+      "status": "legacy_pending_v4"
     },
     {
       "id": "top_lofi_cyber_hoodie",
@@ -433,7 +462,8 @@
       ],
       "price_usd": 75,
       "path": "sprites/tops/top_lofi_cyber_hoodie.png",
-      "view_status": "front_standalone_png"
+      "view_status": "front_standalone_png",
+      "status": "legacy_pending_v4"
     },
     {
       "id": "top_fishnet_punk_tank",
@@ -446,7 +476,8 @@
       ],
       "price_usd": 110,
       "path": "sprites/tops/top_fishnet_punk_tank.png",
-      "view_status": "front_standalone_png"
+      "view_status": "front_standalone_png",
+      "status": "legacy_pending_v4"
     },
     {
       "id": "top_vkei_belted_trench",
@@ -459,7 +490,8 @@
       ],
       "price_usd": 240,
       "path": "sprites/tops/top_vkei_belted_trench.png",
-      "view_status": "front_standalone_png"
+      "view_status": "front_standalone_png",
+      "status": "legacy_pending_v4"
     },
     {
       "id": "top_grunge_chain_cardigan",
@@ -472,7 +504,8 @@
       ],
       "price_usd": 115,
       "path": "sprites/tops/top_grunge_chain_cardigan.png",
-      "view_status": "front_standalone_png"
+      "view_status": "front_standalone_png",
+      "status": "legacy_pending_v4"
     },
     {
       "id": "bottom_red_tartan_skirt",
@@ -484,7 +517,8 @@
       ],
       "price_usd": 110,
       "path": "sprites/bottoms/bottom_red_tartan_skirt.png",
-      "view_status": "front_standalone_png"
+      "view_status": "front_standalone_png",
+      "status": "new_v4"
     },
     {
       "id": "bottom_ruffle_skirt_pants",
@@ -496,7 +530,8 @@
       ],
       "price_usd": 150,
       "path": "sprites/bottoms/bottom_ruffle_skirt_pants.png",
-      "view_status": "front_standalone_png"
+      "view_status": "front_standalone_png",
+      "status": "legacy_pending_v4"
     },
     {
       "id": "bottom_grunge_cargos",
@@ -509,7 +544,8 @@
       ],
       "price_usd": 120,
       "path": "sprites/bottoms/bottom_grunge_cargos.png",
-      "view_status": "front_standalone_png"
+      "view_status": "front_standalone_png",
+      "status": "legacy_pending_v4"
     },
     {
       "id": "bottom_black_tiered_skirt",
@@ -521,7 +557,8 @@
       ],
       "price_usd": 105,
       "path": "sprites/bottoms/bottom_black_tiered_skirt.png",
-      "view_status": "front_standalone_png"
+      "view_status": "front_standalone_png",
+      "status": "legacy_pending_v4"
     },
     {
       "id": "bottom_ripped_chain_jeans",
@@ -534,7 +571,8 @@
       ],
       "price_usd": 0,
       "path": "sprites/bottoms/bottom_ripped_chain_jeans.png",
-      "view_status": "front_standalone_png"
+      "view_status": "front_standalone_png",
+      "status": "legacy_pending_v4"
     },
     {
       "id": "bottom_cyber_bondage_pants",
@@ -547,7 +585,8 @@
       ],
       "price_usd": 175,
       "path": "sprites/bottoms/bottom_cyber_bondage_pants.png",
-      "view_status": "front_standalone_png"
+      "view_status": "front_standalone_png",
+      "status": "legacy_pending_v4"
     },
     {
       "id": "bottom_striped_tights_shorts",
@@ -559,7 +598,8 @@
       ],
       "price_usd": 95,
       "path": "sprites/bottoms/bottom_striped_tights_shorts.png",
-      "view_status": "front_standalone_png"
+      "view_status": "front_standalone_png",
+      "status": "legacy_pending_v4"
     },
     {
       "id": "bottom_dagger_tights_shorts",
@@ -571,7 +611,8 @@
       ],
       "price_usd": 125,
       "path": "sprites/bottoms/bottom_dagger_tights_shorts.png",
-      "view_status": "front_standalone_png"
+      "view_status": "front_standalone_png",
+      "status": "legacy_pending_v4"
     },
     {
       "id": "shoes_platform_combat",
@@ -584,7 +625,8 @@
       ],
       "price_usd": 0,
       "path": "sprites/footwear/shoes_platform_combat.png",
-      "view_status": "front_standalone_png"
+      "view_status": "front_standalone_png",
+      "status": "new_v4"
     },
     {
       "id": "shoes_tall_buckled_boots",
@@ -597,7 +639,8 @@
       ],
       "price_usd": 145,
       "path": "sprites/footwear/shoes_tall_buckled_boots.png",
-      "view_status": "front_standalone_png"
+      "view_status": "front_standalone_png",
+      "status": "legacy_pending_v4"
     },
     {
       "id": "hat_leather_newsboy",
@@ -610,7 +653,8 @@
       ],
       "price_usd": 0,
       "path": "sprites/headwear/hat_leather_newsboy.png",
-      "view_status": "front_standalone_png"
+      "view_status": "front_standalone_png",
+      "status": "new_v4"
     },
     {
       "id": "hat_goth_headdress",
@@ -622,7 +666,8 @@
       ],
       "price_usd": 85,
       "path": "sprites/headwear/hat_goth_headdress.png",
-      "view_status": "front_standalone_png"
+      "view_status": "front_standalone_png",
+      "status": "legacy_pending_v4"
     },
     {
       "id": "hat_spiked_punk_beanie",
@@ -635,7 +680,8 @@
       ],
       "price_usd": 55,
       "path": "sprites/headwear/hat_spiked_punk_beanie.png",
-      "view_status": "front_standalone_png"
+      "view_status": "front_standalone_png",
+      "status": "legacy_pending_v4"
     },
     {
       "id": "hat_lofi_headphones",
@@ -648,7 +694,8 @@
       ],
       "price_usd": 120,
       "path": "sprites/headwear/hat_lofi_headphones.png",
-      "view_status": "front_standalone_png"
+      "view_status": "front_standalone_png",
+      "status": "legacy_pending_v4"
     },
     {
       "id": "gloves_fingerless_studded",
@@ -660,7 +707,8 @@
       ],
       "price_usd": 45,
       "path": "sprites/gloves/gloves_fingerless_studded.png",
-      "view_status": "front_standalone_png"
+      "view_status": "front_standalone_png",
+      "status": "legacy_pending_v4"
     },
     {
       "id": "acc_starter_camera",
@@ -673,7 +721,8 @@
       ],
       "price_usd": 0,
       "path": "sprites/accessories/acc_starter_camera.png",
-      "view_status": "front_standalone_png"
+      "view_status": "front_standalone_png",
+      "status": "legacy_pending_v4"
     },
     {
       "id": "acc_pro_neon_camera",
@@ -686,7 +735,8 @@
       ],
       "price_usd": 2400,
       "path": "sprites/accessories/acc_pro_neon_camera.png",
-      "view_status": "front_standalone_png"
+      "view_status": "front_standalone_png",
+      "status": "legacy_pending_v4"
     },
     {
       "id": "acc_goth_star_bag",
@@ -699,7 +749,8 @@
       ],
       "price_usd": 130,
       "path": "sprites/accessories/acc_goth_star_bag.png",
-      "view_status": "front_standalone_png"
+      "view_status": "front_standalone_png",
+      "status": "legacy_pending_v4"
     },
     {
       "id": "acc_padlock_cross_choker",
@@ -711,7 +762,8 @@
       ],
       "price_usd": 60,
       "path": "sprites/accessories/acc_padlock_cross_choker.png",
-      "view_status": "front_standalone_png"
+      "view_status": "front_standalone_png",
+      "status": "legacy_pending_v4"
     },
     {
       "id": "acc_goth_lace_parasol",
@@ -724,7 +776,8 @@
       ],
       "price_usd": 155,
       "path": "sprites/accessories/acc_goth_lace_parasol.png",
-      "view_status": "front_standalone_png"
+      "view_status": "front_standalone_png",
+      "status": "legacy_pending_v4"
     }
   ]
 }

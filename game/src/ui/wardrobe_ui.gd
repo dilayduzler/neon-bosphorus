@@ -296,17 +296,30 @@ func _rebuild_items() -> void:
 		)
 		items_list.add_child(none_btn)
 
+	# Only expose items marked status="new_v4" (active sprites in sprites/new/).
+	# Older un-regenerated items stay hidden as "legacy_pending_v4" in legacy_ref/.
+	var shown_count: int = 0
 	for item_var: Variant in Array(catalog.get("items", [])):
 		if not (item_var is Dictionary):
 			continue
 		var item: Dictionary = item_var as Dictionary
 		if String(item.get("slot", "")) != active_tab:
 			continue
+		if String(item.get("status", "legacy_pending_v4")) != "new_v4":
+			continue
 		var iid: String = String(item.get("id", ""))
 		var price: int = int(item.get("price_usd", 0))
 		var owned: bool = (price <= 0) or GameState.owned_wardrobe_ids.has(iid)
 		var is_eq: bool = (iid == equipped_id)
 		items_list.add_child(_make_item_row(String(item.get("name", iid)), is_eq, owned, price, iid, active_tab))
+		shown_count += 1
+	if shown_count == 0:
+		var placeholder := Label.new()
+		placeholder.text = "(Pending v4 AI art — old refs kept in legacy_ref/)"
+		placeholder.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		placeholder.add_theme_font_size_override("font_size", 8)
+		placeholder.add_theme_color_override("font_color", Color(0.65, 0.62, 0.78))
+		items_list.add_child(placeholder)
 
 
 func _make_item_row(item_name: String, is_eq: bool, owned: bool, price: int, item_id: String, slot: String) -> Button:
