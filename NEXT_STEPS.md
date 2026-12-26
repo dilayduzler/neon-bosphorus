@@ -28,7 +28,7 @@
 | :--- | :--- | :--- | :--- |
 | **[#4](https://github.com/dilayduzler/neon-bosphorus/issues/4)** | **In Progress** (or **Ready**) | `art`, `code`, `needs-design` | Active **House/Room** focus: `room_grid_physics_spec.md` + 6 audited bugs in `AGENTS.md` §5 |
 | **[#11](https://github.com/dilayduzler/neon-bosphorus/issues/11)** | **In Progress** (or **Ready**) | `art`, `code`, `needs-art`, `needs-design` | Active **UI/UX Hub** focus: Wardrobe + Inventory + NPC Relationships (`WIP` placeholders) |
-| **[#5](https://github.com/dilayduzler/neon-bosphorus/issues/5)** | **In Progress** / **Waiting (Art)** | `art`, `code`, `needs-art` | **13/36** AI 3-view items live in `sprites/new/` (PR #21 merged); **23** wait for image quota reset |
+| **[#5](https://github.com/dilayduzler/neon-bosphorus/issues/5)** | **In Progress** / **Waiting (Art)** | `art`, `code`, `needs-art` | **25/36** AI 3-view items live in `sprites/new/` (8/8 hair, 8/8 tops, 7/8 bottoms!); **11** wait for image quota reset |
 | **[#12](https://github.com/dilayduzler/neon-bosphorus/issues/12)** | **Ready** | `minigame`, `needs-design`, `ready-for-dev` | Coding Sprint v2 ported (PR #19); **Çay Brewing** HTML prototype is next for Murat + agent |
 | **[#6](https://github.com/dilayduzler/neon-bosphorus/issues/6)** | **Backlog** | `code` | Parked until House/Room hub is done |
 | **[#7](https://github.com/dilayduzler/neon-bosphorus/issues/7)** | **Backlog** | `story`, `needs-design` | Parked (Sprint 2 world bible & mission specs) |

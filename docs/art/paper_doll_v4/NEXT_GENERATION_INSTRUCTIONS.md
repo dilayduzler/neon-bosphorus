@@ -25,43 +25,24 @@
 
 ## 2. Current Status (`sprites/new/` vs `legacy_ref/`)
 
-### Completed & Active (`"status": "new_v4"` — 13/36 AI 3-view + Bodies/Face)
+### Completed & Active (`"status": "new_v4"` — 25/36 AI 3-view + Bodies/Face)
 - **Bodies (2/2):** `body_female_neckless_slim`, `body_male_neckless_slim`
 - **Eyes & Mouths (6/6 each, hand-pixelled true 4-dir profile):** all 6 tintable eye styles (+ 6 presets) and all 6 mouth styles (`LEFT`/`RIGHT` have 1 forward-facing eye & mouth; `UP` is blank).
 - **Hair (8/8 — 100% DONE!):**
-  - `hair_streaked_braids`
-  - `hair_hime_cut`
-  - `hair_vkei_wolfcut`
-  - `hair_goth_updo`
-  - `hair_vkei_spiky_emo`
-  - `hair_punk_crimson_mullet`
-  - `hair_cyber_curtain_cyan`
-  - `hair_ash_half_ponytail`
-- **Tops (2/8):** `top_fur_punk_jacket`, `top_goth_lace_blouse`
-- **Bottoms (1/8):** `bottom_red_tartan_skirt`
+  - `hair_streaked_braids`, `hair_hime_cut`, `hair_vkei_wolfcut`, `hair_goth_updo`, `hair_vkei_spiky_emo`, `hair_punk_crimson_mullet`, `hair_cyber_curtain_cyan`, `hair_ash_half_ponytail`
+- **Tops (8/8 — 100% DONE!):**
+  - `top_fur_punk_jacket`, `top_goth_lace_blouse`, `top_fishnet_punk_tank`, `top_goth_vest_shirt`, `top_grunge_chain_cardigan`, `top_lofi_cyber_hoodie`, `top_striped_punk_knit`, `top_vkei_belted_trench`
+- **Bottoms (7/8):**
+  - `bottom_red_tartan_skirt`, `bottom_black_tiered_skirt`, `bottom_cyber_bondage_pants` *(green screen!)*, `bottom_dagger_tights_shorts`, `bottom_grunge_cargos`, `bottom_ripped_chain_jeans`, `bottom_ruffle_skirt_pants`
 - **Footwear (1/2):** `shoes_platform_combat`
 - **Headwear (1/4):** `hat_leather_newsboy`
 
-### Pending AI Generation (`"status": "legacy_pending_v4"` — 23/36)
-Reference PNGs for all 23 remain untouched in:
+### Pending AI Generation (`"status": "legacy_pending_v4"` — 11/36 remaining)
+Reference PNGs for all 11 remain untouched in:
 - `tools/art_pipeline/source_v3/sprites/<slot>/<id>.png` *(use these as the 2nd reference image!)*
 - `game/assets/paper_doll/sprites/legacy_ref/<slot>/<id>.png` *(kept for comparison only — NOT used in-game!)*
 
-**Tops (6 remaining — use `canonical_3view_female.png`, `#FF00FF` magenta bg):**
-- [ ] `top_fishnet_punk_tank`
-- [ ] `top_goth_vest_shirt`
-- [ ] `top_grunge_chain_cardigan`
-- [ ] `top_lofi_cyber_hoodie` *(note: hood folded at back of neck/shoulders — NOT over head)*
-- [ ] `top_striped_punk_knit`
-- [ ] `top_vkei_belted_trench` *(note: long coat hem down to mid-thigh; check `yr` in `extract_and_rig_v4.py` if hem extends below `y=465`)*
-
-**Bottoms (7 remaining):**
-- [ ] `bottom_black_tiered_skirt` (`canonical_3view_female.png`, `#FF00FF`)
-- [ ] `bottom_cyber_bondage_pants` (**USE `canonical_3view_female_green.png`, `#00FF00` GREEN bg!** Has magenta buckles — extractor auto-detects green screen from pixel `(2, 2)`!)
-- [ ] `bottom_dagger_tights_shorts` (`canonical_3view_female.png`, `#FF00FF`)
-- [ ] `bottom_grunge_cargos` (`canonical_3view_female.png`, `#FF00FF`)
-- [ ] `bottom_ripped_chain_jeans` (`canonical_3view_female.png`, `#FF00FF`)
-- [ ] `bottom_ruffle_skirt_pants` (`canonical_3view_female.png`, `#FF00FF`)
+**Bottoms (1 remaining):**
 - [ ] `bottom_striped_tights_shorts` (`canonical_3view_female.png`, `#FF00FF`)
 
 **Footwear (1 remaining):**
