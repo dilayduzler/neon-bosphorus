@@ -631,7 +631,7 @@ func try_facing_interact(facing_cell: Vector2i, player_cell: Vector2i) -> bool:
 			EventBus.toast_requested.emit("Slept soundly! Next morning + saved.", Color(0.37, 0.95, 0.70))
 			return true
 		"wardrobe":
-			EventBus.wardrobe_toggled.emit(true)
+			EventBus.hub_toggled.emit(1)
 			return true
 		"fridge":
 			if GameState.eat_food(12, 45, 20):
