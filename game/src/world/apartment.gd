@@ -623,7 +623,7 @@ func try_facing_interact(facing_cell: Vector2i, player_cell: Vector2i) -> bool:
 	var ik: String = String(res.get("interaction_kind"))
 	match ik:
 		"coding":
-			EventBus.activity_started.emit(CODING_GIG)
+			EventBus.coding_minigame_requested.emit(CODING_GIG)
 			return true
 		"sleep":
 			GameState.rest_player(true)
@@ -648,8 +648,8 @@ func try_facing_interact(facing_cell: Vector2i, player_cell: Vector2i) -> bool:
 		"wip":
 			EventBus.dialogue_requested.emit(
 				String(res.get("display_name")),
-				"res://assets/textures/portrait_hero.png",
-				PackedStringArray([String(res.get("wip_message"))])
+				PackedStringArray([String(res.get("wip_message"))]),
+				"res://assets/textures/portrait_hero.png"
 			)
 			return true
 	return false

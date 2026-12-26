@@ -82,8 +82,8 @@ func notify_layout_changed() -> void:
 func pet() -> void:
 	EventBus.dialogue_requested.emit(
 		"Mochi",
-		"res://assets/sprites_v2/obj_cat_mochi.png",
-		PackedStringArray(["Mrrr... *cyan eyes blink happily and curl closer*"])
+		PackedStringArray(["Mrrr... *cyan eyes blink happily and curl closer*"]),
+		"res://assets/sprites_v2/obj_cat_mochi.png"
 	)
 	_enter_state(CatState.IDLE_SIT)
 	state_timer = 3.5
