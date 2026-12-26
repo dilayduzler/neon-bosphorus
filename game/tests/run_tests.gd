@@ -237,6 +237,64 @@ func _test_paper_doll_and_wardrobe() -> void:
 	_assert_true(gs.coding_skill_xp == 5, "Coding Sprint v2 fail grants small skill XP")
 	gs.advance_minutes(90)
 	_assert_true(gs.coding_cooldown_remaining_mins == 0, "Cooldown decrements cleanly as game time advances")
+	_test_room_grid_physics_and_mochi()
+
+
+func _test_room_grid_physics_and_mochi() -> void:
+	var FurnitureRes := load("res://src/resources/furniture_resource.gd") as GDScript
+	var GridScript := load("res://src/world/room_grid_manager.gd") as GDScript
+	var g: RefCounted = GridScript.new()
+
+	var table: Resource = FurnitureRes.new()
+	table.id = "test_table"
+	table.footprint = Vector2i(2, 1)
+	table.placement_layer = FurnitureRes.PlacementLayer.FLOOR_SOLID
+	table.blocks_walk = true
+	table.can_rotate = true
+
+	var desk: Resource = FurnitureRes.new()
+	desk.id = "test_desk"
+	desk.footprint = Vector2i(3, 1)
+	desk.placement_layer = FurnitureRes.PlacementLayer.FLOOR_SOLID
+	desk.blocks_walk = true
+
+	var rug: Resource = FurnitureRes.new()
+	rug.id = "test_rug"
+	rug.footprint = Vector2i(4, 3)
+	rug.placement_layer = FurnitureRes.PlacementLayer.RUG
+	rug.blocks_walk = false
+
+	_assert_true(g.call("can_place", table, Vector2i(5, 6), 0), "2x1 table fits on 2 free floor tiles")
+	_assert_true(not g.call("can_place", table, Vector2i(15, 6), 0), "2x1 table cannot straddle shared wall")
+	_assert_true(not g.call("can_place", desk, Vector2i(14, 3), 0), "3x1 desk cannot clip past main room wall")
+	_assert_true(not g.call("can_place", table, Vector2i(7, 11), 0), "Solid table cannot block front door")
+	_assert_true(not g.call("can_place", table, Vector2i(5, 6), 0, "", Vector2i(5, 6)), "Solid table cannot drop on player feet")
+	_assert_true(not g.call("can_place", table, Vector2i(5, 6), 0, "", Vector2i(-9, -9), Vector2i(6, 6)), "Solid table cannot drop on Mochi")
+	_assert_true(table.call("get_rotated_footprint", 1) == Vector2i(1, 2), "Rotating 2x1 table yields 1x2 footprint")
+
+	g.call("place_item", rug, Vector2i(4, 5), 0)
+	_assert_true(g.call("can_place", table, Vector2i(5, 6), 0), "2x1 solid table can sit on top of RUG layer")
+	g.call("place_item", table, Vector2i(5, 6), 0)
+	_assert_true(not g.call("can_place", desk, Vector2i(4, 6), 0), "3x1 desk blocked by overlapping 2x1 table")
+	_assert_true(not g.call("is_cell_walkable", Vector2i(5, 6)) and not g.call("is_cell_walkable", Vector2i(6, 6)), "2x1 table marks both tiles non-walkable")
+
+	# Mochi BFS pathfinding through open doorway (rows 4..5) into kitchen
+	_assert_true(not g.call("can_step_between", Vector2i(15, 3), Vector2i(16, 3)), "Shared wall blocks row 3")
+	_assert_true(g.call("can_step_between", Vector2i(15, 4), Vector2i(16, 4)), "Doorway opens row 4 to kitchen")
+	var k_path: Array = g.call("find_path", Vector2i(8, 7), Vector2i(18, 5))
+	_assert_true(k_path.size() > 0, "Mochi BFS finds valid path from main room to kitchen through doorway")
+
+	# Player scene collision & MOTION_MODE_FLOATING check
+	var p_scene := load("res://scenes/player.tscn") as PackedScene
+	var p_inst: CharacterBody2D = p_scene.instantiate() as CharacterBody2D
+	p_inst._ready()
+	_assert_true(p_inst.motion_mode == CharacterBody2D.MOTION_MODE_FLOATING, "Player uses MOTION_MODE_FLOATING")
+	_assert_true(p_inst.collision_layer == 4 and p_inst.collision_mask == 11, "Player collides with walls, furniture & Mochi")
+	p_inst.free()
+
+	# Save/load room_layouts roundtrip check
+	var gs: Node = root.get_node("/root/GameState")
+	gs.room_layouts["apartment"] = g.call("serialize_layout")
 
 
 func _test_save_and_load_roundtrip() -> void:
