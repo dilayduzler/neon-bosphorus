@@ -23,6 +23,21 @@
 
 > **Kanban Rule (Owner: Murat / Murat's Agent):** **Updating the GitHub Kanban board (`https://github.com/users/dilayduzler/projects/1/views/1`) is Murat's job.** Whenever Dilay or Murat opens, reviews, or merges a PR / changes an Issue, Murat (or Murat's agent) drags the cards into the right columns (**Backlog / Ready / In Progress / In Review / Done**) and checks labels. Dilay's remote agent can only post Issue comments/labels (no `user.projectV2` scope).
 
+### Exact Kanban Moves for Murat (Synced 2026-12-26)
+| Issue | Move To Column | Labels | Why / What Changed |
+| :--- | :--- | :--- | :--- |
+| **[#4](https://github.com/dilayduzler/neon-bosphorus/issues/4)** | **In Progress** (or **Ready**) | `art`, `code`, `needs-design` | Active **House/Room** focus: `room_grid_physics_spec.md` + 6 audited bugs in `AGENTS.md` §5 |
+| **[#11](https://github.com/dilayduzler/neon-bosphorus/issues/11)** | **In Progress** (or **Ready**) | `art`, `code`, `needs-art`, `needs-design` | Active **UI/UX Hub** focus: Wardrobe + Inventory + NPC Relationships (`WIP` placeholders) |
+| **[#5](https://github.com/dilayduzler/neon-bosphorus/issues/5)** | **In Progress** / **Waiting (Art)** | `art`, `code`, `needs-art` | **13/36** AI 3-view items live in `sprites/new/` (PR #21 merged); **23** wait for image quota reset |
+| **[#12](https://github.com/dilayduzler/neon-bosphorus/issues/12)** | **Ready** | `minigame`, `needs-design`, `ready-for-dev` | Coding Sprint v2 ported (PR #19); **Çay Brewing** HTML prototype is next for Murat + agent |
+| **[#6](https://github.com/dilayduzler/neon-bosphorus/issues/6)** | **Backlog** | `code` | Parked until House/Room hub is done |
+| **[#7](https://github.com/dilayduzler/neon-bosphorus/issues/7)** | **Backlog** | `story`, `needs-design` | Parked (Sprint 2 world bible & mission specs) |
+| **[#9](https://github.com/dilayduzler/neon-bosphorus/issues/9)** | **Backlog** | `minigame`, `code`, `needs-design` | Basic camera physics already in PR #16; deeper tuning parked |
+| **[#10](https://github.com/dilayduzler/neon-bosphorus/issues/10)** | **Backlog** | `code`, `needs-design` | Basic 15-min day / HP / hunger already in PR #16; tuning parked |
+| **[#13](https://github.com/dilayduzler/neon-bosphorus/issues/13)** | **Backlog** | `story`, `mission`, `needs-design` | Parked (Beşiktaş, coffee shops, concerts) |
+| **[#14](https://github.com/dilayduzler/neon-bosphorus/issues/14)** | **Backlog** | `story`, `code`, `needs-design` | `WIP` NPC Relationships tab previewed under `#11`; full system parked |
+| **[#15](https://github.com/dilayduzler/neon-bosphorus/issues/15)** | **Backlog** | `story`, `needs-design` | Parked (Paris & Tokyo travel) |
+
 ### 2026-12-26 — Dilay + Agent (`docs/room-grid-physics-and-todos`)
 - **Primary Issues — [#4](https://github.com/dilayduzler/neon-bosphorus/issues/4), [#11](https://github.com/dilayduzler/neon-bosphorus/issues/11), [#14](https://github.com/dilayduzler/neon-bosphorus/issues/14):**
   - **Delivered:** Audited `apartment.gd`, `player.gd`, and `player.tscn` and wrote [`docs/design/room_grid_physics_spec.md`](docs/design/room_grid_physics_spec.md) (`Status: DRAFT`) covering Stardew-Valley-style `32×32` tile footprints, foot-only `StaticBody2D` collisions, `MOTION_MODE_FLOATING`, sole-anchored Y-sorting, 4-layer placement (`FLOOR_SOLID`, `RUG`, `WALL_DECOR`, `TABLETOP`), atomic `can_place()` validation (e.g., `2×1` desk ONLY fits on 2 contiguous free floor tiles), facing-tile `[E]` interaction attached to each furniture node, and save/load schema.
