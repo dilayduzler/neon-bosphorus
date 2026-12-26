@@ -19,7 +19,7 @@ const PHONE_LINKS: Array[Dictionary] = [
 	{"tab": 1, "label": "Look [O]"},
 	{"tab": 2, "label": "Skills [H]"},
 	{"tab": 3, "label": "NPCs [N]"},
-	{"tab": 4, "label": "Quests [Q]"},
+	{"tab": 4, "label": "Gigs [Q]"},
 	{"tab": 5, "label": "Album"},
 	{"tab": 6, "label": "Map [M]"},
 ]
@@ -31,10 +31,11 @@ var goal_bar: ProgressBar
 var stats_label: Label
 var quest_label: Label
 var hotbar_row: HBoxContainer
+var held_pill: PanelContainer
+var held_pill_label: Label
 var toast_label: Label
 var toast_panel: PanelContainer
 var toast_timer: float = 0.0
-var selected_hotbar_slot: int = 0
 var _item_tex: Dictionary = {}
 
 var dialogue_panel: PanelContainer
@@ -53,6 +54,7 @@ func _ready() -> void:
 			_item_tex[k] = load(p) as Texture2D
 	_build_hud()
 	EventBus.money_changed.connect(_on_money_changed)
+	EventBus.reputation_changed.connect(_on_reputation_changed)
 	EventBus.energy_changed.connect(_on_energy_changed)
 	EventBus.health_changed.connect(_on_survival_changed)
 	EventBus.hunger_changed.connect(_on_survival_changed)
@@ -60,7 +62,9 @@ func _ready() -> void:
 	EventBus.day_time_changed.connect(_on_day_time_changed)
 	EventBus.quest_accepted.connect(_on_quests_updated)
 	EventBus.quest_completed.connect(_on_quests_updated)
+	EventBus.photo_gigs_changed.connect(_refresh_quest_label)
 	EventBus.inventory_changed.connect(_refresh_hotbar)
+	EventBus.hotbar_slot_changed.connect(_on_hotbar_slot_changed)
 	EventBus.toast_requested.connect(_show_toast)
 	EventBus.dialogue_requested.connect(_open_dialogue)
 	EventBus.input_mode_changed.connect(_on_input_mode_changed)
@@ -68,7 +72,11 @@ func _ready() -> void:
 
 
 func _on_input_mode_changed(mode_int: int) -> void:
-	var hide_chrome: bool = (mode_int == int(GameState.InputMode.HUB) or mode_int == int(GameState.InputMode.PC_DESKTOP))
+	var hide_chrome: bool = (
+		mode_int == int(GameState.InputMode.HUB)
+		or mode_int == int(GameState.InputMode.PC_DESKTOP)
+		or mode_int == int(GameState.InputMode.CAMERA)
+	)
 	if hud_chrome != null:
 		hud_chrome.visible = not hide_chrome
 	if toast_panel != null:
@@ -159,14 +167,45 @@ func _build_hud() -> void:
 	stats_label.add_theme_color_override("font_color", Color("#fff4fc"))
 	stats_panel.add_child(stats_label)
 
-	# Subtle bottom-left quest note (only shows when a quest is active or short hint)
+	# Subtle bottom-left quest / gig note (clipped cleanly left of hotbar)
 	quest_label = Label.new()
 	quest_label.position = Vector2(10, 336)
+	quest_label.size = Vector2(174, 16)
+	quest_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	quest_label.add_theme_font_size_override("font_size", 7)
 	quest_label.add_theme_color_override("font_color", Color(1.0, 0.82, 0.42, 0.85))
 	quest_label.add_theme_color_override("font_shadow_color", Color(0.02, 0.02, 0.06, 0.9))
 	quest_label.add_theme_constant_override("shadow_offset_y", 1)
 	hud_chrome.add_child(quest_label)
+
+	# Held-item action pill centered directly above the hotbar
+	var pill_center := CenterContainer.new()
+	pill_center.position = Vector2(0, 293)
+	pill_center.size = Vector2(640, 18)
+	pill_center.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	hud_chrome.add_child(pill_center)
+
+	held_pill = PanelContainer.new()
+	var ps := StyleBoxFlat.new()
+	ps.bg_color = Color(0.08, 0.06, 0.19, 0.90)
+	ps.border_color = Color("#45f0ff")
+	ps.set_border_width_all(1)
+	ps.set_corner_radius_all(3)
+	ps.content_margin_left = 8
+	ps.content_margin_right = 8
+	ps.content_margin_top = 2
+	ps.content_margin_bottom = 2
+	held_pill.add_theme_stylebox_override("panel", ps)
+	held_pill.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	held_pill.visible = false
+	pill_center.add_child(held_pill)
+
+	held_pill_label = Label.new()
+	held_pill_label.add_theme_font_size_override("font_size", 7)
+	held_pill_label.add_theme_color_override("font_color", Color("#fff4fc"))
+	held_pill_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	held_pill_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	held_pill.add_child(held_pill_label)
 
 	# Bottom-center Stardew-style Live Inventory Hotbar (centered horizontally at x=320!)
 	var hotbar_panel := PanelContainer.new()
@@ -188,14 +227,18 @@ func _build_hud() -> void:
 	hotbar_row.alignment = BoxContainer.ALIGNMENT_CENTER
 	hotbar_panel.add_child(hotbar_row)
 
-	# Subtle bottom-right controls micro-hint
+	# Subtle bottom-right controls micro-hint (wrapped cleanly right of hotbar x=450..640)
 	var micro_hint := Label.new()
-	micro_hint.position = Vector2(462, 336)
-	micro_hint.size = Vector2(168, 14)
+	micro_hint.position = Vector2(456, 326)
+	micro_hint.size = Vector2(174, 24)
 	micro_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	micro_hint.text = "[WASD] Move  [E] Use  [B] Move Obj  [C] Cam"
+	micro_hint.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
+	micro_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	micro_hint.text = "[WASD] Move [E] Interact [1-8/F] Item [C] Cam [B] Move"
 	micro_hint.add_theme_font_size_override("font_size", 6)
 	micro_hint.add_theme_color_override("font_color", Color(0.76, 0.72, 0.90, 0.75))
+	micro_hint.add_theme_color_override("font_shadow_color", Color(0.02, 0.02, 0.06, 0.85))
+	micro_hint.add_theme_constant_override("shadow_offset_y", 1)
 	hud_chrome.add_child(micro_hint)
 
 	# High-layer Toast Banner (layer 30 so feedback shows cleanly over Phone & PC OS)
@@ -257,16 +300,21 @@ func _build_hud() -> void:
 	dcol.add_child(cont_lbl)
 
 
+func _on_hotbar_slot_changed(_slot_index: int) -> void:
+	_refresh_hotbar()
+
+
 func _refresh_hotbar() -> void:
 	if hotbar_row == null:
 		return
 	for c: Node in hotbar_row.get_children():
 		c.queue_free()
 	var shown: int = 8
+	var active_slot: int = GameState.selected_hotbar_slot
 	for i: int in range(shown):
 		var slot := Button.new()
 		slot.custom_minimum_size = Vector2(28, 28)
-		var is_sel: bool = (i == selected_hotbar_slot)
+		var is_sel: bool = (i == active_slot)
 		var st := StyleBoxFlat.new()
 		st.bg_color = Color("#34245e") if is_sel else Color("#1c1438")
 		st.border_color = Color("#45f0ff") if is_sel else Color("#5e438f")
@@ -305,16 +353,47 @@ func _refresh_hotbar() -> void:
 				ql.mouse_filter = Control.MOUSE_FILTER_IGNORE
 				slot.add_child(ql)
 			var def: Dictionary = Dictionary(GameState.ITEM_CATALOG.get(iid, {}))
-			slot.tooltip_text = "%s (x%d) — Click to use/inspect" % [String(def.get("name", iid)), qty]
+			slot.tooltip_text = "%s (x%d) — [%d] Hold • [F/RMB] Use" % [String(def.get("name", iid)), qty, i + 1]
+		else:
+			slot.tooltip_text = "Slot %d — Empty" % (i + 1)
+
+		var badge := Label.new()
+		badge.text = str(i + 1)
+		badge.position = Vector2(2, 1)
+		badge.size = Vector2(10, 9)
+		badge.add_theme_font_size_override("font_size", 6)
+		badge.add_theme_color_override("font_color", Color("#45f0ff") if is_sel else Color("#9b8dbf"))
+		badge.add_theme_color_override("font_shadow_color", Color.BLACK)
+		badge.add_theme_constant_override("shadow_offset_x", 1)
+		badge.add_theme_constant_override("shadow_offset_y", 1)
+		badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		slot.add_child(badge)
+
 		var idx: int = i
-		slot.pressed.connect(func() -> void:
-			if selected_hotbar_slot == idx and idx < GameState.inventory.size():
-				GameState.use_item(idx)
-			else:
-				selected_hotbar_slot = idx
-				_refresh_hotbar()
-		)
+		slot.pressed.connect(func() -> void: GameState.select_hotbar_slot(idx))
 		hotbar_row.add_child(slot)
+	_refresh_held_pill()
+
+
+func _refresh_held_pill() -> void:
+	if held_pill == null or held_pill_label == null:
+		return
+	var held: Dictionary = GameState.get_held_item()
+	if held.is_empty():
+		held_pill.visible = false
+		return
+	var def: Dictionary = GameState.get_held_item_def()
+	var iid: String = String(held.get("id", ""))
+	var iname: String = String(def.get("name", iid))
+	var qty: int = int(held.get("qty", 1))
+	var kind: String = String(def.get("kind", ""))
+	var action_hint: String = "[F / RMB] Inspect"
+	if kind == "food":
+		action_hint = "[F / RMB] Eat"
+	elif kind == "gift":
+		action_hint = "[F / RMB] Gift near Mochi"
+	held_pill_label.text = "%s (x%d)  •  %s" % [iname, qty, action_hint]
+	held_pill.visible = true
 
 
 func _make_card(bg: Color, border: Color) -> PanelContainer:
@@ -367,6 +446,10 @@ func _on_money_changed(new_total: int, _delta: int) -> void:
 	goal_bar.value = maxf(GameState.get_goal_progress() * 100.0, 1.5 if new_total > 0 else 0.0)
 
 
+func _on_reputation_changed(_new_total: int, _delta: int) -> void:
+	_on_money_changed(GameState.money, 0)
+
+
 func _on_energy_changed(_cur: int, _mx: int) -> void:
 	_update_stats_label()
 
@@ -416,12 +499,15 @@ func _on_quests_updated(_a: Variant = null, _b: Variant = null) -> void:
 
 
 func _refresh_quest_label() -> void:
-	if GameState.active_quests.is_empty():
-		quest_label.text = "PC Desk [E] • Click slot twice to use"
-	else:
+	if not GameState.active_photo_gigs.is_empty():
+		var first_gig: Dictionary = GameState.active_photo_gigs[0]
+		quest_label.text = "★ %s (Due D%d)" % [String(first_gig.get("title", "")), int(first_gig.get("deadline_day", GameState.day))]
+	elif not GameState.active_quests.is_empty():
 		var first_key: String = String(GameState.active_quests.keys()[0])
 		var q: Dictionary = GameState.active_quests[first_key]
 		quest_label.text = "★ %s ($%d)" % [String(q.get("title", "")), int(q.get("reward_money", 0))]
+	else:
+		quest_label.text = "PC Desk [E] • [1-8] Hold • [F] Use"
 
 
 func _show_toast(message: String, accent_color: Color) -> void:

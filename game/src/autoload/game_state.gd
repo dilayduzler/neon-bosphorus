@@ -74,8 +74,193 @@ var earnings_by_source: Dictionary = {
 	"quests": 0,
 }
 
+const SKILL_XP_THRESHOLDS: Array[int] = [0, 40, 95, 165, 250, 355, 480, 625, 790, 980, 1200]
+const PORTFOLIO_MAX_SLOTS: int = 4
+
+const PHOTO_CATEGORIES: Array[Dictionary] = [
+	{"id": "cozy", "name": "Cozy / Pets", "short": "COZY", "color": "#ff7ab8"},
+	{"id": "landscape", "name": "City / Landscape", "short": "CITY", "color": "#45f0ff"},
+	{"id": "portrait", "name": "Portrait", "short": "PORTRAIT", "color": "#ffd166"},
+	{"id": "street", "name": "Street / Neon", "short": "STREET", "color": "#5ef2b3"},
+	{"id": "event", "name": "Concert / Event", "short": "EVENT", "color": "#ff4796"},
+	{"id": "editorial", "name": "Fashion / Editorial", "short": "EDIT", "color": "#b896ff"},
+]
+
+const PHOTO_GIG_CATALOG: Array[Dictionary] = [
+	{
+		"id": "gig_cat_zine",
+		"tier": 0,
+		"title": "Stray Cat Zine",
+		"required_tag": "cozy",
+		"client_id": "barista",
+		"client_name": "Ece (Barista)",
+		"min_portfolio_score": 18,
+		"target_score": 42,
+		"base_payout": 150,
+		"duration_days": 2,
+		"brief": "Warm cozy shot of a sleeping cat or cafe corner for our indie zine.",
+	},
+	{
+		"id": "gig_rain_blog",
+		"tier": 0,
+		"title": "Rainy Window Blog",
+		"required_tag": "landscape",
+		"client_id": "kaan",
+		"client_name": "Kaan",
+		"min_portfolio_score": 20,
+		"target_score": 44,
+		"base_payout": 175,
+		"duration_days": 2,
+		"brief": "Moody Bosphorus skyline or misty tower view for a midnight travel post.",
+	},
+	{
+		"id": "gig_indie_demo",
+		"tier": 0,
+		"title": "Indie Demo Sleeve",
+		"required_tag": "event",
+		"client_id": "promoter",
+		"client_name": "Sera (Promoter)",
+		"min_portfolio_score": 18,
+		"target_score": 40,
+		"base_payout": 165,
+		"duration_days": 2,
+		"brief": "Gritty DIY gig energy for a cassette demo sleeve.",
+	},
+	{
+		"id": "gig_goth_lookbook",
+		"tier": 0,
+		"title": "Thrift Lookbook Test",
+		"required_tag": "editorial",
+		"client_id": "kaan",
+		"client_name": "Kaan",
+		"min_portfolio_score": 20,
+		"target_score": 42,
+		"base_payout": 185,
+		"duration_days": 2,
+		"brief": "Cyber-goth outfit detail shot for a neighborhood thrift drop.",
+	},
+	{
+		"id": "gig_cafe_portraits",
+		"tier": 1,
+		"title": "Cafe Regular Portraits",
+		"required_tag": "portrait",
+		"client_id": "barista",
+		"client_name": "Ece (Barista)",
+		"min_portfolio_score": 42,
+		"target_score": 56,
+		"base_payout": 340,
+		"duration_days": 2,
+		"brief": "Expressive midnight portraits for the cafe corkboard gallery.",
+	},
+	{
+		"id": "gig_neon_vapur",
+		"tier": 1,
+		"title": "Neon Vapur Feature",
+		"required_tag": "street",
+		"client_id": "barista",
+		"client_name": "Ece (Barista)",
+		"min_portfolio_score": 45,
+		"target_score": 58,
+		"base_payout": 380,
+		"duration_days": 2,
+		"brief": "Cyan reflections and late-night neon street life by the ferry pier.",
+	},
+	{
+		"id": "gig_startup_deck",
+		"tier": 1,
+		"title": "Bosphorus Startup Deck",
+		"required_tag": "landscape",
+		"client_id": "kaan",
+		"client_name": "Kaan",
+		"min_portfolio_score": 48,
+		"target_score": 62,
+		"base_payout": 460,
+		"duration_days": 2,
+		"brief": "Crisp skyline hero image for a seed-stage pitch deck.",
+	},
+	{
+		"id": "gig_pet_calendar",
+		"tier": 1,
+		"title": "Kadikoy Cats Calendar",
+		"required_tag": "cozy",
+		"client_id": "mochi",
+		"client_name": "Mochi (Charity)",
+		"min_portfolio_score": 44,
+		"target_score": 58,
+		"base_payout": 350,
+		"duration_days": 2,
+		"brief": "Adorable feline portrait for the annual street-cat shelter calendar.",
+	},
+	{
+		"id": "gig_bosphorus_mag",
+		"tier": 2,
+		"title": "Bosphorus Night Spread",
+		"required_tag": "street",
+		"client_id": "kaan",
+		"client_name": "Kaan",
+		"min_portfolio_score": 66,
+		"target_score": 74,
+		"base_payout": 920,
+		"duration_days": 3,
+		"brief": "Magazine-grade street neon framing across rain-slick cobblestones.",
+	},
+	{
+		"id": "gig_underground_show",
+		"tier": 2,
+		"title": "Underground Synth Show",
+		"required_tag": "event",
+		"client_id": "promoter",
+		"client_name": "Sera (Promoter)",
+		"min_portfolio_score": 68,
+		"target_score": 76,
+		"base_payout": 1150,
+		"duration_days": 3,
+		"brief": "Electric stage haze and crowd silhouettes for the flyer & press kit.",
+	},
+	{
+		"id": "gig_cyber_editorial",
+		"tier": 2,
+		"title": "Cyber Editorial Campaign",
+		"required_tag": "editorial",
+		"client_id": "kaan",
+		"client_name": "Kaan",
+		"min_portfolio_score": 70,
+		"target_score": 78,
+		"base_payout": 1300,
+		"duration_days": 3,
+		"brief": "Editorial lookbook shot with balanced magenta shadows and clean skin tones.",
+	},
+	{
+		"id": "gig_tokyo_istanbul_cover",
+		"tier": 3,
+		"title": "Tokyo x Istanbul Cover",
+		"required_tag": "landscape",
+		"client_id": "kaan",
+		"client_name": "Kaan",
+		"min_portfolio_score": 82,
+		"target_score": 86,
+		"base_payout": 2600,
+		"duration_days": 3,
+		"brief": "Signature cover shot uniting Bosphorus horizon and neon city glow.",
+	},
+]
+
 var room_layouts: Dictionary = {} # room_id -> Array[{id, cell:[x,y], rot}]
 var photo_skill_xp: int = 0
+var editing_skill_xp: int = 0
+var selected_hotbar_slot: int = 0
+var portfolios: Dictionary = {
+	"cozy": [],
+	"landscape": [],
+	"portrait": [],
+	"street": [],
+	"event": [],
+	"editorial": [],
+}
+var active_photo_gigs: Array[Dictionary] = []
+var completed_photo_gigs: Array[String] = []
+var pitched_rejected_today: Dictionary = {}
+var _daily_subject_snaps: Dictionary = {}
 
 const BAG_TIERS: Array[Dictionary] = [
 	{"slots": 8, "cost": 0, "name": "Starter Tote"},
@@ -104,6 +289,7 @@ var npc_hearts: Dictionary = {
 	"mochi": 3,
 	"kaan": 1,
 	"barista": 1,
+	"promoter": 0,
 }
 
 enum InputMode {
@@ -199,6 +385,19 @@ func _ensure_input_actions() -> void:
 		"npc_toggle": [KEY_N],
 		"map_toggle": [KEY_M],
 		"quest_toggle": [KEY_Q],
+		"hotbar_1": [KEY_1],
+		"hotbar_2": [KEY_2],
+		"hotbar_3": [KEY_3],
+		"hotbar_4": [KEY_4],
+		"hotbar_5": [KEY_5],
+		"hotbar_6": [KEY_6],
+		"hotbar_7": [KEY_7],
+		"hotbar_8": [KEY_8],
+		"use_held_item": [KEY_F],
+		"camera_zoom_in": [KEY_EQUAL, KEY_KP_ADD],
+		"camera_zoom_out": [KEY_MINUS, KEY_KP_SUBTRACT],
+		"camera_steady": [KEY_SHIFT],
+		"camera_grid_toggle": [KEY_G],
 	}
 	for action_name: String in bindings.keys():
 		if not InputMap.has_action(action_name):
@@ -279,6 +478,7 @@ func faint() -> void:
 	_hunger_accum = 0.0
 	_starve_accum = 0.0
 	set_input_mode(InputMode.EXPLORE)
+	_on_new_day_started()
 	EventBus.health_changed.emit(health, max_health)
 	EventBus.hunger_changed.emit(hunger, max_hunger)
 	EventBus.energy_changed.emit(energy, max_energy)
@@ -297,6 +497,7 @@ func sleep_to_next_day() -> void:
 	_clock_accum = 0.0
 	_hunger_accum = 0.0
 	_starve_accum = 0.0
+	_on_new_day_started()
 	EventBus.energy_changed.emit(energy, max_energy)
 	EventBus.health_changed.emit(health, max_health)
 	EventBus.hunger_changed.emit(hunger, max_hunger)
@@ -305,13 +506,36 @@ func sleep_to_next_day() -> void:
 	EventBus.toast_requested.emit("Good morning! Day %d — Energy full & game saved." % day, Color(0.28, 0.96, 1.0))
 
 
+func _on_new_day_started() -> void:
+	_daily_subject_snaps.clear()
+	pitched_rejected_today.clear()
+	_check_expired_photo_gigs()
+
+
+func add_reputation(amount: int, reason: String = "") -> void:
+	reputation = maxi(0, reputation + amount)
+	EventBus.reputation_changed.emit(reputation, amount)
+	if not reason.is_empty():
+		var sign_prefix: String = "+" if amount >= 0 else ""
+		var col: Color = Color(0.37, 0.95, 0.70) if amount >= 0 else Color(1.0, 0.42, 0.55)
+		EventBus.toast_requested.emit("%s%d Rep  %s" % [sign_prefix, amount, reason], col)
+
+
 func add_networking(amount: int, reason: String = "") -> void:
-	if amount <= 0:
+	if amount == 0:
 		return
-	networking += amount
+	networking = maxi(0, networking + amount)
 	EventBus.networking_changed.emit(networking, get_networking_tier())
 	if not reason.is_empty():
-		EventBus.toast_requested.emit("+%d Networking  %s" % [amount, reason], Color(0.28, 0.96, 1.0))
+		var sign_prefix: String = "+" if amount >= 0 else ""
+		var col: Color = Color(0.28, 0.96, 1.0) if amount >= 0 else Color(1.0, 0.42, 0.55)
+		EventBus.toast_requested.emit("%s%d Networking  %s" % [sign_prefix, amount, reason], col)
+
+
+func adjust_npc_hearts(npc_id: String, delta: int) -> void:
+	if not npc_hearts.has(npc_id):
+		return
+	npc_hearts[npc_id] = clampi(int(npc_hearts[npc_id]) + delta, 0, 5)
 
 
 func get_networking_tier() -> int:
@@ -365,11 +589,15 @@ func advance_minutes(delta_minutes: int) -> void:
 	if coding_cooldown_remaining_mins > 0 and delta_minutes > 0:
 		coding_cooldown_remaining_mins = maxi(0, coding_cooldown_remaining_mins - delta_minutes)
 	var total: int = hour * 60 + minute + delta_minutes
+	var rolled_days: int = 0
 	while total >= 24 * 60:
 		total -= 24 * 60
 		day += 1
+		rolled_days += 1
 	hour = int(total / 60.0)
 	minute = total % 60
+	if rolled_days > 0:
+		_on_new_day_started()
 	EventBus.day_time_changed.emit(day, hour, minute)
 
 
@@ -483,23 +711,681 @@ func accept_quest(quest: QuestRes) -> bool:
 	return true
 
 
-func record_photo(subject_tag: StringName, score: int, file_path: String, camera_mult: float = 1.0) -> Dictionary:
-	var payout: int = int(round((35.0 + float(score) * 2.0) * camera_mult))
+func get_skill_progress(xp: int) -> Dictionary:
+	var safe_xp: int = maxi(0, xp)
+	var level: int = 0
+	var max_level: int = SKILL_XP_THRESHOLDS.size() - 1
+	for i: int in range(SKILL_XP_THRESHOLDS.size()):
+		if safe_xp >= SKILL_XP_THRESHOLDS[i]:
+			level = i
+		else:
+			break
+	if level >= max_level:
+		return {
+			"level": max_level,
+			"cur_xp": 0,
+			"next_xp": 0,
+			"is_max": true,
+		}
+	var base_xp: int = SKILL_XP_THRESHOLDS[level]
+	var target_xp: int = SKILL_XP_THRESHOLDS[level + 1]
+	return {
+		"level": level,
+		"cur_xp": safe_xp - base_xp,
+		"next_xp": target_xp - base_xp,
+		"is_max": false,
+	}
+
+
+func get_photo_skill_level() -> int:
+	return int(get_skill_progress(photo_skill_xp)["level"])
+
+
+func get_editing_skill_level() -> int:
+	return int(get_skill_progress(editing_skill_xp)["level"])
+
+
+func get_photo_category_def(cat_id: String) -> Dictionary:
+	for cat: Dictionary in PHOTO_CATEGORIES:
+		if String(cat["id"]) == cat_id:
+			return cat
+	return {}
+
+
+func is_valid_photo_category(cat_id: String) -> bool:
+	return not get_photo_category_def(cat_id).is_empty()
+
+
+func get_photo_grade(score: int) -> String:
+	if score >= 92:
+		return "S"
+	elif score >= 80:
+		return "A"
+	elif score >= 65:
+		return "B"
+	elif score >= 50:
+		return "C"
+	elif score >= 35:
+		return "D"
+	return "F"
+
+
+func get_photo_effective_score(entry: Dictionary) -> int:
+	if bool(entry.get("is_edited", false)):
+		return clampi(int(entry.get("edited_score", entry.get("score", 0))), 0, 100)
+	return clampi(int(entry.get("raw_score", entry.get("score", 0))), 0, 100)
+
+
+func is_photo_tag_verified(entry: Dictionary, tag: String = "") -> bool:
+	var target: String = tag if not tag.is_empty() else String(entry.get("primary_tag", ""))
+	if target.is_empty():
+		return false
+	var raw_tags: Variant = entry.get("detected_tags", [])
+	if raw_tags is Array:
+		for t: Variant in (raw_tags as Array):
+			if String(t) == target:
+				return true
+	return false
+
+
+func get_photo_by_id(photo_id: String) -> Dictionary:
+	for p: Dictionary in photo_album:
+		if String(p.get("id", "")) == photo_id:
+			return p
+	return {}
+
+
+func _find_photo_index(photo_id: String) -> int:
+	for i: int in range(photo_album.size()):
+		if String(photo_album[i].get("id", "")) == photo_id:
+			return i
+	return -1
+
+
+func _generate_photo_id() -> String:
+	var candidate_num: int = photo_album.size() + 1
+	while _find_photo_index("photo_%d_%d" % [day, candidate_num]) != -1:
+		candidate_num += 1
+	return "photo_%d_%d" % [day, candidate_num]
+
+
+func _infer_detected_tags(subject_tag: String) -> Array[String]:
+	var s: String = subject_tag.to_lower()
+	var tags: Array[String] = []
+	if "cat" in s or "mochi" in s or "pet" in s or "cozy" in s or "bed" in s:
+		tags.append("cozy")
+		tags.append("street")
+	elif "skyline" in s or "galata" in s or "tower" in s or "bosphorus" in s or "bridge" in s or "window" in s or "rain" in s:
+		tags.append("landscape")
+		tags.append("street")
+	elif "portrait" in s or "kaan" in s or "barista" in s or "ece" in s or "npc" in s or "selfie" in s:
+		tags.append("portrait")
+	elif "concert" in s or "show" in s or "event" in s or "stage" in s or "music" in s:
+		tags.append("event")
+	elif "fashion" in s or "editorial" in s or "outfit" in s or "wardrobe" in s or "lookbook" in s:
+		tags.append("editorial")
+	else:
+		tags.append("street")
+	return tags
+
+
+func _normalize_photo_entry(raw_entry: Dictionary) -> Dictionary:
+	var entry: Dictionary = raw_entry.duplicate(true)
+	var tag_str: String = String(entry.get("subject_tag", "street"))
+	var subject_id: String = String(entry.get("subject_id", tag_str))
+	var subject_label: String = String(entry.get("subject_label", tag_str.replace("_", " ").capitalize()))
+
+	var detected_tags: Array[String] = []
+	var raw_tags: Variant = entry.get("detected_tags", null)
+	if raw_tags is Array:
+		for t: Variant in (raw_tags as Array):
+			var ts: String = String(t)
+			if is_valid_photo_category(ts) and not detected_tags.has(ts):
+				detected_tags.append(ts)
+	if detected_tags.is_empty():
+		detected_tags = _infer_detected_tags(tag_str)
+
+	var primary_tag: String = String(entry.get("primary_tag", detected_tags[0] if not detected_tags.is_empty() else "street"))
+	if not is_valid_photo_category(primary_tag):
+		primary_tag = detected_tags[0] if not detected_tags.is_empty() else "street"
+
+	var base_score: int = clampi(int(entry.get("score", 0)), 0, 100)
+	var raw_score: int = clampi(int(entry.get("raw_score", base_score)), 0, 100)
+	var is_edited: bool = bool(entry.get("is_edited", false))
+	var edited_score: int = clampi(int(entry.get("edited_score", base_score if is_edited else raw_score)), 0, 100)
+	var raw_path: String = String(entry.get("raw_path", entry.get("path", "")))
+	var edited_path: String = String(entry.get("edited_path", ""))
+
+	var ideal_grade: Dictionary = {"exp": 0.58, "con": 0.62, "sat": 0.60, "warm": 0.54}
+	var saved_ideal: Variant = entry.get("ideal_grade", null)
+	if saved_ideal is Dictionary:
+		for k: String in ["exp", "con", "sat", "warm"]:
+			if (saved_ideal as Dictionary).has(k):
+				ideal_grade[k] = clampf(float((saved_ideal as Dictionary)[k]), 0.0, 1.0)
+
+	var edit_params: Dictionary = {"exp": 0.50, "con": 0.50, "sat": 0.50, "warm": 0.50}
+	var saved_params: Variant = entry.get("edit_params", null)
+	if saved_params is Dictionary:
+		for k: String in ["exp", "con", "sat", "warm"]:
+			if (saved_params as Dictionary).has(k):
+				edit_params[k] = clampf(float((saved_params as Dictionary)[k]), 0.0, 1.0)
+
+	entry["id"] = String(entry.get("id", _generate_photo_id()))
+	entry["day"] = int(entry.get("day", day))
+	entry["subject_id"] = subject_id
+	entry["subject_label"] = subject_label
+	entry["subject_tag"] = tag_str
+	entry["detected_tags"] = detected_tags
+	entry["primary_tag"] = primary_tag
+	entry["camera_id"] = String(entry.get("camera_id", equipped_camera_id))
+	entry["raw_path"] = raw_path
+	entry["path"] = raw_path
+	entry["edited_path"] = edited_path
+	entry["raw_score"] = raw_score
+	entry["edited_score"] = edited_score
+	entry["score"] = edited_score if is_edited else raw_score
+	var bd: Variant = entry.get("breakdown", null)
+	entry["breakdown"] = (bd as Dictionary).duplicate(true) if bd is Dictionary else {}
+	entry["ideal_grade"] = ideal_grade
+	entry["edit_params"] = edit_params
+	entry["is_edited"] = is_edited
+	entry["edit_xp_awarded"] = bool(entry.get("edit_xp_awarded", false))
+	entry["payout"] = int(entry.get("payout", 0))
+	return entry
+
+
+func record_photo(subject_tag: StringName, score: int, file_path: String, camera_mult: float = 1.0, meta: Dictionary = {}) -> Dictionary:
+	var _unused_mult: float = camera_mult  # Signature kept for compatibility; snaps pay $0 directly.
+	var tag_str: String = String(subject_tag)
+	var subject_id: String = String(meta.get("subject_id", tag_str))
+	var subject_label: String = String(meta.get("subject_label", tag_str.replace("_", " ").capitalize()))
+
+	var detected_tags: Array[String] = []
+	var meta_tags: Variant = meta.get("detected_tags", null)
+	if meta_tags is Array:
+		for t: Variant in (meta_tags as Array):
+			var ts: String = String(t)
+			if is_valid_photo_category(ts) and not detected_tags.has(ts):
+				detected_tags.append(ts)
+	if detected_tags.is_empty():
+		detected_tags = _infer_detected_tags(tag_str)
+
+	var primary_tag: String = String(meta.get("primary_tag", detected_tags[0] if not detected_tags.is_empty() else "street"))
+	if not is_valid_photo_category(primary_tag):
+		primary_tag = detected_tags[0] if not detected_tags.is_empty() else "street"
+
+	var raw_score: int = clampi(score, 0, 100)
+	var ideal_grade: Dictionary = {"exp": 0.58, "con": 0.62, "sat": 0.60, "warm": 0.54}
+	var meta_ideal: Variant = meta.get("ideal_grade", null)
+	if meta_ideal is Dictionary:
+		for k: String in ["exp", "con", "sat", "warm"]:
+			if (meta_ideal as Dictionary).has(k):
+				ideal_grade[k] = clampf(float((meta_ideal as Dictionary)[k]), 0.0, 1.0)
+
+	var breakdown: Dictionary = {}
+	var meta_bd: Variant = meta.get("breakdown", null)
+	if meta_bd is Dictionary:
+		breakdown = (meta_bd as Dictionary).duplicate(true)
+
 	var entry: Dictionary = {
-		"id": "photo_%d_%d" % [day, photo_album.size() + 1],
-		"subject_tag": String(subject_tag),
-		"score": score,
-		"payout": payout,
-		"path": file_path,
+		"id": _generate_photo_id(),
 		"day": day,
-		"camera_id": equipped_camera_id,
+		"subject_id": subject_id,
+		"subject_label": subject_label,
+		"subject_tag": tag_str,
+		"detected_tags": detected_tags,
+		"primary_tag": primary_tag,
+		"camera_id": String(meta.get("camera_id", equipped_camera_id)),
+		"raw_path": file_path,
+		"path": file_path,
+		"edited_path": "",
+		"raw_score": raw_score,
+		"edited_score": raw_score,
+		"score": raw_score,
+		"breakdown": breakdown,
+		"ideal_grade": ideal_grade,
+		"edit_params": {"exp": 0.50, "con": 0.50, "sat": 0.50, "warm": 0.50},
+		"is_edited": false,
+		"edit_xp_awarded": false,
+		"payout": 0,
 	}
 	photo_album.append(entry)
-	_record_earning("photography", payout)
-	add_money(payout, "Photo: %s" % String(subject_tag))
+
+	var is_blank: bool = bool(meta.get("is_blank", subject_id == "ambient" or subject_id == "blank" or subject_id.is_empty()))
+	var snap_count: int = int(_daily_subject_snaps.get(subject_id, 0)) + 1
+	_daily_subject_snaps[subject_id] = snap_count
+	var xp_gain: int = 0
+	if is_blank:
+		xp_gain = 2 if snap_count == 1 else 0
+	else:
+		var base_xp: int = clampi(int(round(6.0 + (float(raw_score) / 100.0) * 9.0)), 6, 15)
+		var mult: float = 1.0
+		if snap_count == 2:
+			mult = 0.5
+		elif snap_count >= 3:
+			mult = 0.15
+		xp_gain = maxi(1, int(round(float(base_xp) * mult)))
+	if xp_gain > 0:
+		photo_skill_xp += xp_gain
+		EventBus.skills_changed.emit()
+
 	EventBus.photo_captured.emit(entry)
-	_check_photo_quests(String(subject_tag))
+	_check_photo_quests(tag_str)
 	return entry
+
+
+func set_photo_primary_tag(photo_id: String, new_tag: String) -> bool:
+	if not is_valid_photo_category(new_tag):
+		return false
+	var idx: int = _find_photo_index(photo_id)
+	if idx == -1:
+		return false
+	var entry: Dictionary = photo_album[idx]
+	var old_tag: String = String(entry.get("primary_tag", ""))
+	if old_tag == new_tag:
+		return true
+	entry["primary_tag"] = new_tag
+	EventBus.photo_updated.emit(photo_id)
+	if not old_tag.is_empty():
+		EventBus.portfolio_changed.emit(old_tag)
+	EventBus.portfolio_changed.emit(new_tag)
+	return true
+
+
+func evaluate_photo_edit(photo_id: String, params: Dictionary) -> Dictionary:
+	var entry: Dictionary = get_photo_by_id(photo_id)
+	if entry.is_empty():
+		return {"match_pct": 0.0, "over_edited": false, "delta": 0, "new_score": 0, "new_grade": "F"}
+	var raw_score: int = clampi(int(entry.get("raw_score", entry.get("score", 0))), 0, 100)
+	var ideal: Dictionary = Dictionary(entry.get("ideal_grade", {"exp": 0.58, "con": 0.62, "sat": 0.60, "warm": 0.54}))
+	var exp_v: float = clampf(float(params.get("exp", 0.50)), 0.0, 1.0)
+	var con_v: float = clampf(float(params.get("con", 0.50)), 0.0, 1.0)
+	var sat_v: float = clampf(float(params.get("sat", 0.50)), 0.0, 1.0)
+	var warm_v: float = clampf(float(params.get("warm", 0.50)), 0.0, 1.0)
+
+	var over_edited: bool = (
+		con_v > 0.90
+		or sat_v > 0.92
+		or exp_v > 0.92
+		or exp_v < 0.08
+		or (absf(con_v - 0.5) + absf(sat_v - 0.5) + absf(exp_v - 0.5) > 1.15)
+	)
+
+	var avg_err: float = (
+		absf(exp_v - float(ideal.get("exp", 0.58)))
+		+ absf(con_v - float(ideal.get("con", 0.62)))
+		+ absf(sat_v - float(ideal.get("sat", 0.60)))
+		+ absf(warm_v - float(ideal.get("warm", 0.54)))
+	) * 0.25
+
+	var edit_lvl: int = get_editing_skill_level()
+	var err_divisor: float = 0.42 + float(edit_lvl) * 0.018
+	var match_pct: float = clampf(1.0 - (avg_err / err_divisor), 0.0, 1.0)
+	var max_boost: float = 8.0 + float(edit_lvl) * 1.6
+
+	var delta: int = 0
+	if over_edited:
+		var excess: float = clampf((absf(con_v - 0.5) + absf(sat_v - 0.5) + absf(exp_v - 0.5)) - 0.95, 0.0, 0.55)
+		delta = -clampi(int(round(8.0 + excess * 12.0)), 8, 15)
+	elif match_pct >= 0.50:
+		var norm: float = clampf((match_pct - 0.50) / 0.50, 0.0, 1.0)
+		delta = int(round(4.0 + norm * (max_boost - 4.0)))
+	elif match_pct >= 0.35:
+		delta = 0
+	else:
+		var miss: float = clampf((0.35 - match_pct) / 0.35, 0.0, 1.0)
+		delta = -clampi(int(round(5.0 + miss * 10.0)), 5, 15)
+
+	var new_score: int = clampi(raw_score + delta, 0, 100)
+	return {
+		"match_pct": match_pct,
+		"over_edited": over_edited,
+		"delta": delta,
+		"new_score": new_score,
+		"new_grade": get_photo_grade(new_score),
+	}
+
+
+func apply_photo_edit(photo_id: String, params: Dictionary, edited_file_path: String = "") -> Dictionary:
+	var idx: int = _find_photo_index(photo_id)
+	if idx == -1:
+		return {"ok": false, "reason": "Photo not found"}
+	if not spend_energy(8):
+		return {"ok": false, "reason": "Low energy"}
+	advance_minutes(20)
+
+	var eval_res: Dictionary = evaluate_photo_edit(photo_id, params)
+	var entry: Dictionary = photo_album[idx]
+	entry["edit_params"] = {
+		"exp": clampf(float(params.get("exp", 0.50)), 0.0, 1.0),
+		"con": clampf(float(params.get("con", 0.50)), 0.0, 1.0),
+		"sat": clampf(float(params.get("sat", 0.50)), 0.0, 1.0),
+		"warm": clampf(float(params.get("warm", 0.50)), 0.0, 1.0),
+	}
+	entry["edited_score"] = int(eval_res["new_score"])
+	entry["score"] = int(eval_res["new_score"])
+	entry["is_edited"] = true
+	if not edited_file_path.is_empty():
+		entry["edited_path"] = edited_file_path
+
+	var xp_gained: int = 0
+	if not bool(entry.get("edit_xp_awarded", false)):
+		entry["edit_xp_awarded"] = true
+		var mp: float = float(eval_res["match_pct"])
+		xp_gained = clampi(int(round(12.0 + mp * 12.0)), 12, 24)
+		editing_skill_xp += xp_gained
+		EventBus.skills_changed.emit()
+
+	EventBus.photo_updated.emit(photo_id)
+	for cat_id: String in portfolios.keys():
+		var ids: Array = portfolios[cat_id] as Array
+		if ids.has(photo_id):
+			EventBus.portfolio_changed.emit(cat_id)
+
+	var delta_val: int = int(eval_res["delta"])
+	var sign_prefix: String = "+" if delta_val >= 0 else ""
+	var toast_col: Color = Color(0.37, 0.95, 0.70) if delta_val >= 0 else Color(1.0, 0.45, 0.55)
+	if xp_gained > 0:
+		EventBus.toast_requested.emit("Edit saved: %s%d pts (%s)  +%d Edit XP" % [sign_prefix, delta_val, String(eval_res["new_grade"]), xp_gained], toast_col)
+	else:
+		EventBus.toast_requested.emit("Edit saved: %s%d pts (%s)" % [sign_prefix, delta_val, String(eval_res["new_grade"])], toast_col)
+
+	var result: Dictionary = eval_res.duplicate(true)
+	result["ok"] = true
+	result["xp_gained"] = xp_gained
+	return result
+
+
+func toggle_photo_in_portfolio(category: String, photo_id: String) -> Dictionary:
+	if not portfolios.has(category):
+		return {"ok": false, "added": false, "message": "Invalid portfolio category."}
+	if _find_photo_index(photo_id) == -1:
+		return {"ok": false, "added": false, "message": "Photo not found."}
+	var list: Array = portfolios[category] as Array
+	var pos: int = list.find(photo_id)
+	if pos >= 0:
+		list.remove_at(pos)
+		EventBus.portfolio_changed.emit(category)
+		return {"ok": true, "added": false, "message": "Removed from %s portfolio." % category.capitalize()}
+	if list.size() >= PORTFOLIO_MAX_SLOTS:
+		return {"ok": false, "added": false, "message": "Portfolio full (%d/%d). Remove a photo first." % [PORTFOLIO_MAX_SLOTS, PORTFOLIO_MAX_SLOTS]}
+	list.append(photo_id)
+	EventBus.portfolio_changed.emit(category)
+	return {"ok": true, "added": true, "message": "Added to %s portfolio!" % category.capitalize()}
+
+
+func get_portfolio_summary(category: String) -> Dictionary:
+	var empty_ids: Array[String] = []
+	if not portfolios.has(category):
+		return {"score": 0, "rank": "—", "count": 0, "verified_count": 0, "unique_subjects": 0, "photo_ids": empty_ids}
+	var raw_list: Array = portfolios[category] as Array
+	var valid_ids: Array[String] = []
+	var seen_subjects: Dictionary = {}
+	var weighted_sum: float = 0.0
+	var weight_total: float = 0.0
+	var verified_count: int = 0
+
+	for pid_v: Variant in raw_list:
+		var pid: String = String(pid_v)
+		var p: Dictionary = get_photo_by_id(pid)
+		if p.is_empty():
+			continue
+		valid_ids.append(pid)
+		var eff: float = float(get_photo_effective_score(p))
+		var verified: bool = is_photo_tag_verified(p, category)
+		if verified:
+			verified_count += 1
+		var weight: float = 1.0 if verified else 0.35
+		var subj: String = String(p.get("subject_id", p.get("subject_tag", "")))
+		var dup_mult: float = 0.85 if seen_subjects.has(subj) else 1.0
+		seen_subjects[subj] = true
+		weighted_sum += eff * weight * dup_mult
+		weight_total += weight
+
+	var count: int = valid_ids.size()
+	if count == 0:
+		return {"score": 0, "rank": "—", "count": 0, "verified_count": 0, "unique_subjects": 0, "photo_ids": valid_ids}
+
+	var unique_subjects: int = seen_subjects.size()
+	var weighted_avg: float = weighted_sum / maxf(weight_total, 0.001)
+	var comp_mult: float = 1.00
+	match count:
+		1: comp_mult = 0.55
+		2: comp_mult = 0.78
+		3: comp_mult = 0.94
+		_: comp_mult = 1.00
+	var diversity_bonus: float = 5.0 if unique_subjects >= 2 else 0.0
+	var final_score: int = clampi(int(round(weighted_avg * comp_mult + diversity_bonus)), 0, 100)
+	return {
+		"score": final_score,
+		"rank": get_photo_grade(final_score),
+		"count": count,
+		"verified_count": verified_count,
+		"unique_subjects": unique_subjects,
+		"photo_ids": valid_ids,
+	}
+
+
+func get_photo_gig_def(gig_id: String) -> Dictionary:
+	for g: Dictionary in PHOTO_GIG_CATALOG:
+		if String(g["id"]) == gig_id:
+			return g
+	return {}
+
+
+func _is_photo_gig_active(gig_id: String) -> bool:
+	for g: Dictionary in active_photo_gigs:
+		if String(g.get("id", "")) == gig_id:
+			return true
+	return false
+
+
+func get_available_photo_gigs() -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	for g: Dictionary in PHOTO_GIG_CATALOG:
+		var gid: String = String(g["id"])
+		if _is_photo_gig_active(gid) or completed_photo_gigs.has(gid):
+			continue
+		var copy: Dictionary = g.duplicate(true)
+		copy["rejected_today"] = bool(pitched_rejected_today.has(gid))
+		out.append(copy)
+	return out
+
+
+func evaluate_gig_pitch(gig_id: String, portfolio_category: String) -> Dictionary:
+	var gig: Dictionary = get_photo_gig_def(gig_id)
+	if gig.is_empty():
+		return {"ok": false, "genre_match": false, "accept_chance": 0.0, "portfolio_score": 0, "min_score": 0, "reason": "Gig not found."}
+	var required_tag: String = String(gig["required_tag"])
+	var min_score: int = int(gig["min_portfolio_score"])
+	var summary: Dictionary = get_portfolio_summary(portfolio_category)
+	var p_score: int = int(summary["score"])
+	var genre_match: bool = (portfolio_category == required_tag)
+	if not genre_match:
+		return {
+			"ok": false,
+			"genre_match": false,
+			"accept_chance": 0.0,
+			"portfolio_score": p_score,
+			"min_score": min_score,
+			"reason": "Wrong portfolio! Client wants %s." % required_tag.capitalize(),
+		}
+	if int(summary["count"]) == 0:
+		return {
+			"ok": false,
+			"genre_match": true,
+			"accept_chance": 0.0,
+			"portfolio_score": 0,
+			"min_score": min_score,
+			"reason": "Portfolio is empty! Add photos first.",
+		}
+	var diff: float = float(p_score - min_score)
+	var client_id: String = String(gig.get("client_id", ""))
+	var heart_bonus: float = float(int(npc_hearts.get(client_id, 0))) * 0.03
+	var rep_bonus: float = float(reputation) * 0.002
+	var net_bonus: float = float(networking) * 0.002
+	var chance: float = clampf(0.55 + diff * 0.025 + heart_bonus + rep_bonus + net_bonus, 0.08, 0.98)
+	return {
+		"ok": true,
+		"genre_match": true,
+		"accept_chance": chance,
+		"portfolio_score": p_score,
+		"min_score": min_score,
+		"reason": "Ready to pitch (%d%% chance)." % int(round(chance * 100.0)),
+	}
+
+
+func pitch_photo_gig(gig_id: String, portfolio_category: String, force_roll: float = -1.0) -> Dictionary:
+	if _is_photo_gig_active(gig_id):
+		return {"ok": false, "accepted": false, "accept_chance": 0.0, "reason": "Gig already active."}
+	if completed_photo_gigs.has(gig_id):
+		return {"ok": false, "accepted": false, "accept_chance": 0.0, "reason": "Gig already completed."}
+	if pitched_rejected_today.has(gig_id):
+		return {"ok": false, "accepted": false, "accept_chance": 0.0, "reason": "Already rejected today. Try again tomorrow!"}
+
+	var eval_res: Dictionary = evaluate_gig_pitch(gig_id, portfolio_category)
+	if not bool(eval_res["genre_match"]) or not bool(eval_res["ok"]):
+		return {"ok": false, "accepted": false, "accept_chance": 0.0, "reason": String(eval_res["reason"])}
+
+	if not spend_energy(5):
+		return {"ok": false, "accepted": false, "accept_chance": float(eval_res["accept_chance"]), "reason": "Low energy"}
+	advance_minutes(15)
+
+	var gig: Dictionary = get_photo_gig_def(gig_id)
+	var chance: float = float(eval_res["accept_chance"])
+	var roll: float = force_roll if force_roll >= 0.0 else randf()
+	if roll <= chance:
+		var active_entry: Dictionary = {
+			"id": gig_id,
+			"tier": int(gig["tier"]),
+			"title": String(gig["title"]),
+			"required_tag": String(gig["required_tag"]),
+			"client_id": String(gig["client_id"]),
+			"client_name": String(gig["client_name"]),
+			"target_score": int(gig["target_score"]),
+			"base_payout": int(gig["base_payout"]),
+			"accepted_day": day,
+			"deadline_day": day + int(gig["duration_days"]),
+			"brief": String(gig["brief"]),
+		}
+		active_photo_gigs.append(active_entry)
+		EventBus.photo_gigs_changed.emit()
+		EventBus.toast_requested.emit("Booked: %s! Due Day %d." % [String(gig["title"]), int(active_entry["deadline_day"])], Color(0.37, 0.95, 0.70))
+		return {"ok": true, "accepted": true, "accept_chance": chance, "roll": roll, "gig": active_entry, "reason": "Client booked you!"}
+
+	pitched_rejected_today[gig_id] = true
+	EventBus.photo_gigs_changed.emit()
+	EventBus.toast_requested.emit("%s passed on your pitch. Retry tomorrow!" % String(gig["client_name"]), Color(1.0, 0.60, 0.45))
+	return {"ok": true, "accepted": false, "accept_chance": chance, "roll": roll, "reason": "Client passed today. Improve your portfolio & retry tomorrow!"}
+
+
+func deliver_photo_gig(gig_id: String, photo_id: String) -> Dictionary:
+	var gig_idx: int = -1
+	for i: int in range(active_photo_gigs.size()):
+		if String(active_photo_gigs[i].get("id", "")) == gig_id:
+			gig_idx = i
+			break
+	if gig_idx == -1:
+		return {"ok": false, "reason": "Gig not active."}
+	var photo: Dictionary = get_photo_by_id(photo_id)
+	if photo.is_empty():
+		return {"ok": false, "reason": "Photo not found."}
+
+	var gig: Dictionary = active_photo_gigs[gig_idx]
+	var req_tag: String = String(gig.get("required_tag", ""))
+	if not is_photo_tag_verified(photo, req_tag):
+		return {"ok": false, "reason": "Photo doesn't match the %s brief!" % req_tag.capitalize()}
+
+	var eff: int = get_photo_effective_score(photo)
+	var target: int = int(gig.get("target_score", 50))
+	var base_payout: int = int(gig.get("base_payout", 150))
+	var client_id: String = String(gig.get("client_id", ""))
+	var title: String = String(gig.get("title", gig_id))
+
+	active_photo_gigs.remove_at(gig_idx)
+
+	var verdict: String = "REJECTED"
+	var payout: int = 0
+	var rep_delta: int = 0
+	var net_delta: int = 0
+	var heart_delta: int = 0
+	var net_mult: float = get_networking_payout_multiplier()
+
+	if eff >= target + 15:
+		verdict = "CRISP"
+		payout = int(round(float(base_payout) * 1.35 * net_mult))
+		rep_delta = 15
+		net_delta = 12
+		heart_delta = 1
+		if not completed_photo_gigs.has(gig_id):
+			completed_photo_gigs.append(gig_id)
+	elif eff >= target:
+		verdict = "PASS"
+		payout = int(round(float(base_payout) * 1.0 * net_mult))
+		rep_delta = 8
+		net_delta = 6
+		if not completed_photo_gigs.has(gig_id):
+			completed_photo_gigs.append(gig_id)
+	elif eff >= target - 15:
+		verdict = "WEAK"
+		payout = int(round(float(base_payout) * 0.30))
+		rep_delta = -5
+		net_delta = -4
+		pitched_rejected_today[gig_id] = true
+	else:
+		verdict = "REJECTED"
+		payout = 0
+		rep_delta = -8
+		net_delta = -6
+		heart_delta = -1
+		pitched_rejected_today[gig_id] = true
+
+	add_reputation(rep_delta, "%s (%s)" % [title, verdict])
+	add_networking(net_delta)
+	if heart_delta != 0:
+		adjust_npc_hearts(client_id, heart_delta)
+	if payout > 0:
+		_record_earning("photography", payout)
+		add_money(payout, "Gig (%s): %s" % [verdict, title])
+
+	EventBus.photo_gigs_changed.emit()
+	return {
+		"ok": true,
+		"verdict": verdict,
+		"score": eff,
+		"target_score": target,
+		"payout": payout,
+		"rep_delta": rep_delta,
+		"net_delta": net_delta,
+		"heart_delta": heart_delta,
+	}
+
+
+func abandon_photo_gig(gig_id: String) -> bool:
+	for i: int in range(active_photo_gigs.size()):
+		if String(active_photo_gigs[i].get("id", "")) == gig_id:
+			var gig: Dictionary = active_photo_gigs[i]
+			active_photo_gigs.remove_at(i)
+			add_reputation(-10, "Abandoned %s" % String(gig.get("title", gig_id)))
+			add_networking(-8, "Dropped client")
+			adjust_npc_hearts(String(gig.get("client_id", "")), -1)
+			EventBus.photo_gigs_changed.emit()
+			return true
+	return false
+
+
+func _check_expired_photo_gigs() -> void:
+	var changed: bool = false
+	for i: int in range(active_photo_gigs.size() - 1, -1, -1):
+		var gig: Dictionary = active_photo_gigs[i]
+		if day > int(gig.get("deadline_day", day)):
+			active_photo_gigs.remove_at(i)
+			add_reputation(-10, "Missed deadline: %s" % String(gig.get("title", "Gig")))
+			add_networking(-8, "Late delivery")
+			adjust_npc_hearts(String(gig.get("client_id", "")), -1)
+			changed = true
+	if changed:
+		EventBus.photo_gigs_changed.emit()
 
 
 func _check_photo_quests(subject_tag: String) -> void:
@@ -587,6 +1473,11 @@ func to_save_dict() -> Dictionary:
 		"bag_slots": bag_slots,
 		"inventory": inventory.duplicate(true),
 		"photo_skill_xp": photo_skill_xp,
+		"editing_skill_xp": editing_skill_xp,
+		"selected_hotbar_slot": selected_hotbar_slot,
+		"portfolios": portfolios.duplicate(true),
+		"active_photo_gigs": active_photo_gigs.duplicate(true),
+		"completed_photo_gigs": completed_photo_gigs.duplicate(),
 		"npc_hearts": npc_hearts.duplicate(true),
 	}
 
@@ -665,6 +1556,82 @@ func remove_item(item_id: String, qty: int = 1) -> bool:
 	return false
 
 
+func select_hotbar_slot(idx: int) -> void:
+	selected_hotbar_slot = clampi(idx, 0, 7)
+	EventBus.hotbar_slot_changed.emit(selected_hotbar_slot)
+
+
+func cycle_hotbar_slot(delta: int) -> void:
+	selected_hotbar_slot = posmod(selected_hotbar_slot + delta, 8)
+	EventBus.hotbar_slot_changed.emit(selected_hotbar_slot)
+
+
+func get_held_item() -> Dictionary:
+	if selected_hotbar_slot >= 0 and selected_hotbar_slot < inventory.size():
+		return inventory[selected_hotbar_slot]
+	return {}
+
+
+func get_held_item_def() -> Dictionary:
+	var held: Dictionary = get_held_item()
+	if held.is_empty():
+		return {}
+	var iid: String = String(held.get("id", ""))
+	if ITEM_CATALOG.has(iid):
+		return ITEM_CATALOG[iid] as Dictionary
+	return {}
+
+
+func use_held_item(nearby_npc_id: String = "") -> bool:
+	var held: Dictionary = get_held_item()
+	if held.is_empty():
+		return false
+	var iid: String = String(held.get("id", ""))
+	if not ITEM_CATALOG.has(iid):
+		return false
+	var def: Dictionary = ITEM_CATALOG[iid] as Dictionary
+	var kind: String = String(def.get("kind", ""))
+	var item_name: String = String(def.get("name", iid))
+	if kind == "food":
+		hunger = clampi(hunger + int(def.get("hunger", 0)), 0, max_hunger)
+		health = clampi(health + int(def.get("health", 0)), 0, max_health)
+		energy = clampi(energy + int(def.get("energy", 0)), 0, max_energy)
+		var cur_q: int = int(held.get("qty", 1))
+		if cur_q > 1:
+			held["qty"] = cur_q - 1
+		else:
+			inventory.remove_at(selected_hotbar_slot)
+		EventBus.hunger_changed.emit(hunger, max_hunger)
+		EventBus.health_changed.emit(health, max_health)
+		EventBus.energy_changed.emit(energy, max_energy)
+		EventBus.inventory_changed.emit()
+		EventBus.hotbar_slot_changed.emit(selected_hotbar_slot)
+		var verb: String = "Drank" if iid == "cay_cup" else "Ate"
+		EventBus.toast_requested.emit("%s %s!" % [verb, item_name], Color(0.37, 0.95, 0.70))
+		return true
+	elif kind == "gift":
+		if nearby_npc_id.is_empty() or not npc_hearts.has(nearby_npc_id):
+			EventBus.toast_requested.emit("Walk closer to Mochi or an NPC to gift %s!" % item_name, Color(1.0, 0.77, 0.36))
+			return false
+		var gifted: bool = give_gift(iid, nearby_npc_id)
+		if gifted:
+			EventBus.hotbar_slot_changed.emit(selected_hotbar_slot)
+		return gifted
+	elif kind == "gear":
+		if iid == "film_roll":
+			EventBus.toast_requested.emit("Press [C] to raise your camera!", Color(0.28, 0.96, 1.0))
+		else:
+			EventBus.toast_requested.emit("%s — equip or use in camera mode." % item_name, Color(0.60, 0.85, 1.0))
+		return false
+	elif kind == "key":
+		if iid == "usb_drive":
+			EventBus.toast_requested.emit("Code backup USB — use PC Desk [E] for gigs.", Color(0.72, 0.59, 1.0))
+		else:
+			EventBus.toast_requested.emit("%s (key item)" % item_name, Color(0.60, 0.85, 1.0))
+		return false
+	return false
+
+
 func use_item(slot_index: int) -> bool:
 	if slot_index < 0 or slot_index >= inventory.size():
 		return false
@@ -709,23 +1676,6 @@ func give_gift(item_id: String, npc_id: String) -> bool:
 	return true
 
 
-func complete_photo_edit(match_pct: float) -> int:
-	if energy < 10:
-		EventBus.toast_requested.emit("Too tired to edit! Rest or drink çay.", Color(1.0, 0.45, 0.50))
-		return 0
-	energy = maxi(0, energy - 10)
-	var skill_bonus: int = int(photo_skill_xp / 50) * 12
-	var payout: int = int(round(30.0 + clampf(match_pct, 0.0, 1.0) * 110.0)) + skill_bonus
-	money += payout
-	photo_skill_xp += 20
-	earnings_by_source["photography"] = int(earnings_by_source.get("photography", 0)) + payout
-	advance_minutes(25)
-	EventBus.energy_changed.emit(energy, max_energy)
-	EventBus.money_changed.emit(money, payout)
-	EventBus.toast_requested.emit("Edited & sold photo! +$%d (%d%% match)" % [payout, int(round(match_pct * 100.0))], Color(0.37, 0.95, 0.70))
-	return payout
-
-
 func load_from_dict(data: Dictionary) -> bool:
 	if int(data.get("schema_version", 0)) != SAVE_SCHEMA_VERSION:
 		return false
@@ -736,8 +1686,8 @@ func load_from_dict(data: Dictionary) -> bool:
 	health = clampi(int(data.get("health", max_health)), 0, max_health)
 	max_hunger = int(data.get("max_hunger", 100))
 	hunger = clampi(int(data.get("hunger", max_hunger)), 0, max_hunger)
-	reputation = int(data.get("reputation", 0))
-	networking = int(data.get("networking", 0))
+	reputation = maxi(0, int(data.get("reputation", 0)))
+	networking = maxi(0, int(data.get("networking", 0)))
 	day = int(data.get("day", 1))
 	hour = int(data.get("hour", 20))
 	minute = int(data.get("minute", 30))
@@ -773,7 +1723,7 @@ func load_from_dict(data: Dictionary) -> bool:
 	photo_album.clear()
 	for p: Variant in Array(data.get("photo_album", [])):
 		if p is Dictionary:
-			photo_album.append((p as Dictionary).duplicate(true))
+			photo_album.append(_normalize_photo_entry(p as Dictionary))
 	completed_activities = Dictionary(data.get("completed_activities", {})).duplicate(true)
 	var saved_earnings: Variant = data.get("earnings_by_source", null)
 	if saved_earnings is Dictionary:
@@ -795,6 +1745,50 @@ func load_from_dict(data: Dictionary) -> bool:
 		room_layouts = {}
 	bag_slots = clampi(int(data.get("bag_slots", 8)), 8, 24)
 	photo_skill_xp = maxi(0, int(data.get("photo_skill_xp", 0)))
+	editing_skill_xp = maxi(0, int(data.get("editing_skill_xp", 0)))
+	selected_hotbar_slot = clampi(int(data.get("selected_hotbar_slot", 0)), 0, 7)
+
+	portfolios = {
+		"cozy": [],
+		"landscape": [],
+		"portrait": [],
+		"street": [],
+		"event": [],
+		"editorial": [],
+	}
+	var saved_portfolios: Variant = data.get("portfolios", null)
+	if saved_portfolios is Dictionary:
+		for cat: Dictionary in PHOTO_CATEGORIES:
+			var cat_id: String = String(cat["id"])
+			var arr_v: Variant = (saved_portfolios as Dictionary).get(cat_id, [])
+			if arr_v is Array:
+				var cleaned: Array[String] = []
+				for pid_v: Variant in (arr_v as Array):
+					var pid: String = String(pid_v)
+					if not cleaned.has(pid) and cleaned.size() < PORTFOLIO_MAX_SLOTS:
+						cleaned.append(pid)
+				portfolios[cat_id] = cleaned
+
+	active_photo_gigs.clear()
+	var saved_active_gigs: Variant = data.get("active_photo_gigs", null)
+	if saved_active_gigs is Array:
+		for g_v: Variant in (saved_active_gigs as Array):
+			if g_v is Dictionary:
+				active_photo_gigs.append((g_v as Dictionary).duplicate(true))
+
+	completed_photo_gigs.clear()
+	var saved_done_gigs: Variant = data.get("completed_photo_gigs", null)
+	if saved_done_gigs is Array:
+		for gid_v: Variant in (saved_done_gigs as Array):
+			var gid_s: String = String(gid_v)
+			if not completed_photo_gigs.has(gid_s):
+				completed_photo_gigs.append(gid_s)
+
+	pitched_rejected_today.clear()
+	_daily_subject_snaps.clear()
+
+	if not npc_hearts.has("promoter"):
+		npc_hearts["promoter"] = 0
 	var saved_hearts: Variant = data.get("npc_hearts", null)
 	if saved_hearts is Dictionary:
 		for hk: Variant in (saved_hearts as Dictionary).keys():
@@ -809,11 +1803,17 @@ func load_from_dict(data: Dictionary) -> bool:
 				if ITEM_CATALOG.has(sid):
 					inventory.append({"id": sid, "qty": maxi(1, int(sd.get("qty", 1)))})
 	EventBus.inventory_changed.emit()
+	EventBus.hotbar_slot_changed.emit(selected_hotbar_slot)
 	EventBus.money_changed.emit(money, 0)
 	EventBus.energy_changed.emit(energy, max_energy)
 	EventBus.health_changed.emit(health, max_health)
 	EventBus.hunger_changed.emit(hunger, max_hunger)
+	EventBus.reputation_changed.emit(reputation, 0)
 	EventBus.networking_changed.emit(networking, get_networking_tier())
+	EventBus.skills_changed.emit()
+	EventBus.photo_gigs_changed.emit()
+	for cat: Dictionary in PHOTO_CATEGORIES:
+		EventBus.portfolio_changed.emit(String(cat["id"]))
 	EventBus.appearance_changed.emit(appearance.duplicate(true))
 	EventBus.day_time_changed.emit(day, hour, minute)
 	return true
