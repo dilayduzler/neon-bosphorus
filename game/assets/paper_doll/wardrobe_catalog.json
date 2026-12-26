@@ -1,11 +1,11 @@
 {
   "meta": {
     "game": "Neon Bosphorus",
-    "version": "3.0",
+    "version": "4.0",
     "native_game_resolution": "640x360",
     "sprite_frame_size": {
-      "width": 32,
-      "height": 44
+      "width": 96,
+      "height": 128
     },
     "proportions": "Slim petite neckless chibi (chin rests directly on collar/shoulders, zero neck gap)",
     "directions": [
@@ -15,8 +15,8 @@
       "up"
     ],
     "anchor_point": {
-      "x": 16,
-      "y": 41
+      "x": 48,
+      "y": 120
     },
     "layer_z_order": [
       {
@@ -84,7 +84,8 @@
         "z": 80,
         "note": "Newsboy cap, gothic headdress, spiked beanie, lofi headphones"
       }
-    ]
+    ],
+    "rig_note": "True 4-dir AI turnarounds for all 8 hair + 5 core items; hand-pixelled profile eyes/mouths; anatomically-fitted 4-dir layers + tear-free joint-rigged walk cycles."
   },
   "bodies": [
     {

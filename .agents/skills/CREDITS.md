@@ -15,6 +15,15 @@ The following community skills in `.agents/skills/` were audited and vendored fo
 - `godot-2d-movement`
 - `godot-resources`
 
+## From [Gamezxz/pixel-art-studio](https://github.com/Gamezxz/pixel-art-studio) (MIT License)
+- `pixel-art-studio` — Pixel-perfect Pillow studio, `pixelpipe.py` cleanup/palette-lock, `study.py`, and `lpc.py` 4-direction humanoid contract
+
+## From [ervareza/agent-skill-pixel-art](https://github.com/ervareza/agent-skill-pixel-art) (MIT License)
+- `pixelforge` — 15-layer rigged multi-directional character engine, `sprite_clean.py`, automated QA (`quality_audit.py`), and Godot `.tres` exporter
+
+## From [0x0funky/agent-sprite-forge](https://github.com/0x0funky/agent-sprite-forge) (MIT License)
+- `generate2dsprite` — Pixel-grid ruler redraw workflow, `forge_pixelgrid.py`, `forge_matte.py`, and `forge_palette.py`
+
 ## Custom Project Skills (Neon Bosphorus)
 - `godot-remote-verify` — Linux VM headless import, `--check-only`, test runner, and `xvfb-run` screenshot verification
 - `cozy-activity-plugin` — Modular recipe for adding new real-life hustles (photography, coding, networking, etc.)

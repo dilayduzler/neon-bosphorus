@@ -1,0 +1,81 @@
+{
+  "frame_size": [
+    96,
+    128
+  ],
+  "directions": [
+    "down",
+    "left",
+    "right",
+    "up"
+  ],
+  "ground_y": 120,
+  "body_top_y": 24,
+  "body_height": 96,
+  "center_x": 48,
+  "landmarks_y": {
+    "head_top": 24,
+    "bangs_line": 36,
+    "eyes_center": 45,
+    "mouth_center": 52,
+    "chin_collar": 57,
+    "shoulders": 59,
+    "waist": 75,
+    "hips": 82,
+    "shorts_hem": 91,
+    "knees": 103,
+    "ankles": 113,
+    "soles": 120
+  },
+  "template_3view": {
+    "width": 1200,
+    "height": 675,
+    "ground_y": 600,
+    "body_height": 460,
+    "centers_x": [
+      200,
+      600,
+      1000
+    ]
+  },
+  "ai_completed": [
+    "hair_streaked_braids",
+    "hair_hime_cut",
+    "hair_vkei_wolfcut",
+    "hair_goth_updo",
+    "hair_vkei_spiky_emo",
+    "hair_punk_crimson_mullet",
+    "hair_cyber_curtain_cyan",
+    "hair_ash_half_ponytail",
+    "top_fur_punk_jacket",
+    "top_goth_lace_blouse",
+    "bottom_red_tartan_skirt",
+    "shoes_platform_combat",
+    "hat_leather_newsboy"
+  ],
+  "ai_upgrade_queue": [
+    "top_fishnet_punk_tank",
+    "top_goth_vest_shirt",
+    "top_grunge_chain_cardigan",
+    "top_lofi_cyber_hoodie",
+    "top_striped_punk_knit",
+    "top_vkei_belted_trench",
+    "bottom_black_tiered_skirt",
+    "bottom_cyber_bondage_pants",
+    "bottom_dagger_tights_shorts",
+    "bottom_grunge_cargos",
+    "bottom_ripped_chain_jeans",
+    "bottom_ruffle_skirt_pants",
+    "bottom_striped_tights_shorts",
+    "shoes_tall_buckled_boots",
+    "hat_goth_headdress",
+    "hat_lofi_headphones",
+    "hat_spiked_punk_beanie",
+    "gloves_fingerless_studded",
+    "acc_goth_lace_parasol",
+    "acc_goth_star_bag",
+    "acc_padlock_cross_choker",
+    "acc_pro_neon_camera",
+    "acc_starter_camera"
+  ]
+}
