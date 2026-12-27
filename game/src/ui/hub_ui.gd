@@ -1021,14 +1021,13 @@ func _build_skills_tab() -> void:
 	var photo_prog: Dictionary = GameState.get_skill_progress(GameState.photo_skill_xp)
 	var edit_prog: Dictionary = GameState.get_skill_progress(GameState.editing_skill_xp)
 	var music_prog: Dictionary = GameState.get_skill_progress(GameState.music_skill_xp)
-	var cay_prog: Dictionary = GameState.get_skill_progress(GameState.cay_skill_xp)
 	var entries: Array[Dictionary] = [
 		{"name": "Coding", "icon": "stat_code", "lvl": int(coding_prog["level"]), "xp": int(coding_prog["cur_xp"]), "max": maxi(1, int(coding_prog["next_xp"])), "is_max": bool(coding_prog["is_max"]), "col": COL_CYAN, "perk": "+8% pay/lv"},
 		{"name": "Photo", "icon": "stat_photo", "lvl": int(photo_prog["level"]), "xp": int(photo_prog["cur_xp"]), "max": maxi(1, int(photo_prog["next_xp"])), "is_max": bool(photo_prog["is_max"]), "col": COL_PINK, "perk": "-6% sway/lv"},
 		{"name": "Editing", "icon": "album", "lvl": int(edit_prog["level"]), "xp": int(edit_prog["cur_xp"]), "max": maxi(1, int(edit_prog["next_xp"])), "is_max": bool(edit_prog["is_max"]), "col": Color("#b896ff"), "perk": "+edit boost/lv"},
 		{"name": "Network", "icon": "stat_net", "lvl": GameState.get_networking_tier(), "xp": mini(GameState.networking, 100), "max": 100, "is_max": false, "col": COL_GOLD, "perk": "x%.2f mult" % GameState.get_networking_payout_multiplier()},
 		{"name": "Music", "icon": "skills", "lvl": int(music_prog["level"]), "xp": int(music_prog["cur_xp"]), "max": maxi(1, int(music_prog["next_xp"])), "is_max": bool(music_prog["is_max"]), "col": COL_MINT, "perk": "+$15/lv • Lofi"},
-		{"name": "Çay", "icon": "skills", "lvl": int(cay_prog["level"]), "xp": int(cay_prog["cur_xp"]), "max": maxi(1, int(cay_prog["next_xp"])), "is_max": bool(cay_prog["is_max"]), "col": Color("#ff7b6b"), "perk": "Hot Çay buff"},
+		{"name": "Çay", "icon": "skills", "lvl": 0, "xp": 0, "max": 100, "is_max": false, "col": Color("#6d5b8c"), "perk": "WIP"},
 	]
 	for e: Dictionary in entries:
 		var is_wip: bool = String(e["perk"]) == "WIP"

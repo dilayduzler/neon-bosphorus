@@ -317,7 +317,7 @@ func _build_catalog() -> void:
 		"cook", "[E] Cook Meal", "", false, false, Color("#f2a6c4"), 12)
 	_make_item("sink_cay", "Sink, çay", Vector2i(3, 1), SOLID,
 		Color("#8a4e67"), Color("#3d1f2d"), true, true,
-		"cay", "[E] Brew Çay (Tavşan Kanı)", "", false, false, Color("#ff7070"), 12)
+		"wip", "[E] Brew Çay (WIP)", "Çay Brewing (Tavşan Kanı) — Murat's minigame coming soon!", false, false, Color("#ff7070"), 12)
 	_make_item("table", "Table", Vector2i(2, 1), SOLID,
 		Color("#664336"), Color("#2d1c16"), true, true,
 		"table", "[E] Sit & Eat Bonus", "", false, false, Color("#966854"), 6)
@@ -846,9 +846,6 @@ func try_facing_interact(facing_cell: Vector2i, player_cell: Vector2i) -> bool:
 				lamp_light.visible = lamp_on
 			EventBus.toast_requested.emit("Lamp %s" % ("ON" if lamp_on else "OFF"), Color(1.0, 0.80, 0.44))
 			return true
-		"cay":
-			EventBus.hobby_minigame_requested.emit("cay")
-			return true
 		"cook":
 			EventBus.hobby_minigame_requested.emit("cook")
 			return true
@@ -861,7 +858,7 @@ func try_facing_interact(facing_cell: Vector2i, player_cell: Vector2i) -> bool:
 		"plant":
 			var watered: bool = GameState.water_plant()
 			if watered and is_instance_valid(SfxManager):
-				SfxManager.play("cay")
+				SfxManager.play("levelup")
 			return true
 		"table":
 			var held_def: Dictionary = GameState.get_held_item_def()
