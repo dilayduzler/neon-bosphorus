@@ -1,10 +1,9 @@
 extends CanvasLayer
 ## Cozy Domestic Hobby Minigames UI (640x360, Sakura-Moon / Cyber-Lofi modal)
 ## Modes:
-##   - "cay":   Tavşan Kanı Çay Brewing (2-step Hold-to-Steep + Oscillating Pour Ratio)
 ##   - "cook":  Stove Cooking (Menemen, Midnight Noodles, Börek Plate)
 ##   - "music": Drums / Vinyl Lofi Beat Loop (3-layer downbeat drops + Vinyl Skip catch)
-##   - "books": Bookshelf Daily Skill Study (5 skills, -10 EN, 30m -> +22 XP)
+##   - "books": Bookshelf Daily Skill Study (4 skills, -10 EN, 30m -> +22 XP)
 
 const COL_BG: Color = Color("#18102e")
 const COL_CARD: Color = Color("#241744")
@@ -21,7 +20,6 @@ const STUDY_SKILLS: Array[Dictionary] = [
 	{"key": "coding", "name": "Coding", "desc": "Higher freelance sprint payouts"},
 	{"key": "photo", "name": "Photography", "desc": "Sharper framing & composition"},
 	{"key": "editing", "name": "Editing", "desc": "Stronger NeonLab grade boosts"},
-	{"key": "cay", "name": "Çay Craft", "desc": "Master Tavşan Kanı & cooking"},
 	{"key": "music", "name": "Music / Lofi", "desc": "Bigger synth jam payouts"},
 ]
 const MUSIC_TRACKS: Array[String] = ["KICK", "SYNTH", "RAIN"]
@@ -36,16 +34,6 @@ var title_lbl: Label
 var sub_lbl: Label
 var body_box: VBoxContainer
 var footer_lbl: Label
-
-# Mode: "cay"
-var cay_step: int = 0 # 0=STEEP, 1=POUR, 2=RECEIPT
-var cay_holding: bool = false
-var cay_steep_val: float = 0.0
-var cay_pour_val: float = 10.0
-var cay_pour_dir: float = 1.0
-var cay_canvas: Control
-var cay_action_btn: Button
-var cay_status_lbl: Label
 
 # Mode: "cook"
 var cook_selected: int = 0
@@ -174,9 +162,6 @@ func _make_btn(label_text: String, accent: Color = COL_CYAN, min_w: float = 84.0
 func _clear_body() -> void:
 	for child: Node in body_box.get_children():
 		child.queue_free()
-	cay_canvas = null
-	cay_action_btn = null
-	cay_status_lbl = null
 	cook_status_lbl = null
 	cook_row_panels.clear()
 	music_canvas = null
@@ -188,15 +173,13 @@ func _clear_body() -> void:
 
 
 func _on_hobby_requested(kind: String) -> void:
-	if not ["cay", "cook", "music", "books"].has(kind):
+	if not ["cook", "music", "books"].has(kind):
 		return
 	current_kind = kind
 	is_open = true
 	visible = true
 	GameState.set_input_mode(GameState.InputMode.CODING)
 	match kind:
-		"cay":
-			_start_cay_mode()
 		"cook":
 			_start_cook_mode()
 		"music":
@@ -218,7 +201,6 @@ func _on_input_mode_changed(new_mode: int) -> void:
 func _close(restore_explore: bool) -> void:
 	is_open = false
 	visible = false
-	cay_holding = false
 	current_kind = ""
 	if restore_explore and GameState.input_mode == GameState.InputMode.CODING:
 		GameState.set_input_mode(GameState.InputMode.EXPLORE)
@@ -227,9 +209,7 @@ func _close(restore_explore: bool) -> void:
 func _process(delta: float) -> void:
 	if not is_open:
 		return
-	if current_kind == "cay":
-		_process_cay(delta)
-	elif current_kind == "music":
+	if current_kind == "music":
 		_process_music(delta)
 
 
@@ -243,8 +223,6 @@ func _input(event: InputEvent) -> void:
 			get_viewport().set_input_as_handled()
 			return
 		match current_kind:
-			"cay":
-				_input_cay(kev)
 			"cook":
 				_input_cook(kev)
 			"music":
@@ -254,278 +232,7 @@ func _input(event: InputEvent) -> void:
 
 
 # ---------------------------------------------------------------------------
-# MODE 1: Çay Brewing (Tavşan Kanı)
-# ---------------------------------------------------------------------------
-
-func _start_cay_mode() -> void:
-	_clear_body()
-	cay_step = 0
-	cay_holding = false
-	cay_steep_val = 0.0
-	cay_pour_val = 12.0
-	cay_pour_dir = 1.0
-
-	title_lbl.text = "ÇAY BREWING — TAVŞAN KANI"
-	sub_lbl.text = "Çay Lv.%d  |  EN %d/%d" % [GameState.get_cay_skill_level(), GameState.energy, GameState.max_energy]
-	footer_lbl.text = "Step 1: Hold [SPACE] to steep amber | Step 2: [SPACE] to pour | [ESC] Close"
-
-	cay_status_lbl = Label.new()
-	cay_status_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	cay_status_lbl.add_theme_font_size_override("font_size", 9)
-	cay_status_lbl.add_theme_color_override("font_color", COL_TEXT)
-	cay_status_lbl.text = "STEP 1: Hold [SPACE] or button to steep tea to rich amber (62..82)!"
-	body_box.add_child(cay_status_lbl)
-
-	cay_canvas = Control.new()
-	cay_canvas.custom_minimum_size = Vector2(390, 120)
-	cay_canvas.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	cay_canvas.draw.connect(_draw_cay_canvas)
-	body_box.add_child(cay_canvas)
-
-	var btn_row := HBoxContainer.new()
-	btn_row.alignment = BoxContainer.ALIGNMENT_CENTER
-	body_box.add_child(btn_row)
-
-	cay_action_btn = _make_btn("HOLD TO STEEP [SPACE]", COL_GOLD, 180.0)
-	cay_action_btn.button_down.connect(_on_cay_btn_down)
-	cay_action_btn.button_up.connect(_on_cay_btn_up)
-	btn_row.add_child(cay_action_btn)
-
-
-func _on_cay_btn_down() -> void:
-	if cay_step == 0:
-		cay_holding = true
-	elif cay_step == 1:
-		_finish_cay_pour()
-	elif cay_step == 2:
-		_close(true)
-
-
-func _on_cay_btn_up() -> void:
-	if cay_step == 0 and cay_holding:
-		cay_holding = false
-		if cay_steep_val > 2.0:
-			_enter_cay_pour_step()
-
-
-func _input_cay(kev: InputEventKey) -> void:
-	var is_space: bool = kev.physical_keycode == KEY_SPACE or kev.keycode == KEY_SPACE
-	var is_enter: bool = kev.physical_keycode == KEY_ENTER or kev.keycode == KEY_ENTER
-	if cay_step == 0:
-		if is_space:
-			if kev.pressed and not kev.echo:
-				cay_holding = true
-			elif not kev.pressed and cay_holding:
-				cay_holding = false
-				if cay_steep_val > 2.0:
-					_enter_cay_pour_step()
-			get_viewport().set_input_as_handled()
-	elif cay_step == 1:
-		if (is_space or is_enter) and kev.pressed and not kev.echo:
-			_finish_cay_pour()
-			get_viewport().set_input_as_handled()
-	elif cay_step == 2:
-		if (is_space or is_enter) and kev.pressed and not kev.echo:
-			_close(true)
-			get_viewport().set_input_as_handled()
-
-
-func _process_cay(delta: float) -> void:
-	if cay_step == 0:
-		if cay_holding:
-			cay_steep_val = minf(100.0, cay_steep_val + 46.0 * delta)
-			if cay_steep_val >= 100.0:
-				cay_holding = false
-				_enter_cay_pour_step()
-	elif cay_step == 1:
-		cay_pour_val += cay_pour_dir * 112.0 * delta
-		if cay_pour_val >= 100.0:
-			cay_pour_val = 100.0
-			cay_pour_dir = -1.0
-		elif cay_pour_val <= 0.0:
-			cay_pour_val = 0.0
-			cay_pour_dir = 1.0
-	if cay_canvas != null:
-		cay_canvas.queue_redraw()
-
-
-func _enter_cay_pour_step() -> void:
-	cay_step = 1
-	cay_holding = false
-	cay_pour_val = 8.0
-	cay_pour_dir = 1.0
-	if cay_status_lbl != null:
-		cay_status_lbl.text = "STEP 2: Press [SPACE] on GOLD (44..58) for Tavşan Kanı pour ratio!"
-		cay_status_lbl.add_theme_color_override("font_color", COL_GOLD)
-	if cay_action_btn != null:
-		cay_action_btn.text = "POUR! [SPACE]"
-	if is_instance_valid(SfxManager):
-		SfxManager.play("click")
-
-
-func _finish_cay_pour() -> void:
-	cay_step = 2
-	var steep_crisp: bool = cay_steep_val >= 62.0 and cay_steep_val <= 82.0
-	var steep_pass: bool = cay_steep_val >= 48.0 and cay_steep_val <= 90.0
-	var pour_crisp: bool = cay_pour_val >= 44.0 and cay_pour_val <= 58.0
-	var pour_pass: bool = cay_pour_val >= 32.0 and cay_pour_val <= 68.0
-
-	var tier: String = "FAIL"
-	if steep_crisp and pour_crisp:
-		tier = "CRISP"
-	elif steep_pass and pour_pass:
-		tier = "PASS"
-
-	var res: Dictionary = GameState.complete_cay_brew(tier)
-	if is_instance_valid(SfxManager):
-		SfxManager.play("cay" if tier != "FAIL" else "fail")
-
-	_show_cay_receipt(tier, res)
-
-
-func _show_cay_receipt(tier: String, res: Dictionary) -> void:
-	_clear_body()
-	sub_lbl.text = "Çay Lv.%d  |  EN %d/%d" % [GameState.get_cay_skill_level(), GameState.energy, GameState.max_energy]
-	footer_lbl.text = "[SPACE / ENTER / ESC] Close Receipt"
-
-	var card := PanelContainer.new()
-	var accent: Color = COL_GOLD if tier == "CRISP" else (COL_CYAN if tier == "PASS" else COL_RED)
-	card.add_theme_stylebox_override("panel", _make_box(COL_CARD, accent, 2, 6, 10))
-	body_box.add_child(card)
-
-	var cv := VBoxContainer.new()
-	cv.add_theme_constant_override("separation", 5)
-	card.add_child(cv)
-
-	var headline := Label.new()
-	headline.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	headline.add_theme_font_size_override("font_size", 12)
-	headline.add_theme_color_override("font_color", accent)
-	if tier == "CRISP":
-		headline.text = "★ TAVŞAN KANI! (CRISP) ★"
-	elif tier == "PASS":
-		headline.text = "COZY ÇAY BREWED (PASS)"
-	else:
-		headline.text = "BURNT / WATERY ÇAY (FAIL)"
-	cv.add_child(headline)
-
-	var stats := Label.new()
-	stats.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	stats.add_theme_font_size_override("font_size", 9)
-	stats.add_theme_color_override("font_color", COL_TEXT)
-	stats.text = "Steep: %d%% (Target 62-82)   |   Pour Ratio: %d%% (Target 44-58)" % [int(round(cay_steep_val)), int(round(cay_pour_val))]
-	cv.add_child(stats)
-
-	var reward_lbl := Label.new()
-	reward_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	reward_lbl.add_theme_font_size_override("font_size", 9)
-	reward_lbl.add_theme_color_override("font_color", COL_MINT if tier != "FAIL" else COL_RED)
-	if tier == "CRISP":
-		reward_lbl.text = "+%d Energy  |  +%d Food  |  +%d Çay XP  |  Hot Çay Buff (2h)" % [
-			int(res.get("energy", 50)), int(res.get("hunger", 12)), int(res.get("xp", 25))
-		]
-	elif tier == "PASS":
-		reward_lbl.text = "+%d Energy  |  +%d Food  |  +%d Çay XP" % [
-			int(res.get("energy", 35)), int(res.get("hunger", 10)), int(res.get("xp", 14))
-		]
-	else:
-		reward_lbl.text = "+%d Energy  |  %d HP  |  -$%d wasted leaves  |  +%d XP" % [
-			int(res.get("energy", 10)), int(res.get("hp", -5)), int(res.get("cost", 8)), int(res.get("xp", 4))
-		]
-	cv.add_child(reward_lbl)
-
-	var btn_row := HBoxContainer.new()
-	btn_row.alignment = BoxContainer.ALIGNMENT_CENTER
-	body_box.add_child(btn_row)
-	var done_btn := _make_btn("DRINK & CLOSE [SPACE]", accent, 170.0)
-	done_btn.pressed.connect(func() -> void: _close(true))
-	btn_row.add_child(done_btn)
-
-
-func _tea_color_for_steep(v: float) -> Color:
-	var t: float = clampf(v / 100.0, 0.0, 1.0)
-	if t < 0.62:
-		return Color("#f7e58d").lerp(Color("#d94c2e"), t / 0.62)
-	elif t <= 0.82:
-		return Color("#d94c2e").lerp(Color("#9e1f1c"), (t - 0.62) / 0.20)
-	else:
-		return Color("#9e1f1c").lerp(Color("#291014"), (t - 0.82) / 0.18)
-
-
-func _draw_cay_canvas() -> void:
-	if cay_canvas == null:
-		return
-	var sz: Vector2 = cay_canvas.size
-	var font: Font = ThemeDB.fallback_font
-
-	# Draw tulip tea glass on the left
-	var glass_x: float = 44.0
-	var glass_y: float = 16.0
-	var glass_w: float = 54.0
-	var glass_h: float = 78.0
-	var tea_col: Color = _tea_color_for_steep(cay_steep_val)
-
-	# Glass silhouette + glowing tea fill
-	var fill_ratio: float = clampf(0.18 + (cay_steep_val / 100.0) * 0.72, 0.18, 0.90)
-	var fill_h: float = glass_h * fill_ratio
-	var glass_rect := Rect2(glass_x, glass_y, glass_w, glass_h)
-	cay_canvas.draw_rect(glass_rect, Color("#150d26"), true)
-	cay_canvas.draw_rect(Rect2(glass_x + 3.0, glass_y + glass_h - fill_h, glass_w - 6.0, fill_h - 3.0), tea_col, true)
-	# Amber glow ring when in sweet spot
-	if cay_steep_val >= 62.0 and cay_steep_val <= 82.0:
-		cay_canvas.draw_rect(glass_rect.grow(2.0), Color(1.0, 0.72, 0.25, 0.85), false, 2.0)
-	cay_canvas.draw_rect(glass_rect, Color("#d4c4f0"), false, 2.0)
-
-	# Saucer
-	cay_canvas.draw_rect(Rect2(glass_x - 10.0, glass_y + glass_h + 2.0, glass_w + 20.0, 6.0), Color("#ff7ab8"), true)
-	if font != null:
-		var state_txt: String = "PALE"
-		if cay_steep_val >= 83.0:
-			state_txt = "BURNT!"
-		elif cay_steep_val >= 62.0:
-			state_txt = "AMBER!"
-		elif cay_steep_val >= 40.0:
-			state_txt = "WARMING"
-		cay_canvas.draw_string(font, Vector2(glass_x - 8.0, glass_y + glass_h + 20.0), state_txt, HORIZONTAL_ALIGNMENT_CENTER, glass_w + 16.0, 8, COL_GOLD if state_txt == "AMBER!" else COL_MUTED)
-
-	# Right side: Step 1 Steep Meter + Step 2 Pour Ratio Bar
-	var bar_x: float = 128.0
-	var bar_w: float = sz.x - bar_x - 18.0
-
-	# Step 1 bar (fades slightly past 55 so player watches the glowing tea color!)
-	var steep_alpha: float = 1.0
-	if cay_step == 0 and cay_steep_val > 55.0:
-		steep_alpha = clampf(1.0 - ((cay_steep_val - 55.0) / 45.0) * 0.72, 0.24, 1.0)
-	elif cay_step > 0:
-		steep_alpha = 0.55
-
-	if font != null:
-		cay_canvas.draw_string(font, Vector2(bar_x, 22.0), "1. STEEP (watch tea glow past 55%!)", HORIZONTAL_ALIGNMENT_LEFT, bar_w, 8, Color(COL_TEXT.r, COL_TEXT.g, COL_TEXT.b, steep_alpha))
-	var s_rect := Rect2(bar_x, 28.0, bar_w, 20.0)
-	cay_canvas.draw_rect(s_rect, Color(0.10, 0.06, 0.20, steep_alpha), true)
-	# Sweet spot hint 62..82
-	cay_canvas.draw_rect(Rect2(bar_x + bar_w * 0.62, 28.0, bar_w * 0.20, 20.0), Color(1.0, 0.78, 0.30, 0.28 * steep_alpha), true)
-	cay_canvas.draw_rect(Rect2(bar_x, 28.0, bar_w * (cay_steep_val / 100.0), 20.0), Color(tea_col.r, tea_col.g, tea_col.b, steep_alpha), true)
-	cay_canvas.draw_rect(s_rect, Color(COL_CYAN.r, COL_CYAN.g, COL_CYAN.b, steep_alpha), false, 1.5)
-
-	# Step 2 Pour Ratio Bar
-	var pour_alpha: float = 1.0 if cay_step == 1 else 0.35
-	if font != null:
-		cay_canvas.draw_string(font, Vector2(bar_x, 72.0), "2. POUR RATIO (Cyan 32-68 / Gold 44-58)", HORIZONTAL_ALIGNMENT_LEFT, bar_w, 8, Color(COL_GOLD.r, COL_GOLD.g, COL_GOLD.b, pour_alpha))
-	var p_rect := Rect2(bar_x, 78.0, bar_w, 22.0)
-	cay_canvas.draw_rect(p_rect, Color(0.10, 0.06, 0.20, pour_alpha), true)
-	# Cyan PASS zone (32..68)
-	cay_canvas.draw_rect(Rect2(bar_x + bar_w * 0.32, 78.0, bar_w * 0.36, 22.0), Color(0.27, 0.94, 1.0, 0.32 * pour_alpha), true)
-	# Gold CRISP zone (44..58)
-	cay_canvas.draw_rect(Rect2(bar_x + bar_w * 0.44, 78.0, bar_w * 0.14, 22.0), Color(1.0, 0.82, 0.40, 0.65 * pour_alpha), true)
-	cay_canvas.draw_rect(p_rect, Color(COL_BORDER.r, COL_BORDER.g, COL_BORDER.b, pour_alpha), false, 1.5)
-	# Moving needle
-	var nx: float = bar_x + bar_w * (cay_pour_val / 100.0)
-	cay_canvas.draw_line(Vector2(nx, 74.0), Vector2(nx, 104.0), Color(1.0, 1.0, 1.0, pour_alpha), 3.0)
-
-
-# ---------------------------------------------------------------------------
-# MODE 2: Stove Cooking
+# MODE 1: Stove Cooking
 # ---------------------------------------------------------------------------
 
 func _start_cook_mode() -> void:
@@ -543,7 +250,7 @@ func _rebuild_cook_ui(status_msg: String) -> void:
 	cook_status_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	cook_status_lbl.add_theme_font_size_override("font_size", 9)
 	cook_status_lbl.add_theme_color_override("font_color", COL_MINT if not status_msg.is_empty() else COL_MUTED)
-	cook_status_lbl.text = status_msg if not status_msg.is_empty() else "Pick a cozy homemade recipe (+8 Çay/Kitchen XP):"
+	cook_status_lbl.text = status_msg if not status_msg.is_empty() else "Pick a cozy homemade recipe to restore Food, HP & EN:"
 	body_box.add_child(cook_status_lbl)
 
 	for i: int in range(RECIPE_ORDER.size()):
@@ -629,7 +336,7 @@ func _input_cook(kev: InputEventKey) -> void:
 
 
 # ---------------------------------------------------------------------------
-# MODE 3: Drums / Vinyl Lofi Beat Loop
+# MODE 2: Drums / Vinyl Lofi Beat Loop
 # ---------------------------------------------------------------------------
 
 func _start_music_mode() -> void:
@@ -748,7 +455,7 @@ func _catch_vinyl_skip() -> void:
 	if music_skip_btn != null:
 		music_skip_btn.visible = false
 	if is_instance_valid(SfxManager):
-		SfxManager.play("cay")
+		SfxManager.play("levelup")
 	if music_status_lbl != null:
 		music_status_lbl.text = "★ Caught Vinyl Skip! (+1 Bonus Save) — drop %s!" % MUSIC_TRACKS[music_track_idx]
 		music_status_lbl.add_theme_color_override("font_color", COL_MINT)
@@ -906,7 +613,7 @@ func _draw_music_canvas() -> void:
 
 
 # ---------------------------------------------------------------------------
-# MODE 4: Bookshelf Skill Study
+# MODE 3: Bookshelf Skill Study
 # ---------------------------------------------------------------------------
 
 func _start_books_mode() -> void:
@@ -919,7 +626,6 @@ func _skill_level_for_key(skill_key: String) -> int:
 		"coding": return GameState.get_coding_skill_level()
 		"photo": return GameState.get_photo_skill_level()
 		"editing": return GameState.get_editing_skill_level()
-		"cay": return GameState.get_cay_skill_level()
 		"music": return GameState.get_music_skill_level()
 	return 0
 

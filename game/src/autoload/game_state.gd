@@ -382,9 +382,9 @@ const FURNITURE_SHOP_CATALOG: Array[Dictionary] = [
 		"border": "#1f1412",
 		"accent": "#ffd166",
 		"overhang": 14,
-		"interaction_kind": "cay",
-		"prompt": "[E] Brew Specialty Çay",
-		"desc": "Upgrade your tea ritual anywhere in your room!",
+		"interaction_kind": "wip",
+		"prompt": "[E] Espresso & Çay Bar (WIP)",
+		"desc": "Cozy tea bar — Murat's Çay minigame coming soon!",
 	},
 	{
 		"id": "studio_ring_light",
@@ -426,9 +426,7 @@ var current_apartment_id: String = "starter_lofi"
 var owned_apartments: Array[String] = ["starter_lofi"]
 var owned_furniture_ids: Array[String] = []
 var stored_furniture_ids: Array[String] = []
-var cay_skill_xp: int = 0
 var music_skill_xp: int = 0
-var cay_buff_mins: int = 0
 var lofi_buff_mins: int = 0
 var plant_watered_today: bool = false
 var books_studied_today: bool = false
@@ -776,8 +774,6 @@ func advance_minutes(delta_minutes: int) -> void:
 	if delta_minutes > 0:
 		if coding_cooldown_remaining_mins > 0:
 			coding_cooldown_remaining_mins = maxi(0, coding_cooldown_remaining_mins - delta_minutes)
-		if cay_buff_mins > 0:
-			cay_buff_mins = maxi(0, cay_buff_mins - delta_minutes)
 		if lofi_buff_mins > 0:
 			lofi_buff_mins = maxi(0, lofi_buff_mins - delta_minutes)
 	var total: int = hour * 60 + minute + delta_minutes
@@ -959,10 +955,6 @@ func get_editing_skill_level() -> int:
 	return int(get_skill_progress(editing_skill_xp)["level"])
 
 
-func get_cay_skill_level() -> int:
-	return int(get_skill_progress(cay_skill_xp)["level"])
-
-
 func get_music_skill_level() -> int:
 	return int(get_skill_progress(music_skill_xp)["level"])
 
@@ -1049,36 +1041,6 @@ func mark_furniture_stored(fid: String) -> void:
 		EventBus.furniture_inventory_changed.emit()
 
 
-func complete_cay_brew(tier: String) -> Dictionary:
-	var normalized: String = tier.to_upper()
-	advance_minutes(15)
-	if normalized == "CRISP":
-		restore_energy(50)
-		hunger = clampi(hunger + 12, 0, max_hunger)
-		EventBus.hunger_changed.emit(hunger, max_hunger)
-		cay_buff_mins = 120
-		cay_skill_xp += 25
-		EventBus.buffs_changed.emit()
-		EventBus.skills_changed.emit()
-		EventBus.toast_requested.emit("Tavşan Kanı! +50 EN, +12 Food & Hot Çay Buff (2h)!", Color(0.37, 0.95, 0.70))
-		return {"ok": true, "tier": "CRISP", "energy": 50, "hunger": 12, "hp": 0, "cost": 0, "xp": 25, "buff_mins": 120}
-	elif normalized == "PASS":
-		restore_energy(35)
-		hunger = clampi(hunger + 10, 0, max_hunger)
-		EventBus.hunger_changed.emit(hunger, max_hunger)
-		cay_skill_xp += 14
-		EventBus.skills_changed.emit()
-		EventBus.toast_requested.emit("Brewed cozy çay! (+35 EN, +10 Food)", Color(0.28, 0.96, 1.0))
-		return {"ok": true, "tier": "PASS", "energy": 35, "hunger": 10, "hp": 0, "cost": 0, "xp": 14, "buff_mins": 0}
-	else:
-		add_money(-8)
-		restore_energy(10)
-		apply_health_damage(5, "Burnt çay!")
-		cay_skill_xp += 4
-		EventBus.skills_changed.emit()
-		return {"ok": true, "tier": "FAIL", "energy": 10, "hunger": 0, "hp": -5, "cost": 8, "xp": 4, "buff_mins": 0}
-
-
 func cook_recipe(recipe_id: String) -> Dictionary:
 	if not COOK_RECIPES.has(recipe_id):
 		return {"ok": false, "reason": "unknown_recipe"}
@@ -1096,11 +1058,9 @@ func cook_recipe(recipe_id: String) -> Dictionary:
 	hunger = clampi(hunger + h_gain, 0, max_hunger)
 	health = clampi(health + hp_gain, 0, max_health)
 	energy = clampi(energy + en_gain, 0, max_energy)
-	cay_skill_xp += 8
 	EventBus.hunger_changed.emit(hunger, max_hunger)
 	EventBus.health_changed.emit(health, max_health)
 	EventBus.energy_changed.emit(energy, max_energy)
-	EventBus.skills_changed.emit()
 	EventBus.toast_requested.emit("Cooked %s! +%d Food, +%d HP, +%d EN" % [rec_name, h_gain, hp_gain, en_gain], Color(1.0, 0.77, 0.36))
 	return {
 		"ok": true,
@@ -1110,7 +1070,6 @@ func cook_recipe(recipe_id: String) -> Dictionary:
 		"hunger": h_gain,
 		"health": hp_gain,
 		"energy": en_gain,
-		"xp": 8,
 	}
 
 
@@ -1162,7 +1121,7 @@ func study_bookshelf(skill_key: String) -> Dictionary:
 	if books_studied_today:
 		EventBus.toast_requested.emit("Already studied today! Rest your eyes until tomorrow.", Color(1.0, 0.77, 0.36))
 		return {"ok": false, "reason": "already_studied"}
-	var valid_skills: Array[String] = ["coding", "photo", "editing", "cay", "music"]
+	var valid_skills: Array[String] = ["coding", "photo", "editing", "music"]
 	if not valid_skills.has(skill_key):
 		return {"ok": false, "reason": "invalid_skill"}
 	if not spend_energy(10):
@@ -1175,8 +1134,6 @@ func study_bookshelf(skill_key: String) -> Dictionary:
 			photo_skill_xp += 22
 		"editing":
 			editing_skill_xp += 22
-		"cay":
-			cay_skill_xp += 22
 		"music":
 			music_skill_xp += 22
 	books_studied_today = true
@@ -1949,9 +1906,7 @@ func to_save_dict() -> Dictionary:
 		"owned_apartments": owned_apartments.duplicate(),
 		"owned_furniture_ids": owned_furniture_ids.duplicate(),
 		"stored_furniture_ids": stored_furniture_ids.duplicate(),
-		"cay_skill_xp": cay_skill_xp,
 		"music_skill_xp": music_skill_xp,
-		"cay_buff_mins": cay_buff_mins,
 		"lofi_buff_mins": lofi_buff_mins,
 		"plant_watered_today": plant_watered_today,
 		"books_studied_today": books_studied_today,
@@ -2360,9 +2315,7 @@ func load_from_dict(data: Dictionary) -> bool:
 			if owned_furniture_ids.has(sfid) and not stored_furniture_ids.has(sfid):
 				stored_furniture_ids.append(sfid)
 
-	cay_skill_xp = maxi(0, int(data.get("cay_skill_xp", 0)))
 	music_skill_xp = maxi(0, int(data.get("music_skill_xp", 0)))
-	cay_buff_mins = maxi(0, int(data.get("cay_buff_mins", 0)))
 	lofi_buff_mins = maxi(0, int(data.get("lofi_buff_mins", 0)))
 	plant_watered_today = bool(data.get("plant_watered_today", false))
 	books_studied_today = bool(data.get("books_studied_today", false))

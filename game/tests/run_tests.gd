@@ -952,26 +952,15 @@ func _test_domestic_milestone_systems() -> void:
 
 	# 4. Household Hobbies & Buffs
 	gs.max_energy = 100
-	gs.energy = 30
-	gs.hunger = 50
-	gs.health = 80
-	gs.money = 100
-	gs.cay_buff_mins = 0
-	gs.cay_skill_xp = 0
-	var cay_crisp: Dictionary = gs.complete_cay_brew("CRISP")
-	_assert_true(bool(cay_crisp.get("ok", false)) and gs.energy == 80 and gs.cay_buff_mins == 120 and gs.cay_skill_xp == 25, "complete_cay_brew('CRISP') grants +50 EN, 120m cay_buff_mins, +25 cay_skill_xp")
-	var cay_fail: Dictionary = gs.complete_cay_brew("FAIL")
-	_assert_true(bool(cay_fail.get("ok", false)) and gs.money == 92 and gs.health == 75, "complete_cay_brew('FAIL') deducts $8 and -5 HP")
-
-	# Cook Menemen
-	gs.money = 50
+	gs.energy = 50
 	gs.hunger = 20
 	gs.health = 50
-	gs.energy = 50
-	var pre_cay_xp: int = gs.cay_skill_xp
+	gs.money = 50
+
+	# Cook Menemen
 	var cook_res: Dictionary = gs.cook_recipe("menemen")
 	_assert_true(bool(cook_res.get("ok", false)) and gs.money == 40, "cook_recipe('menemen') succeeds and deducts $10")
-	_assert_true(gs.hunger == 62 and gs.health == 62 and gs.energy == 60 and gs.cay_skill_xp == pre_cay_xp + 8, "cook_recipe('menemen') restores Food/HP/EN and grants cay_skill_xp")
+	_assert_true(gs.hunger == 62 and gs.health == 62 and gs.energy == 60, "cook_recipe('menemen') restores Food/HP/EN")
 
 	# Lofi Session CRISP
 	gs.energy = 80
@@ -1000,10 +989,9 @@ func _test_domestic_milestone_systems() -> void:
 	_assert_true(not bool(study2.get("ok", true)) and gs.energy == 40 and gs.photo_skill_xp == 32, "study_bookshelf('photo') returns ok=false on repeat same day")
 
 	# Buff timer decrement & Lofi hunger drain reduction
-	gs.cay_buff_mins = 120
 	gs.lofi_buff_mins = 240
 	gs.advance_minutes(30)
-	_assert_true(gs.cay_buff_mins == 90 and gs.lofi_buff_mins == 210, "advance_minutes(30) decrements cay_buff_mins and lofi_buff_mins")
+	_assert_true(gs.lofi_buff_mins == 210, "advance_minutes(30) decrements lofi_buff_mins")
 
 	gs.lofi_buff_mins = 0
 	gs.hunger = 100
@@ -1028,7 +1016,7 @@ func _test_domestic_milestone_systems() -> void:
 	_assert_true(sfx != null and sfx.has_method("play"), "SfxManager autoload exists at /root/SfxManager")
 	if sfx != null:
 		sfx.call("play", "click")
-		sfx.call("play", "cay")
+		sfx.call("play", "levelup")
 	var hobby_script := load("res://src/ui/hobby_minigames_ui.gd") as GDScript
 	_assert_true(hobby_script != null and hobby_script.can_instantiate(), "hobby_minigames_ui.gd loads and compiles cleanly")
 
@@ -1043,9 +1031,7 @@ func _test_domestic_milestone_systems() -> void:
 	gs.owned_furniture_ids.append("cyber_sofa")
 	gs.stored_furniture_ids.clear()
 	gs.stored_furniture_ids.append("cyber_sofa")
-	gs.cay_skill_xp = 88
 	gs.music_skill_xp = 135
-	gs.cay_buff_mins = 75
 	gs.lofi_buff_mins = 190
 	gs.plant_watered_today = true
 	gs.books_studied_today = true
@@ -1057,9 +1043,7 @@ func _test_domestic_milestone_systems() -> void:
 	gs.owned_apartments.append("starter_lofi")
 	gs.owned_furniture_ids.clear()
 	gs.stored_furniture_ids.clear()
-	gs.cay_skill_xp = 0
 	gs.music_skill_xp = 0
-	gs.cay_buff_mins = 0
 	gs.lofi_buff_mins = 0
 	gs.plant_watered_today = false
 	gs.books_studied_today = false
@@ -1076,9 +1060,7 @@ func _test_domestic_milestone_systems() -> void:
 		"Save/load preserves apartment & furniture ownership/storage"
 	)
 	_assert_true(
-		gs.cay_skill_xp == 88
-		and gs.music_skill_xp == 135
-		and gs.cay_buff_mins == 75
+		gs.music_skill_xp == 135
 		and gs.lofi_buff_mins == 190
 		and gs.plant_watered_today
 		and gs.books_studied_today,

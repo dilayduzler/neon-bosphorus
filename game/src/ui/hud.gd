@@ -1,8 +1,10 @@
 extends CanvasLayer
-## Crisp HD pixel HUD for Neon Bosphorus (640x360) — UI v3
-## - Bottom-center Stardew-style Inventory Hotbar (clickable live Bag slots!)
-## - Minimal, non-distracting vertical quick-link list tucked under wallet
-## - Clean world chrome hiding when Cyberpunk Phone Hub or Bosphorus OS is open
+## Crisp HD pixel HUD for Neon Bosphorus (640x360) — UI v4 (Clean Cozy-Cyberpunk)
+## - Compact Top-Left Wallet/Clock Pill (clears Istanbul window!)
+## - Compact Top-Right Visual Vitals Card with thin HP / FD / EN pixel bars + Lofi buff pill
+## - Bottom-Left Phone Dock Button (replaces PC-desk-covering 7-row vertical rail)
+## - Bottom-Center Stardew-style 8-slot Inventory Hotbar + Held-Item Action Pill
+## - Non-overlapping Toast positioning for EXPLORE, BUILD, HUB, PC_DESKTOP & CAMERA
 ## - Top-layer Toasts (layer 30) and VA-11 Hall-A style Dialogue Box
 
 const ITEM_ICON_PATHS: Dictionary = {
@@ -14,24 +16,32 @@ const ITEM_ICON_PATHS: Dictionary = {
 	"usb_drive": "res://assets/ui/items/item_usb_drive.png",
 }
 
-const PHONE_LINKS: Array[Dictionary] = [
-	{"tab": 0, "label": "Bag [I]"},
-	{"tab": 1, "label": "Look [O]"},
-	{"tab": 2, "label": "Skills [H]"},
-	{"tab": 3, "label": "NPCs [N]"},
-	{"tab": 4, "label": "Gigs [Q]"},
-	{"tab": 5, "label": "Album"},
-	{"tab": 6, "label": "Map [M]"},
-]
+const PHONE_ICON_PATH: String = "res://assets/ui/icons/tab_phone.png"
+
+const COL_CARD_BG: Color = Color(0.06, 0.04, 0.14, 0.90)
+const COL_BAR_BG: Color = Color("#18122b")
+const COL_CYAN: Color = Color("#63f2e8")
+const COL_PINK: Color = Color("#ff73c8")
+const COL_GOLD: Color = Color("#ffd166")
+const COL_MINT: Color = Color("#5ef2b3")
+const COL_TEXT: Color = Color("#fff4fc")
+const COL_MUTED: Color = Color("#c8bce0")
 
 var hud_chrome: Control
-var link_col: VBoxContainer
+var phone_dock: Control
 var toast_layer: CanvasLayer
 var money_label: Label
 var goal_bar: ProgressBar
-var stats_label: Label
+var vitals_header_label: Label
+var hp_bar: ProgressBar
+var hp_val_label: Label
+var food_bar: ProgressBar
+var food_val_label: Label
+var en_bar: ProgressBar
+var en_val_label: Label
 var buff_pill: PanelContainer
 var buff_pill_label: Label
+var quest_pill: PanelContainer
 var quest_label: Label
 var hotbar_row: HBoxContainer
 var held_pill: PanelContainer
@@ -87,17 +97,17 @@ func _on_input_mode_changed(mode_int: int) -> void:
 	)
 	if hud_chrome != null:
 		hud_chrome.visible = not hide_chrome
-	if link_col != null:
-		link_col.visible = (mode_int != int(GameState.InputMode.BUILD))
+	if phone_dock != null:
+		phone_dock.visible = (mode_int != int(GameState.InputMode.BUILD))
 	if toast_panel != null:
 		if mode_int == int(GameState.InputMode.HUB):
-			toast_panel.position = Vector2(170, 2)
+			toast_panel.position = Vector2(186, 2)
 		elif mode_int == int(GameState.InputMode.PC_DESKTOP):
-			toast_panel.position = Vector2(170, 22)
+			toast_panel.position = Vector2(186, 294)
 		elif mode_int == int(GameState.InputMode.CAMERA):
-			toast_panel.position = Vector2(170, 326)
+			toast_panel.position = Vector2(186, 326)
 		else:
-			toast_panel.position = Vector2(170, 42)
+			toast_panel.position = Vector2(186, 6)
 
 
 func _build_hud() -> void:
@@ -111,84 +121,76 @@ func _build_hud() -> void:
 	hud_chrome.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(hud_chrome)
 
-	# Top-left: Road to $1M wallet card
-	var wallet_panel := _make_card(Color(0.06, 0.05, 0.14, 0.88), Color("#45f0ff"))
-	wallet_panel.position = Vector2(10, 8)
-	wallet_panel.custom_minimum_size = Vector2(206, 30)
+	# 1. Top-Left: Compact Wallet & Clock Pill (164x25, minimal overlap on window corner)
+	var wallet_panel := _make_card(COL_CARD_BG, COL_CYAN, 6, 3, 1, 3)
+	wallet_panel.position = Vector2(6, 6)
+	wallet_panel.custom_minimum_size = Vector2(164, 25)
+	wallet_panel.size = Vector2(164, 25)
+	wallet_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	hud_chrome.add_child(wallet_panel)
 
 	var wbox := VBoxContainer.new()
-	wbox.add_theme_constant_override("separation", 3)
+	wbox.add_theme_constant_override("separation", 2)
+	wbox.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	wallet_panel.add_child(wbox)
 
 	money_label = Label.new()
-	money_label.add_theme_font_size_override("font_size", 9)
-	money_label.add_theme_color_override("font_color", Color("#5ef2b3"))
+	money_label.add_theme_font_size_override("font_size", 8)
+	money_label.add_theme_color_override("font_color", COL_MINT)
+	money_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	money_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	wbox.add_child(money_label)
 
-	goal_bar = ProgressBar.new()
-	goal_bar.max_value = 100.0
-	goal_bar.show_percentage = false
-	goal_bar.custom_minimum_size = Vector2(190, 4)
-	var bar_bg := StyleBoxFlat.new()
-	bar_bg.bg_color = Color("#18132e")
-	var bar_fill := StyleBoxFlat.new()
-	bar_fill.bg_color = Color("#45f0ff")
-	goal_bar.add_theme_stylebox_override("background", bar_bg)
-	goal_bar.add_theme_stylebox_override("fill", bar_fill)
+	goal_bar = _make_thin_bar(150.0, 3.0, COL_CYAN)
 	wbox.add_child(goal_bar)
 
-	# Minimal, non-distracting vertical phone link list (left margin, whisper-clean!)
-	link_col = VBoxContainer.new()
-	link_col.position = Vector2(10, 42)
-	link_col.add_theme_constant_override("separation", 1)
-	hud_chrome.add_child(link_col)
-
-	for entry: Dictionary in PHONE_LINKS:
-		var lb := Button.new()
-		lb.text = "› " + String(entry["label"])
-		lb.alignment = HORIZONTAL_ALIGNMENT_LEFT
-		lb.add_theme_font_size_override("font_size", 7)
-		var norm := StyleBoxFlat.new()
-		norm.bg_color = Color(0.05, 0.04, 0.13, 0.68)
-		norm.content_margin_left = 4
-		norm.content_margin_right = 6
-		norm.content_margin_top = 1
-		norm.content_margin_bottom = 1
-		var hov := StyleBoxFlat.new()
-		hov.bg_color = Color(0.18, 0.11, 0.34, 0.80)
-		hov.border_color = Color("#45f0ff")
-		hov.border_width_left = 2
-		hov.content_margin_left = 4
-		hov.content_margin_right = 6
-		hov.content_margin_top = 1
-		hov.content_margin_bottom = 1
-		lb.add_theme_stylebox_override("normal", norm)
-		lb.add_theme_stylebox_override("hover", hov)
-		lb.add_theme_stylebox_override("pressed", hov)
-		lb.add_theme_stylebox_override("focus", norm)
-		lb.add_theme_color_override("font_color", Color(0.84, 0.80, 0.96, 0.78))
-		lb.add_theme_color_override("font_hover_color", Color("#45f0ff"))
-		var target_tab: int = int(entry["tab"])
-		lb.pressed.connect(func() -> void: EventBus.hub_toggled.emit(target_tab))
-		link_col.add_child(lb)
-
-	# Top-right: Zone clock, survival & networking card
-	var stats_panel := _make_card(Color(0.06, 0.05, 0.14, 0.88), Color("#ff529d"))
-	stats_panel.position = Vector2(418, 8)
-	stats_panel.custom_minimum_size = Vector2(212, 30)
+	# 2. Top-Right: Compact Visual Vitals Card (190x34, mini pixel bars!)
+	var stats_panel := _make_card(COL_CARD_BG, COL_PINK, 6, 3, 1, 3)
+	stats_panel.position = Vector2(444, 6)
+	stats_panel.custom_minimum_size = Vector2(190, 34)
+	stats_panel.size = Vector2(190, 34)
+	stats_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	hud_chrome.add_child(stats_panel)
 
-	stats_label = Label.new()
-	stats_label.add_theme_font_size_override("font_size", 9)
-	stats_label.add_theme_color_override("font_color", Color("#fff4fc"))
-	stats_panel.add_child(stats_label)
+	var sbox := VBoxContainer.new()
+	sbox.add_theme_constant_override("separation", 2)
+	sbox.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	stats_panel.add_child(sbox)
 
-	# Compact buff pill right below stats_panel (right-aligned to x=630, clear of toast_panel)
+	vitals_header_label = Label.new()
+	vitals_header_label.add_theme_font_size_override("font_size", 7)
+	vitals_header_label.add_theme_color_override("font_color", COL_TEXT)
+	vitals_header_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	vitals_header_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	vitals_header_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	sbox.add_child(vitals_header_label)
+
+	var bars_row := HBoxContainer.new()
+	bars_row.add_theme_constant_override("separation", 8)
+	bars_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	bars_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	sbox.add_child(bars_row)
+
+	var hp_pack: Dictionary = _make_vital_chip("HP", COL_PINK)
+	bars_row.add_child(hp_pack["root"] as Control)
+	hp_bar = hp_pack["bar"] as ProgressBar
+	hp_val_label = hp_pack["val"] as Label
+
+	var food_pack: Dictionary = _make_vital_chip("FD", COL_GOLD)
+	bars_row.add_child(food_pack["root"] as Control)
+	food_bar = food_pack["bar"] as ProgressBar
+	food_val_label = food_pack["val"] as Label
+
+	var en_pack: Dictionary = _make_vital_chip("EN", COL_CYAN)
+	bars_row.add_child(en_pack["root"] as Control)
+	en_bar = en_pack["bar"] as ProgressBar
+	en_val_label = en_pack["val"] as Label
+
+	# Slim Lofi buff pill directly below vitals card
 	buff_pill = PanelContainer.new()
 	var bps := StyleBoxFlat.new()
 	bps.bg_color = Color(0.08, 0.06, 0.19, 0.90)
-	bps.border_color = Color("#ffd166")
+	bps.border_color = COL_GOLD
 	bps.set_border_width_all(1)
 	bps.set_corner_radius_all(3)
 	bps.content_margin_left = 6
@@ -196,32 +198,94 @@ func _build_hud() -> void:
 	bps.content_margin_top = 1
 	bps.content_margin_bottom = 1
 	buff_pill.add_theme_stylebox_override("panel", bps)
-	buff_pill.position = Vector2(476, 42)
-	buff_pill.custom_minimum_size = Vector2(154, 15)
-	buff_pill.size = Vector2(154, 15)
+	buff_pill.position = Vector2(544, 43)
+	buff_pill.custom_minimum_size = Vector2(90, 14)
+	buff_pill.size = Vector2(90, 14)
 	buff_pill.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	buff_pill.visible = false
 	hud_chrome.add_child(buff_pill)
 
 	buff_pill_label = Label.new()
 	buff_pill_label.add_theme_font_size_override("font_size", 7)
-	buff_pill_label.add_theme_color_override("font_color", Color("#ffd166"))
+	buff_pill_label.add_theme_color_override("font_color", COL_GOLD)
 	buff_pill_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	buff_pill_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	buff_pill.add_child(buff_pill_label)
 
-	# Subtle bottom-left quest / gig note (clipped cleanly left of hotbar)
+	# 3. Bottom-Left: Sleek Phone Dock Button + Optional Active Gig Pill (PC desk 100% clear!)
+	phone_dock = Control.new()
+	phone_dock.position = Vector2(8, 308)
+	phone_dock.size = Vector2(174, 46)
+	phone_dock.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	hud_chrome.add_child(phone_dock)
+
+	quest_pill = _make_card(Color(0.07, 0.05, 0.16, 0.86), Color("#a87842"), 5, 1, 1, 3)
+	quest_pill.position = Vector2(0, 2)
+	quest_pill.custom_minimum_size = Vector2(168, 16)
+	quest_pill.size = Vector2(168, 16)
+	quest_pill.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	quest_pill.visible = false
+	phone_dock.add_child(quest_pill)
+
 	quest_label = Label.new()
-	quest_label.position = Vector2(10, 336)
-	quest_label.size = Vector2(174, 16)
+	quest_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	quest_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	quest_label.add_theme_font_size_override("font_size", 7)
-	quest_label.add_theme_color_override("font_color", Color(1.0, 0.82, 0.42, 0.85))
-	quest_label.add_theme_color_override("font_shadow_color", Color(0.02, 0.02, 0.06, 0.9))
-	quest_label.add_theme_constant_override("shadow_offset_y", 1)
-	hud_chrome.add_child(quest_label)
+	quest_label.add_theme_color_override("font_color", Color(1.0, 0.84, 0.44, 0.95))
+	quest_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	quest_pill.add_child(quest_label)
 
-	# Held-item action pill centered directly above the hotbar
+	var phone_btn := Button.new()
+	phone_btn.name = "PhoneDockButton"
+	phone_btn.position = Vector2(0, 22)
+	phone_btn.custom_minimum_size = Vector2(84, 22)
+	phone_btn.size = Vector2(84, 22)
+	phone_btn.focus_mode = Control.FOCUS_NONE
+	phone_btn.tooltip_text = "Open Cyberpunk Phone Hub ([TAB], [I] Bag, [O] Look, [H] Skills, [N] NPCs, [Q] Gigs, [M] Map)"
+	var pnorm := StyleBoxFlat.new()
+	pnorm.bg_color = Color(0.08, 0.06, 0.20, 0.92)
+	pnorm.border_color = COL_CYAN
+	pnorm.set_border_width_all(1)
+	pnorm.set_corner_radius_all(4)
+	pnorm.content_margin_left = 5
+	pnorm.content_margin_right = 6
+	pnorm.content_margin_top = 2
+	pnorm.content_margin_bottom = 2
+	var phov := pnorm.duplicate() as StyleBoxFlat
+	phov.bg_color = Color(0.18, 0.12, 0.36, 0.96)
+	phov.border_color = COL_PINK
+	phone_btn.add_theme_stylebox_override("normal", pnorm)
+	phone_btn.add_theme_stylebox_override("hover", phov)
+	phone_btn.add_theme_stylebox_override("pressed", phov)
+	phone_btn.add_theme_stylebox_override("focus", pnorm)
+	phone_btn.pressed.connect(func() -> void: EventBus.hub_toggled.emit(0))
+	phone_dock.add_child(phone_btn)
+
+	var prow := HBoxContainer.new()
+	prow.set_anchors_preset(Control.PRESET_FULL_RECT)
+	prow.alignment = BoxContainer.ALIGNMENT_CENTER
+	prow.add_theme_constant_override("separation", 4)
+	prow.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	phone_btn.add_child(prow)
+
+	if ResourceLoader.exists(PHONE_ICON_PATH):
+		var pic := TextureRect.new()
+		pic.texture = load(PHONE_ICON_PATH) as Texture2D
+		pic.custom_minimum_size = Vector2(12, 12)
+		pic.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		pic.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		prow.add_child(pic)
+
+	var plbl := Label.new()
+	plbl.text = "Phone [TAB]"
+	plbl.add_theme_font_size_override("font_size", 7)
+	plbl.add_theme_color_override("font_color", COL_TEXT)
+	plbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	prow.add_child(plbl)
+
+	# 4. Held-Item Action Pill centered directly above the hotbar
 	var pill_center := CenterContainer.new()
 	pill_center.position = Vector2(0, 293)
 	pill_center.size = Vector2(640, 18)
@@ -231,7 +295,7 @@ func _build_hud() -> void:
 	held_pill = PanelContainer.new()
 	var ps := StyleBoxFlat.new()
 	ps.bg_color = Color(0.08, 0.06, 0.19, 0.90)
-	ps.border_color = Color("#45f0ff")
+	ps.border_color = COL_CYAN
 	ps.set_border_width_all(1)
 	ps.set_corner_radius_all(3)
 	ps.content_margin_left = 8
@@ -245,17 +309,18 @@ func _build_hud() -> void:
 
 	held_pill_label = Label.new()
 	held_pill_label.add_theme_font_size_override("font_size", 7)
-	held_pill_label.add_theme_color_override("font_color", Color("#fff4fc"))
+	held_pill_label.add_theme_color_override("font_color", COL_TEXT)
 	held_pill_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	held_pill_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	held_pill.add_child(held_pill_label)
 
-	# Bottom-center Stardew-style Live Inventory Hotbar (centered horizontally at x=320!)
+	# 5. Bottom-Center Stardew-style Live Inventory Hotbar
 	var hotbar_panel := PanelContainer.new()
 	var hs := StyleBoxFlat.new()
 	hs.bg_color = Color(0.08, 0.06, 0.19, 0.92)
-	hs.border_color = Color("#ff529d")
+	hs.border_color = COL_PINK
 	hs.set_border_width_all(1)
+	hs.set_corner_radius_all(4)
 	hs.content_margin_left = 4
 	hs.content_margin_right = 4
 	hs.content_margin_top = 4
@@ -270,39 +335,43 @@ func _build_hud() -> void:
 	hotbar_row.alignment = BoxContainer.ALIGNMENT_CENTER
 	hotbar_panel.add_child(hotbar_row)
 
-	# Subtle bottom-right controls micro-hint (wrapped cleanly right of hotbar x=450..640)
+	# 6. Bottom-Right Controls Micro-Hint
 	var micro_hint := Label.new()
-	micro_hint.position = Vector2(456, 326)
-	micro_hint.size = Vector2(174, 24)
+	micro_hint.position = Vector2(458, 330)
+	micro_hint.size = Vector2(174, 22)
 	micro_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	micro_hint.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
 	micro_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	micro_hint.text = "[WASD] Move [E] Interact [1-8/F] Item [C] Cam [B] Move"
+	micro_hint.text = "[WASD] [E] [1-8/F] [C] [B]"
 	micro_hint.add_theme_font_size_override("font_size", 6)
-	micro_hint.add_theme_color_override("font_color", Color(0.76, 0.72, 0.90, 0.75))
-	micro_hint.add_theme_color_override("font_shadow_color", Color(0.02, 0.02, 0.06, 0.85))
+	micro_hint.add_theme_color_override("font_color", Color(0.78, 0.74, 0.92, 0.80))
+	micro_hint.add_theme_color_override("font_shadow_color", Color(0.02, 0.02, 0.06, 0.90))
 	micro_hint.add_theme_constant_override("shadow_offset_y", 1)
 	hud_chrome.add_child(micro_hint)
 
-	# High-layer Toast Banner (layer 30 so feedback shows cleanly over Phone & PC OS)
+	# 7. High-Layer Non-Overlapping Toast Banner (layer 30)
 	toast_layer = CanvasLayer.new()
 	toast_layer.layer = 30
 	add_child(toast_layer)
 
-	toast_panel = _make_card(Color(0.08, 0.05, 0.18, 0.95), Color("#ff529d"))
-	toast_panel.position = Vector2(170, 42)
-	toast_panel.custom_minimum_size = Vector2(300, 22)
+	toast_panel = _make_card(Color(0.08, 0.05, 0.18, 0.95), COL_PINK, 6, 3, 1, 3)
+	toast_panel.position = Vector2(186, 6)
+	toast_panel.custom_minimum_size = Vector2(260, 20)
+	toast_panel.size = Vector2(260, 20)
+	toast_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	toast_panel.visible = false
 	toast_layer.add_child(toast_panel)
 
 	toast_label = Label.new()
-	toast_label.custom_minimum_size = Vector2(284, 14)
+	toast_label.custom_minimum_size = Vector2(246, 12)
 	toast_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	toast_label.add_theme_font_size_override("font_size", 9)
+	toast_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	toast_label.add_theme_font_size_override("font_size", 8)
+	toast_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	toast_panel.add_child(toast_label)
 
-	# Bottom dialogue box (VA-11 Hall-A / Stardew style with 96x96 portrait)
-	dialogue_panel = _make_card(Color(0.06, 0.05, 0.14, 0.96), Color("#45f0ff"))
+	# 8. Bottom dialogue box (VA-11 Hall-A / Stardew style with 96x96 portrait)
+	dialogue_panel = _make_card(Color(0.06, 0.05, 0.14, 0.96), COL_CYAN, 8, 4, 1, 2)
 	dialogue_panel.position = Vector2(56, 224)
 	dialogue_panel.custom_minimum_size = Vector2(528, 110)
 	dialogue_panel.size = Vector2(528, 110)
@@ -325,22 +394,81 @@ func _build_hud() -> void:
 
 	dialogue_speaker = Label.new()
 	dialogue_speaker.add_theme_font_size_override("font_size", 11)
-	dialogue_speaker.add_theme_color_override("font_color", Color("#ff529d"))
+	dialogue_speaker.add_theme_color_override("font_color", COL_PINK)
 	dcol.add_child(dialogue_speaker)
 
 	dialogue_text = Label.new()
 	dialogue_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	dialogue_text.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	dialogue_text.add_theme_font_size_override("font_size", 10)
-	dialogue_text.add_theme_color_override("font_color", Color("#fff4fc"))
+	dialogue_text.add_theme_color_override("font_color", COL_TEXT)
 	dcol.add_child(dialogue_text)
 
 	var cont_lbl := Label.new()
 	cont_lbl.text = "[E / SPACE] Continue   [ESC] Close"
 	cont_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	cont_lbl.add_theme_font_size_override("font_size", 8)
-	cont_lbl.add_theme_color_override("font_color", Color("#45f0ff"))
+	cont_lbl.add_theme_color_override("font_color", COL_CYAN)
 	dcol.add_child(cont_lbl)
+
+
+func _make_thin_bar(width_px: float, height_px: float, fill_col: Color) -> ProgressBar:
+	var bar := ProgressBar.new()
+	bar.min_value = 0.0
+	bar.max_value = 100.0
+	bar.show_percentage = false
+	bar.custom_minimum_size = Vector2(width_px, height_px)
+	bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	# Prevent Godot 4 default font metrics from blowing thin pixel bars up to ~27px.
+	bar.add_theme_font_size_override("font_size", 1)
+
+	var bar_bg := StyleBoxFlat.new()
+	bar_bg.bg_color = COL_BAR_BG
+	bar_bg.set_corner_radius_all(1)
+	bar_bg.content_margin_left = 0.0
+	bar_bg.content_margin_right = 0.0
+	bar_bg.content_margin_top = 0.0
+	bar_bg.content_margin_bottom = 0.0
+
+	var bar_fill := StyleBoxFlat.new()
+	bar_fill.bg_color = fill_col
+	bar_fill.set_corner_radius_all(1)
+	bar_fill.content_margin_left = 0.0
+	bar_fill.content_margin_right = 0.0
+	bar_fill.content_margin_top = 0.0
+	bar_fill.content_margin_bottom = 0.0
+
+	bar.add_theme_stylebox_override("background", bar_bg)
+	bar.add_theme_stylebox_override("fill", bar_fill)
+	return bar
+
+
+func _make_vital_chip(tag: String, col: Color) -> Dictionary:
+	var chip := HBoxContainer.new()
+	chip.add_theme_constant_override("separation", 2)
+	chip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+	var tag_lbl := Label.new()
+	tag_lbl.text = tag
+	tag_lbl.add_theme_font_size_override("font_size", 6)
+	tag_lbl.add_theme_color_override("font_color", col)
+	tag_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	chip.add_child(tag_lbl)
+
+	var bar: ProgressBar = _make_thin_bar(27.0, 5.0, col)
+	chip.add_child(bar)
+
+	var val_lbl := Label.new()
+	val_lbl.text = "100"
+	val_lbl.custom_minimum_size = Vector2(14, 0)
+	val_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	val_lbl.add_theme_font_size_override("font_size", 6)
+	val_lbl.add_theme_color_override("font_color", COL_MUTED)
+	val_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	chip.add_child(val_lbl)
+
+	return {"root": chip, "bar": bar, "val": val_lbl}
 
 
 func _on_hotbar_slot_changed(_slot_index: int) -> void:
@@ -360,7 +488,7 @@ func _refresh_hotbar() -> void:
 		var is_sel: bool = (i == active_slot)
 		var st := StyleBoxFlat.new()
 		st.bg_color = Color("#34245e") if is_sel else Color("#1c1438")
-		st.border_color = Color("#45f0ff") if is_sel else Color("#5e438f")
+		st.border_color = COL_CYAN if is_sel else Color("#5e438f")
 		st.set_border_width_all(2 if is_sel else 1)
 		slot.add_theme_stylebox_override("normal", st)
 		slot.add_theme_stylebox_override("hover", st)
@@ -389,7 +517,7 @@ func _refresh_hotbar() -> void:
 				ql.size = Vector2(13, 11)
 				ql.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 				ql.add_theme_font_size_override("font_size", 7)
-				ql.add_theme_color_override("font_color", Color("#ffd166"))
+				ql.add_theme_color_override("font_color", COL_GOLD)
 				ql.add_theme_color_override("font_shadow_color", Color.BLACK)
 				ql.add_theme_constant_override("shadow_offset_x", 1)
 				ql.add_theme_constant_override("shadow_offset_y", 1)
@@ -405,7 +533,7 @@ func _refresh_hotbar() -> void:
 		badge.position = Vector2(2, 1)
 		badge.size = Vector2(10, 9)
 		badge.add_theme_font_size_override("font_size", 6)
-		badge.add_theme_color_override("font_color", Color("#45f0ff") if is_sel else Color("#9b8dbf"))
+		badge.add_theme_color_override("font_color", COL_CYAN if is_sel else Color("#9b8dbf"))
 		badge.add_theme_color_override("font_shadow_color", Color.BLACK)
 		badge.add_theme_constant_override("shadow_offset_x", 1)
 		badge.add_theme_constant_override("shadow_offset_y", 1)
@@ -439,16 +567,17 @@ func _refresh_held_pill() -> void:
 	held_pill.visible = true
 
 
-func _make_card(bg: Color, border: Color) -> PanelContainer:
+func _make_card(bg: Color, border: Color, pad_x: int = 8, pad_y: int = 4, bw: int = 1, radius: int = 0) -> PanelContainer:
 	var panel := PanelContainer.new()
 	var style := StyleBoxFlat.new()
 	style.bg_color = bg
 	style.border_color = border
-	style.set_border_width_all(1)
-	style.content_margin_left = 8
-	style.content_margin_right = 8
-	style.content_margin_top = 4
-	style.content_margin_bottom = 4
+	style.set_border_width_all(bw)
+	style.set_corner_radius_all(radius)
+	style.content_margin_left = pad_x
+	style.content_margin_right = pad_x
+	style.content_margin_top = pad_y
+	style.content_margin_bottom = pad_y
 	panel.add_theme_stylebox_override("panel", style)
 	return panel
 
@@ -485,8 +614,16 @@ func _refresh_all() -> void:
 
 
 func _on_money_changed(new_total: int, _delta: int) -> void:
-	money_label.text = "$%s / $1,000,000  (Rep %d)" % [_format_commas(new_total), GameState.reputation]
-	goal_bar.value = maxf(GameState.get_goal_progress() * 100.0, 1.5 if new_total > 0 else 0.0)
+	if money_label != null:
+		money_label.text = "$%s • D%d %02d:%02d • Rep %d" % [
+			_format_commas(new_total),
+			GameState.day,
+			GameState.hour,
+			GameState.minute,
+			GameState.reputation,
+		]
+	if goal_bar != null:
+		goal_bar.value = maxf(GameState.get_goal_progress() * 100.0, 1.5 if new_total > 0 else 0.0)
 
 
 func _on_reputation_changed(_new_total: int, _delta: int) -> void:
@@ -506,6 +643,7 @@ func _on_networking_changed(_total: int, _tier: int) -> void:
 
 
 func _on_day_time_changed(_d: int, _h: int, _m: int) -> void:
+	_on_money_changed(GameState.money, 0)
 	_update_stats_label()
 
 
@@ -540,29 +678,34 @@ func _update_stats_label() -> void:
 			zone_name = "Karakoy"
 		else:
 			zone_name = _get_active_apartment_short_name()
-	stats_label.text = "%s  Day %d  %02d:%02d  Net T%d\nHP %d  Food %d  EN %d  Bag %d/%d" % [
-		zone_name,
-		GameState.day,
-		GameState.hour,
-		GameState.minute,
-		GameState.get_networking_tier(),
-		GameState.health,
-		GameState.hunger,
-		GameState.energy,
-		GameState.inventory.size(),
-		GameState.bag_slots,
-	]
+
+	if vitals_header_label != null:
+		vitals_header_label.text = "%s • Net T%d • %d/%d" % [
+			zone_name,
+			GameState.get_networking_tier(),
+			GameState.inventory.size(),
+			GameState.bag_slots,
+		]
+
+	if hp_bar != null and hp_val_label != null:
+		hp_bar.max_value = float(maxi(1, GameState.max_health))
+		hp_bar.value = float(GameState.health)
+		hp_val_label.text = str(GameState.health)
+	if food_bar != null and food_val_label != null:
+		food_bar.max_value = float(maxi(1, GameState.max_hunger))
+		food_bar.value = float(GameState.hunger)
+		food_val_label.text = str(GameState.hunger)
+	if en_bar != null and en_val_label != null:
+		en_bar.max_value = float(maxi(1, GameState.max_energy))
+		en_bar.value = float(GameState.energy)
+		en_val_label.text = str(GameState.energy)
+
 	if buff_pill != null and buff_pill_label != null:
-		var tags: PackedStringArray = PackedStringArray()
-		if GameState.cay_buff_mins > 0:
-			tags.append("☕ Çay %dm" % GameState.cay_buff_mins)
 		if GameState.lofi_buff_mins > 0:
-			tags.append("♪ Lofi %dm" % GameState.lofi_buff_mins)
-		if tags.is_empty():
-			buff_pill.visible = false
-		else:
-			buff_pill_label.text = "  •  ".join(tags)
+			buff_pill_label.text = "♪ Lofi %dm" % GameState.lofi_buff_mins
 			buff_pill.visible = true
+		else:
+			buff_pill.visible = false
 
 
 func _on_quests_updated(_a: Variant = null, _b: Variant = null) -> void:
@@ -571,15 +714,20 @@ func _on_quests_updated(_a: Variant = null, _b: Variant = null) -> void:
 
 
 func _refresh_quest_label() -> void:
+	if quest_label == null or quest_pill == null:
+		return
 	if not GameState.active_photo_gigs.is_empty():
 		var first_gig: Dictionary = GameState.active_photo_gigs[0]
-		quest_label.text = "★ %s (Due D%d)" % [String(first_gig.get("title", "")), int(first_gig.get("deadline_day", GameState.day))]
+		quest_label.text = "★ %s (D%d)" % [String(first_gig.get("title", "")), int(first_gig.get("deadline_day", GameState.day))]
+		quest_pill.visible = true
 	elif not GameState.active_quests.is_empty():
 		var first_key: String = String(GameState.active_quests.keys()[0])
 		var q: Dictionary = GameState.active_quests[first_key]
 		quest_label.text = "★ %s ($%d)" % [String(q.get("title", "")), int(q.get("reward_money", 0))]
+		quest_pill.visible = true
 	else:
-		quest_label.text = "PC Desk [E] • [1-8] Hold • [F] Use"
+		quest_label.text = ""
+		quest_pill.visible = false
 
 
 func _show_toast(message: String, accent_color: Color) -> void:

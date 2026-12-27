@@ -436,8 +436,6 @@ func _refresh_widgets() -> void:
 				g_title = g_title.substr(0, 15) + "…"
 			line3 = "GIG: %s (D%d)" % [g_title, int(first_gig.get("deadline_day", GameState.day))]
 		var buff_parts: PackedStringArray = PackedStringArray()
-		if GameState.cay_buff_mins > 0:
-			buff_parts.append("☕ Çay %dm" % GameState.cay_buff_mins)
 		if GameState.lofi_buff_mins > 0:
 			buff_parts.append("♪ Lofi %dm" % GameState.lofi_buff_mins)
 		var buff_line: String = ("\n" + " • ".join(buff_parts)) if not buff_parts.is_empty() else ""
@@ -853,8 +851,6 @@ func _open_terminal() -> void:
 		GameState.energy, GameState.max_energy
 	], 7, COL_MINT)
 	console_v.add_child(txt)
-	if GameState.cay_buff_mins > 0:
-		console_v.add_child(_lbl("☕ Hot Çay Buff active (+focus!)  [%dm left]" % GameState.cay_buff_mins, 7, COL_GOLD))
 
 	var scroll := ScrollContainer.new()
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -988,11 +984,6 @@ func _start_term_sprint(activity: ActivityRes) -> void:
 		coding_cursor_speed = maxf(0.80, 1.05 - float(lv - 1) * 0.05)
 		coding_jitter = 0.0
 
-	var cay_active: bool = GameState.cay_buff_mins > 0
-	if cay_active:
-		coding_cyan_w += 0.06
-		coding_gold_w += 0.025
-
 	_open_app("TERMINAL // %s (LV.%d)" % [activity.display_name.to_upper(), lv], "TERMINAL")
 
 	var console := PanelContainer.new()
@@ -1005,8 +996,6 @@ func _start_term_sprint(activity: ActivityRes) -> void:
 	console.add_child(cv)
 
 	cv.add_child(_lbl("> " + String(coding_gig["ticket"]), 8, COL_CYAN))
-	if cay_active:
-		cv.add_child(_lbl("☕ Hot Çay Buff active (+focus!)", 7, COL_GOLD))
 
 	term_code_lbl = RichTextLabel.new()
 	term_code_lbl.bbcode_enabled = true
