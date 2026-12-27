@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="ActivityResource" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://src/resources/activity_resource.gd" id="1_act"]
+
+[resource]
+script = ExtResource("1_act")
+id = &"neon_architecture_retainer"
+display_name = "Neon Cloud Retainer"
+category = 1
+description = "High-stakes Tokyo x Istanbul distributed systems deployment."
+energy_cost = 30
+duration_minutes = 90
+base_payout = 3200
+reputation_reward = 30

@@ -265,6 +265,174 @@ var _daily_subject_snaps: Dictionary = {}
 var daily_gifts_given: Dictionary = {}
 var mochi_petted_today: bool = false
 
+const APARTMENT_CATALOG: Array[Dictionary] = [
+	{
+		"id": "starter_lofi",
+		"name": "Kadıköy Starter Loft",
+		"price": 0,
+		"main_rect": [0, 3, 16, 9],
+		"kitchen_rect": [16, 3, 6, 4],
+		"map_cols": 22,
+		"map_rows": 12,
+		"shared_wall_x": 15,
+		"doorway_rows": [4, 5],
+		"door_col": 7,
+		"window_cols": [2, 11],
+		"spawn_cell": [7, 6],
+		"mochi_cell": [8, 7],
+		"wall_color": "#26223e",
+		"floor_color": "#4a3339",
+		"kitchen_floor_color": "#4f3840",
+		"window_label": "Window: Istanbul skyline, moon, rain",
+		"desc": "Cozy lofi high-rise starter studio with rain-streaked view.",
+		"max_energy_bonus": 0,
+	},
+	{
+		"id": "cihangir_loft",
+		"name": "Cihangir Artist Loft",
+		"price": 4500,
+		"main_rect": [0, 3, 18, 10],
+		"kitchen_rect": [18, 3, 6, 6],
+		"map_cols": 24,
+		"map_rows": 13,
+		"shared_wall_x": 17,
+		"doorway_rows": [4, 5, 6],
+		"door_col": 8,
+		"window_cols": [2, 14],
+		"spawn_cell": [8, 7],
+		"mochi_cell": [10, 7],
+		"wall_color": "#2a2042",
+		"floor_color": "#523a46",
+		"kitchen_floor_color": "#443a52",
+		"window_label": "Balcony View: Galata & Neon Cihangir Rooftops",
+		"desc": "Wider sunlit studio, bigger kitchen, +10 Max Energy!",
+		"max_energy_bonus": 10,
+	},
+	{
+		"id": "bosphorus_penthouse",
+		"name": "Bosphorus Cyber Penthouse",
+		"price": 18000,
+		"main_rect": [0, 3, 20, 11],
+		"kitchen_rect": [20, 3, 8, 7],
+		"map_cols": 28,
+		"map_rows": 14,
+		"shared_wall_x": 19,
+		"doorway_rows": [4, 5, 6],
+		"door_col": 9,
+		"window_cols": [2, 16],
+		"spawn_cell": [9, 7],
+		"mochi_cell": [11, 7],
+		"wall_color": "#1c1838",
+		"floor_color": "#3b2c4a",
+		"kitchen_floor_color": "#2d354f",
+		"window_label": "Panoramic View: Bosphorus Bridge & Tokyo-Neon Horizon",
+		"desc": "Massive panoramic penthouse, +25 Max Energy & +15% client rep!",
+		"max_energy_bonus": 25,
+	},
+]
+
+const FURNITURE_SHOP_CATALOG: Array[Dictionary] = [
+	{
+		"id": "neon_cat_tree",
+		"name": "Neon Cat Tree",
+		"price": 220,
+		"fp": [1, 2],
+		"layer": 0,
+		"blocks": true,
+		"fill": "#6e4d82",
+		"border": "#2a1838",
+		"accent": "#ff7ab8",
+		"overhang": 22,
+		"desc": "Mochi's favorite tower! Cozy photo subject.",
+	},
+	{
+		"id": "cyber_sofa",
+		"name": "Cyber Velvet Sofa",
+		"price": 480,
+		"fp": [3, 1],
+		"layer": 0,
+		"blocks": true,
+		"fill": "#5c2b5e",
+		"border": "#261029",
+		"accent": "#45f0ff",
+		"overhang": 12,
+		"desc": "Plush midnight-purple lounge couch.",
+	},
+	{
+		"id": "sakura_rug",
+		"name": "Sakura Neon Rug",
+		"price": 320,
+		"fp": [4, 3],
+		"layer": 1,
+		"blocks": false,
+		"fill": "#4a2752",
+		"border": "#ff7ab8",
+		"accent": "#ffa6cf",
+		"overhang": 0,
+		"desc": "Soft pink-indigo woven centerpiece rug.",
+	},
+	{
+		"id": "espresso_bar",
+		"name": "Espresso & Çay Bar",
+		"price": 650,
+		"fp": [2, 1],
+		"layer": 0,
+		"blocks": true,
+		"fill": "#4d3632",
+		"border": "#1f1412",
+		"accent": "#ffd166",
+		"overhang": 14,
+		"interaction_kind": "cay",
+		"prompt": "[E] Brew Specialty Çay",
+		"desc": "Upgrade your tea ritual anywhere in your room!",
+	},
+	{
+		"id": "studio_ring_light",
+		"name": "Studio Ring Light",
+		"price": 890,
+		"fp": [1, 1],
+		"layer": 0,
+		"blocks": true,
+		"fill": "#2e3454",
+		"border": "#14182b",
+		"accent": "#45f0ff",
+		"overhang": 20,
+		"desc": "Editorial photo prop! Great for lookbook shoots.",
+	},
+	{
+		"id": "arcade_cabinet",
+		"name": "Midnight Arcade Cab",
+		"price": 1650,
+		"fp": [1, 2],
+		"layer": 0,
+		"blocks": true,
+		"fill": "#2b2054",
+		"border": "#120d26",
+		"accent": "#ff4796",
+		"overhang": 22,
+		"interaction_kind": "music",
+		"prompt": "[E] Play Synth Jam",
+		"desc": "Retro neon cabinet — doubles as a synth jam station!",
+	},
+]
+
+const COOK_RECIPES: Dictionary = {
+	"menemen": {"name": "Menemen", "cost": 10, "mins": 15, "hunger": 42, "health": 12, "energy": 10},
+	"midnight_noodles": {"name": "Midnight Noodles", "cost": 14, "mins": 15, "hunger": 55, "health": 15, "energy": 18},
+	"borek_plate": {"name": "Börek Plate", "cost": 18, "mins": 20, "hunger": 70, "health": 22, "energy": 25},
+}
+
+var current_apartment_id: String = "starter_lofi"
+var owned_apartments: Array[String] = ["starter_lofi"]
+var owned_furniture_ids: Array[String] = []
+var stored_furniture_ids: Array[String] = []
+var cay_skill_xp: int = 0
+var music_skill_xp: int = 0
+var cay_buff_mins: int = 0
+var lofi_buff_mins: int = 0
+var plant_watered_today: bool = false
+var books_studied_today: bool = false
+
 const BAG_TIERS: Array[Dictionary] = [
 	{"slots": 8, "cost": 0, "name": "Starter Tote"},
 	{"slots": 16, "cost": 350, "name": "Messenger Bag"},
@@ -337,7 +505,8 @@ func tick_simulation(delta_seconds: float) -> void:
 		_clock_accum -= float(whole_mins)
 		advance_minutes(whole_mins)
 
-	_hunger_accum += delta_seconds * HUNGER_DRAIN_PER_REAL_SECOND
+	var hunger_mult: float = 0.75 if lofi_buff_mins > 0 else 1.0
+	_hunger_accum += delta_seconds * HUNGER_DRAIN_PER_REAL_SECOND * hunger_mult
 	if _hunger_accum >= 1.0:
 		var drain: int = int(_hunger_accum)
 		_hunger_accum -= float(drain)
@@ -515,6 +684,8 @@ func _on_new_day_started() -> void:
 	pitched_rejected_today.clear()
 	daily_gifts_given.clear()
 	mochi_petted_today = false
+	plant_watered_today = false
+	books_studied_today = false
 	_check_expired_photo_gigs()
 
 
@@ -602,8 +773,13 @@ func buy_or_equip_camera(camera_id: String) -> bool:
 
 
 func advance_minutes(delta_minutes: int) -> void:
-	if coding_cooldown_remaining_mins > 0 and delta_minutes > 0:
-		coding_cooldown_remaining_mins = maxi(0, coding_cooldown_remaining_mins - delta_minutes)
+	if delta_minutes > 0:
+		if coding_cooldown_remaining_mins > 0:
+			coding_cooldown_remaining_mins = maxi(0, coding_cooldown_remaining_mins - delta_minutes)
+		if cay_buff_mins > 0:
+			cay_buff_mins = maxi(0, cay_buff_mins - delta_minutes)
+		if lofi_buff_mins > 0:
+			lofi_buff_mins = maxi(0, lofi_buff_mins - delta_minutes)
 	var total: int = hour * 60 + minute + delta_minutes
 	var rolled_days: int = 0
 	while total >= 24 * 60:
@@ -781,6 +957,232 @@ func get_photo_skill_level() -> int:
 
 func get_editing_skill_level() -> int:
 	return int(get_skill_progress(editing_skill_xp)["level"])
+
+
+func get_cay_skill_level() -> int:
+	return int(get_skill_progress(cay_skill_xp)["level"])
+
+
+func get_music_skill_level() -> int:
+	return int(get_skill_progress(music_skill_xp)["level"])
+
+
+func get_apartment_def(apt_id: String) -> Dictionary:
+	for apt: Dictionary in APARTMENT_CATALOG:
+		if String(apt["id"]) == apt_id:
+			return apt
+	return {}
+
+
+func get_active_apartment_def() -> Dictionary:
+	var def: Dictionary = get_apartment_def(current_apartment_id)
+	if def.is_empty():
+		return APARTMENT_CATALOG[0]
+	return def
+
+
+func buy_or_switch_apartment(apt_id: String) -> bool:
+	var def: Dictionary = get_apartment_def(apt_id)
+	if def.is_empty():
+		return false
+	var apt_name: String = String(def.get("name", apt_id))
+	var price: int = int(def.get("price", 0))
+	var newly_bought: bool = false
+	if not owned_apartments.has(apt_id):
+		if money < price:
+			EventBus.toast_requested.emit("Need $%d for %s!" % [price, apt_name], Color(1.0, 0.45, 0.65))
+			return false
+		if price > 0:
+			add_money(-price)
+		owned_apartments.append(apt_id)
+		newly_bought = true
+	current_apartment_id = apt_id
+	max_energy = 100 + int(def.get("max_energy_bonus", 0))
+	energy = clampi(energy, 0, max_energy)
+	EventBus.energy_changed.emit(energy, max_energy)
+	EventBus.apartment_changed.emit(apt_id)
+	if newly_bought:
+		EventBus.toast_requested.emit("Bought & moved into %s!" % apt_name, Color(0.37, 0.95, 0.70))
+	else:
+		EventBus.toast_requested.emit("Moved into %s!" % apt_name, Color(0.28, 0.96, 1.0))
+	return true
+
+
+func get_furniture_shop_def(fid: String) -> Dictionary:
+	for item: Dictionary in FURNITURE_SHOP_CATALOG:
+		if String(item["id"]) == fid:
+			return item
+	return {}
+
+
+func buy_furniture(fid: String) -> bool:
+	var def: Dictionary = get_furniture_shop_def(fid)
+	if def.is_empty():
+		return false
+	var item_name: String = String(def.get("name", fid))
+	if owned_furniture_ids.has(fid):
+		EventBus.toast_requested.emit("Already own %s!" % item_name, Color(1.0, 0.77, 0.36))
+		return false
+	var price: int = int(def.get("price", 0))
+	if money < price:
+		EventBus.toast_requested.emit("Need $%d for %s!" % [price, item_name], Color(1.0, 0.45, 0.65))
+		return false
+	if price > 0:
+		add_money(-price)
+	owned_furniture_ids.append(fid)
+	if not stored_furniture_ids.has(fid):
+		stored_furniture_ids.append(fid)
+	EventBus.furniture_inventory_changed.emit()
+	EventBus.toast_requested.emit("Bought %s! Press [B] to place it." % item_name, Color(0.37, 0.95, 0.70))
+	return true
+
+
+func mark_furniture_placed(fid: String) -> void:
+	if stored_furniture_ids.has(fid):
+		stored_furniture_ids.erase(fid)
+		EventBus.furniture_inventory_changed.emit()
+
+
+func mark_furniture_stored(fid: String) -> void:
+	if not stored_furniture_ids.has(fid):
+		stored_furniture_ids.append(fid)
+		EventBus.furniture_inventory_changed.emit()
+
+
+func complete_cay_brew(tier: String) -> Dictionary:
+	var normalized: String = tier.to_upper()
+	advance_minutes(15)
+	if normalized == "CRISP":
+		restore_energy(50)
+		hunger = clampi(hunger + 12, 0, max_hunger)
+		EventBus.hunger_changed.emit(hunger, max_hunger)
+		cay_buff_mins = 120
+		cay_skill_xp += 25
+		EventBus.buffs_changed.emit()
+		EventBus.skills_changed.emit()
+		EventBus.toast_requested.emit("Tavşan Kanı! +50 EN, +12 Food & Hot Çay Buff (2h)!", Color(0.37, 0.95, 0.70))
+		return {"ok": true, "tier": "CRISP", "energy": 50, "hunger": 12, "hp": 0, "cost": 0, "xp": 25, "buff_mins": 120}
+	elif normalized == "PASS":
+		restore_energy(35)
+		hunger = clampi(hunger + 10, 0, max_hunger)
+		EventBus.hunger_changed.emit(hunger, max_hunger)
+		cay_skill_xp += 14
+		EventBus.skills_changed.emit()
+		EventBus.toast_requested.emit("Brewed cozy çay! (+35 EN, +10 Food)", Color(0.28, 0.96, 1.0))
+		return {"ok": true, "tier": "PASS", "energy": 35, "hunger": 10, "hp": 0, "cost": 0, "xp": 14, "buff_mins": 0}
+	else:
+		add_money(-8)
+		restore_energy(10)
+		apply_health_damage(5, "Burnt çay!")
+		cay_skill_xp += 4
+		EventBus.skills_changed.emit()
+		return {"ok": true, "tier": "FAIL", "energy": 10, "hunger": 0, "hp": -5, "cost": 8, "xp": 4, "buff_mins": 0}
+
+
+func cook_recipe(recipe_id: String) -> Dictionary:
+	if not COOK_RECIPES.has(recipe_id):
+		return {"ok": false, "reason": "unknown_recipe"}
+	var rec: Dictionary = COOK_RECIPES[recipe_id] as Dictionary
+	var rec_name: String = String(rec["name"])
+	var cost: int = int(rec["cost"])
+	if money < cost:
+		EventBus.toast_requested.emit("Need $%d to cook %s!" % [cost, rec_name], Color(1.0, 0.45, 0.65))
+		return {"ok": false, "reason": "insufficient_funds"}
+	add_money(-cost)
+	advance_minutes(int(rec["mins"]))
+	var h_gain: int = int(rec["hunger"])
+	var hp_gain: int = int(rec["health"])
+	var en_gain: int = int(rec["energy"])
+	hunger = clampi(hunger + h_gain, 0, max_hunger)
+	health = clampi(health + hp_gain, 0, max_health)
+	energy = clampi(energy + en_gain, 0, max_energy)
+	cay_skill_xp += 8
+	EventBus.hunger_changed.emit(hunger, max_hunger)
+	EventBus.health_changed.emit(health, max_health)
+	EventBus.energy_changed.emit(energy, max_energy)
+	EventBus.skills_changed.emit()
+	EventBus.toast_requested.emit("Cooked %s! +%d Food, +%d HP, +%d EN" % [rec_name, h_gain, hp_gain, en_gain], Color(1.0, 0.77, 0.36))
+	return {
+		"ok": true,
+		"recipe_id": recipe_id,
+		"name": rec_name,
+		"cost": cost,
+		"hunger": h_gain,
+		"health": hp_gain,
+		"energy": en_gain,
+		"xp": 8,
+	}
+
+
+func complete_lofi_session(tier: String) -> Dictionary:
+	if not spend_energy(15):
+		return {"ok": false, "reason": "low_energy"}
+	var normalized: String = tier.to_upper()
+	advance_minutes(30)
+	var music_lv: int = get_music_skill_level()
+	var payout: int = 0
+	var rep: int = 0
+	var xp: int = 5
+	var buff: int = 0
+	if normalized == "CRISP":
+		payout = 175 + music_lv * 25
+		lofi_buff_mins = 240
+		buff = 240
+		rep = 6
+		xp = 28
+	elif normalized == "PASS":
+		payout = 85 + music_lv * 15
+		lofi_buff_mins = 180
+		buff = 180
+		xp = 15
+	music_skill_xp += xp
+	if rep > 0:
+		add_reputation(rep)
+	if payout > 0:
+		add_money(payout, "Lofi Synth Session")
+	if buff > 0:
+		EventBus.buffs_changed.emit()
+	EventBus.skills_changed.emit()
+	EventBus.activity_completed.emit(&"lofi_music_session", payout)
+	return {"ok": true, "tier": normalized, "payout": payout, "rep": rep, "xp": xp, "buff_mins": buff}
+
+
+func water_plant() -> bool:
+	if plant_watered_today:
+		EventBus.toast_requested.emit("Plant is already happy today!", Color(0.60, 0.85, 1.0))
+		return false
+	plant_watered_today = true
+	restore_energy(5)
+	add_reputation(3)
+	EventBus.toast_requested.emit("Watered your monstera! (+5 EN, +3 Rep)", Color(0.37, 0.95, 0.70))
+	return true
+
+
+func study_bookshelf(skill_key: String) -> Dictionary:
+	if books_studied_today:
+		EventBus.toast_requested.emit("Already studied today! Rest your eyes until tomorrow.", Color(1.0, 0.77, 0.36))
+		return {"ok": false, "reason": "already_studied"}
+	var valid_skills: Array[String] = ["coding", "photo", "editing", "cay", "music"]
+	if not valid_skills.has(skill_key):
+		return {"ok": false, "reason": "invalid_skill"}
+	if not spend_energy(10):
+		return {"ok": false, "reason": "low_energy"}
+	advance_minutes(30)
+	match skill_key:
+		"coding":
+			coding_skill_xp += 22
+		"photo":
+			photo_skill_xp += 22
+		"editing":
+			editing_skill_xp += 22
+		"cay":
+			cay_skill_xp += 22
+		"music":
+			music_skill_xp += 22
+	books_studied_today = true
+	EventBus.skills_changed.emit()
+	EventBus.toast_requested.emit("Studied %s! (+22 XP)" % skill_key.capitalize(), Color(0.28, 0.96, 1.0))
+	return {"ok": true, "skill": skill_key, "xp": 22}
 
 
 func get_photo_category_def(cat_id: String) -> Dictionary:
@@ -1543,6 +1945,16 @@ func to_save_dict() -> Dictionary:
 		"daily_gifts_given": daily_gifts_given.duplicate(true),
 		"mochi_petted_today": mochi_petted_today,
 		"npc_hearts": npc_hearts.duplicate(true),
+		"current_apartment_id": current_apartment_id,
+		"owned_apartments": owned_apartments.duplicate(),
+		"owned_furniture_ids": owned_furniture_ids.duplicate(),
+		"stored_furniture_ids": stored_furniture_ids.duplicate(),
+		"cay_skill_xp": cay_skill_xp,
+		"music_skill_xp": music_skill_xp,
+		"cay_buff_mins": cay_buff_mins,
+		"lofi_buff_mins": lofi_buff_mins,
+		"plant_watered_today": plant_watered_today,
+		"books_studied_today": books_studied_today,
 	}
 
 
@@ -1919,6 +2331,43 @@ func load_from_dict(data: Dictionary) -> bool:
 				var sid: String = String(sd.get("id", ""))
 				if ITEM_CATALOG.has(sid):
 					inventory.append({"id": sid, "qty": maxi(1, int(sd.get("qty", 1)))})
+
+	owned_apartments.clear()
+	var saved_apts: Variant = data.get("owned_apartments", null)
+	if saved_apts is Array:
+		for apt_v: Variant in (saved_apts as Array):
+			var aid: String = String(apt_v)
+			if not get_apartment_def(aid).is_empty() and not owned_apartments.has(aid):
+				owned_apartments.append(aid)
+	if not owned_apartments.has("starter_lofi"):
+		owned_apartments.insert(0, "starter_lofi")
+	var saved_cur_apt: String = String(data.get("current_apartment_id", "starter_lofi"))
+	current_apartment_id = saved_cur_apt if owned_apartments.has(saved_cur_apt) else "starter_lofi"
+
+	owned_furniture_ids.clear()
+	var saved_owned_furn: Variant = data.get("owned_furniture_ids", null)
+	if saved_owned_furn is Array:
+		for fid_v: Variant in (saved_owned_furn as Array):
+			var fid: String = String(fid_v)
+			if not get_furniture_shop_def(fid).is_empty() and not owned_furniture_ids.has(fid):
+				owned_furniture_ids.append(fid)
+
+	stored_furniture_ids.clear()
+	var saved_stored_furn: Variant = data.get("stored_furniture_ids", null)
+	if saved_stored_furn is Array:
+		for sfid_v: Variant in (saved_stored_furn as Array):
+			var sfid: String = String(sfid_v)
+			if owned_furniture_ids.has(sfid) and not stored_furniture_ids.has(sfid):
+				stored_furniture_ids.append(sfid)
+
+	cay_skill_xp = maxi(0, int(data.get("cay_skill_xp", 0)))
+	music_skill_xp = maxi(0, int(data.get("music_skill_xp", 0)))
+	cay_buff_mins = maxi(0, int(data.get("cay_buff_mins", 0)))
+	lofi_buff_mins = maxi(0, int(data.get("lofi_buff_mins", 0)))
+	plant_watered_today = bool(data.get("plant_watered_today", false))
+	books_studied_today = bool(data.get("books_studied_today", false))
+
+	EventBus.furniture_inventory_changed.emit()
 	EventBus.inventory_changed.emit()
 	EventBus.hotbar_slot_changed.emit(selected_hotbar_slot)
 	EventBus.money_changed.emit(money, 0)

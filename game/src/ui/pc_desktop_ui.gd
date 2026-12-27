@@ -15,6 +15,8 @@ const ActivityRes = preload("res://src/resources/activity_resource.gd")
 const CameraRes = preload("res://src/resources/camera_resource.gd")
 const CODING_GIG: ActivityRes = preload("res://data/activities/freelance_sprint.tres")
 const AI_GIG_PATH: String = "res://data/activities/ai_prototype_gig.tres"
+const SAAS_GIG_PATH: String = "res://data/activities/saas_backend_sprint.tres"
+const RETAINER_GIG_PATH: String = "res://data/activities/neon_architecture_retainer.tres"
 
 const WALLPAPER: Texture2D = preload("res://assets/ui/bg/pc_wallpaper_istanbul.png")
 const CRT_SHADER: Shader = preload("res://assets/ui/crt_scanlines.gdshader")
@@ -74,7 +76,7 @@ var task_clock: Label
 var top_vitals: Label
 
 var active_app_name: String = ""
-var shop_tab: int = 0 # 0=Bags, 1=Snacks, 2=Cameras
+var shop_tab: int = 0 # 0=Bags, 1=Snacks, 2=Cameras, 3=Furniture, 4=Homes
 
 # NeonLab Photo Editing Studio state
 var selected_photo_id: String = ""
@@ -123,6 +125,16 @@ const AI_GIGS: Array[Dictionary] = [
 	{"ticket": "PR #404: replace if-statement with LLM prompt", "lines": ["ask_llm(\"what is 2 + 2?\")", "LGTM! scales to 1B users"], "push_cmd": "$ git commit -m \"final tweaks lol\""},
 	{"ticket": "DEMO DAY: VC staring at your terminal...", "lines": ["hardcoded_backup = True", "print(\"calibrating neon tensors\")"], "push_cmd": "$ deploy --friday-23:58"},
 ]
+const SAAS_GIGS: Array[Dictionary] = [
+	{"ticket": "FINTECH OPS: 'prod DB is a CSV in Dropbox'", "lines": ["migrate(\"ledger_final2.csv\")", "redis.set(\"vibes\", \"compliant\")"], "push_cmd": "$ kubectl rollout restart api-ist"},
+	{"ticket": "PR #901: stop billing clients in Turkish Lira twice", "lines": ["idempotency_key = uuid4()", "assert balance >= 0 # hopefully"], "push_cmd": "$ helm upgrade --install fintech-prod"},
+	{"ticket": "INCIDENT #77: webhook loops crashed Kadıköy node", "lines": ["rate_limit(100, per=\"cay_break\")", "return 200 # blame upstream"], "push_cmd": "$ terraform apply -auto-approve"},
+]
+const RETAINER_GIGS: Array[Dictionary] = [
+	{"ticket": "TOKYO x ISTANBUL: zero-downtime Bosphorus mesh", "lines": ["route(\"tyo-01\", \"ist-02\", tls=True)", "failover_ms = 12 # neon speed"], "push_cmd": "$ neonctl deploy --global --canary"},
+	{"ticket": "CTO DM: 'make the distributed cache feel cozy'", "lines": ["shard_ring.rebalance(replicas=5)", "metrics.emit(\"uptime\", 99.999)"], "push_cmd": "$ git tag v4.0-prod && neonctl ship"},
+	{"ticket": "WAR ROOM: midnight traffic spike from Shibuya", "lines": ["autoscale(min=4, max=64)", "circuit_breaker.arm(\"bosphorus\")"], "push_cmd": "$ kubectl patch hpa neon-core --live"},
+]
 const TERM_BAR_W: float = 382.0
 
 enum CodingPhase { IDLE, TYPING, PUSH, RECEIPT }
@@ -170,6 +182,9 @@ func _ready() -> void:
 	EventBus.portfolio_changed.connect(func(_cat: String) -> void: _on_photo_state_changed(false))
 	EventBus.photo_gigs_changed.connect(func() -> void: _on_photo_state_changed(false))
 	EventBus.skills_changed.connect(func() -> void: _on_photo_state_changed(false))
+	EventBus.apartment_changed.connect(func(_apt_id: String) -> void: _on_domestic_state_changed())
+	EventBus.furniture_inventory_changed.connect(func() -> void: _on_domestic_state_changed())
+	EventBus.buffs_changed.connect(func() -> void: _on_buffs_state_changed())
 
 
 func _on_input_mode_changed(new_mode: int) -> void:
@@ -186,6 +201,22 @@ func _on_photo_state_changed(affects_neonlab: bool) -> void:
 		_open_gallery()
 	elif active_app_name == "NEONLAB" and affects_neonlab:
 		_open_photo_editor()
+
+
+func _on_domestic_state_changed() -> void:
+	_refresh_widgets()
+	if not root_ctrl.visible or not app_window.visible:
+		return
+	if active_app_name == "BROWSER":
+		_open_shop()
+
+
+func _on_buffs_state_changed() -> void:
+	_refresh_widgets()
+	if not root_ctrl.visible or not app_window.visible:
+		return
+	if active_app_name == "TERMINAL" and coding_phase == CodingPhase.IDLE:
+		_open_terminal()
 
 
 func _preload_tex() -> void:
@@ -404,12 +435,19 @@ func _refresh_widgets() -> void:
 			if g_title.length() > 16:
 				g_title = g_title.substr(0, 15) + "…"
 			line3 = "GIG: %s (D%d)" % [g_title, int(first_gig.get("deadline_day", GameState.day))]
-		widget_sys.text = "CODE LV.%d • PHOTO LV.%d • EDIT LV.%d\nNET TIER: T%d\n%s" % [
+		var buff_parts: PackedStringArray = PackedStringArray()
+		if GameState.cay_buff_mins > 0:
+			buff_parts.append("☕ Çay %dm" % GameState.cay_buff_mins)
+		if GameState.lofi_buff_mins > 0:
+			buff_parts.append("♪ Lofi %dm" % GameState.lofi_buff_mins)
+		var buff_line: String = ("\n" + " • ".join(buff_parts)) if not buff_parts.is_empty() else ""
+		widget_sys.text = "CODE LV.%d • PHOTO LV.%d • EDIT LV.%d\nNET TIER: T%d\n%s%s" % [
 			GameState.get_coding_skill_level(),
 			GameState.get_photo_skill_level(),
 			GameState.get_editing_skill_level(),
 			GameState.get_networking_tier(),
 			line3,
+			buff_line,
 		]
 	if app_ticker_lbl != null:
 		app_ticker_lbl.text = "  BALANCE: $%d   //   ENERGY: %d/%d   //   %s" % [GameState.money, GameState.energy, GameState.max_energy, active_app_name.to_upper()]
@@ -578,7 +616,7 @@ func _build_desktop() -> void:
 
 	var sys_w := PanelContainer.new()
 	sys_w.position = Vector2(436, 192)
-	sys_w.size = Vector2(168, 60)
+	sys_w.size = Vector2(168, 68)
 	sys_w.add_theme_stylebox_override("panel", _box(Color(0.09, 0.06, 0.21, 0.92), COL_PINK, 1, 6, 5))
 	screen.add_child(sys_w)
 	widget_sys = _lbl("", 6, COL_MINT)
@@ -801,34 +839,102 @@ func _open_terminal() -> void:
 	coding_phase = CodingPhase.IDLE
 	_open_app("TERMINAL // DEV WORKSTATION", "TERMINAL")
 	var lv: int = GameState.get_coding_skill_level()
+	var net_tier: int = GameState.get_networking_tier()
 	var cd: int = GameState.coding_cooldown_remaining_mins
 	var console := PanelContainer.new()
-	console.add_theme_stylebox_override("panel", _box(Color("#0d091c"), COL_CYAN, 1, 8, 6))
+	console.add_theme_stylebox_override("panel", _box(Color("#0d091c"), COL_CYAN, 1, 8, 5))
 	app_body.add_child(console)
-	var txt := _lbl("> bosphorus@midnight:~$ whoami\ndilay — Coding Lv.%d  (XP: %d)\nCooldown: %s   |   Energy: %d/%d\nSelect a gig below to start Flow-State Sprint v2:" % [
-		lv, GameState.coding_skill_xp,
+	var console_v := VBoxContainer.new()
+	console_v.add_theme_constant_override("separation", 2)
+	console.add_child(console_v)
+	var txt := _lbl("> bosphorus@midnight:~$ whoami\ndilay — Coding Lv.%d (XP: %d)  •  Net T%d\nCooldown: %s   |   Energy: %d/%d" % [
+		lv, GameState.coding_skill_xp, net_tier,
 		("READY!" if cd <= 0 else "%d game min" % cd),
 		GameState.energy, GameState.max_energy
-	], 8, COL_MINT)
-	console.add_child(txt)
+	], 7, COL_MINT)
+	console_v.add_child(txt)
+	if GameState.cay_buff_mins > 0:
+		console_v.add_child(_lbl("☕ Hot Çay Buff active (+focus!)  [%dm left]" % GameState.cay_buff_mins, 7, COL_GOLD))
 
-	var gigs: Array[Array] = [
-		["Freelance Sprint  (Base $%d • -%d EN)" % [CODING_GIG.base_payout, CODING_GIG.energy_cost], CODING_GIG],
+	var scroll := ScrollContainer.new()
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	scroll.custom_minimum_size = Vector2(0, 146)
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	app_body.add_child(scroll)
+
+	var list := VBoxContainer.new()
+	list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	list.add_theme_constant_override("separation", 4)
+	scroll.add_child(list)
+
+	var contract_defs: Array[Dictionary] = [
+		{
+			"tier": 0,
+			"act": CODING_GIG,
+			"unlocked": true,
+			"lock_txt": "",
+			"bg": Color("#1b333a"),
+			"accent": COL_MINT,
+		},
 	]
 	if ResourceLoader.exists(AI_GIG_PATH):
 		var ai_g := load(AI_GIG_PATH) as ActivityRes
 		if ai_g != null:
-			gigs.append(["AI Prototype Gig  (Base $%d • -%d EN)" % [ai_g.base_payout, ai_g.energy_cost], ai_g])
+			contract_defs.append({
+				"tier": 1,
+				"act": ai_g,
+				"unlocked": true,
+				"lock_txt": "",
+				"bg": Color("#182d3f"),
+				"accent": COL_CYAN,
+			})
+	if ResourceLoader.exists(SAAS_GIG_PATH):
+		var saas_g := load(SAAS_GIG_PATH) as ActivityRes
+		if saas_g != null:
+			contract_defs.append({
+				"tier": 2,
+				"act": saas_g,
+				"unlocked": (lv >= 2 or net_tier >= 1),
+				"lock_txt": "🔒 Need Code Lv.2",
+				"bg": Color("#21264a"),
+				"accent": COL_CYAN,
+			})
+	if ResourceLoader.exists(RETAINER_GIG_PATH):
+		var ret_g := load(RETAINER_GIG_PATH) as ActivityRes
+		if ret_g != null:
+			contract_defs.append({
+				"tier": 3,
+				"act": ret_g,
+				"unlocked": (lv >= 4 and net_tier >= 2),
+				"lock_txt": "🔒 Need Code Lv.4 & Net T2",
+				"bg": Color("#332345"),
+				"accent": COL_GOLD,
+			})
 
-	for pair: Array in gigs:
-		var act := pair[1] as ActivityRes
+	for cdef: Dictionary in contract_defs:
+		var act := cdef["act"] as ActivityRes
+		var unlocked: bool = bool(cdef["unlocked"])
+		var tier_i: int = int(cdef["tier"])
+		var accent: Color = cdef["accent"] as Color
+		var bg_col: Color = cdef["bg"] as Color
+		var lock_txt: String = String(cdef["lock_txt"])
 		var gb := Button.new()
-		gb.text = "▶ RUN: " + String(pair[0])
-		gb.custom_minimum_size = Vector2(0, 30)
-		gb.add_theme_font_size_override("font_size", 8)
-		_style_btn(gb, Color("#1b333a"), COL_MINT, COL_MINT, 1)
-		gb.pressed.connect(func() -> void: _start_term_sprint(act))
-		app_body.add_child(gb)
+		gb.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		gb.custom_minimum_size = Vector2(0, 32)
+		gb.add_theme_font_size_override("font_size", 7)
+		if unlocked:
+			gb.text = "▶ [T%d] %s  (Base $%d • -%d EN • %dm)" % [
+				tier_i, act.display_name, act.base_payout, act.energy_cost, act.duration_minutes
+			]
+			_style_btn(gb, bg_col, accent, accent, 1)
+			gb.pressed.connect(func() -> void: _start_term_sprint(act))
+		else:
+			gb.text = "[T%d] %s  ($%d • -%d EN)   %s" % [
+				tier_i, act.display_name, act.base_payout, act.energy_cost, lock_txt
+			]
+			gb.disabled = true
+			_style_btn(gb, Color("#171129"), Color("#433366"), COL_MUTED, 1)
+		list.add_child(gb)
 
 
 func _start_term_sprint(activity: ActivityRes) -> void:
@@ -850,7 +956,14 @@ func _start_term_sprint(activity: ActivityRes) -> void:
 		get_viewport().gui_release_focus()
 
 	coding_activity = activity
-	var pool: Array[Dictionary] = AI_GIGS if String(activity.id) == "ai_prototype_gig" else FREELANCE_GIGS
+	var act_id: String = String(activity.id)
+	var pool: Array[Dictionary] = FREELANCE_GIGS
+	if act_id == "neon_architecture_retainer":
+		pool = RETAINER_GIGS
+	elif act_id == "saas_backend_sprint":
+		pool = SAAS_GIGS
+	elif act_id == "ai_prototype_gig":
+		pool = AI_GIGS
 	coding_gig = pool[randi() % pool.size()]
 	coding_line_idx = 0
 	coding_typed_len = 0
@@ -875,6 +988,11 @@ func _start_term_sprint(activity: ActivityRes) -> void:
 		coding_cursor_speed = maxf(0.80, 1.05 - float(lv - 1) * 0.05)
 		coding_jitter = 0.0
 
+	var cay_active: bool = GameState.cay_buff_mins > 0
+	if cay_active:
+		coding_cyan_w += 0.06
+		coding_gold_w += 0.025
+
 	_open_app("TERMINAL // %s (LV.%d)" % [activity.display_name.to_upper(), lv], "TERMINAL")
 
 	var console := PanelContainer.new()
@@ -883,16 +1001,18 @@ func _start_term_sprint(activity: ActivityRes) -> void:
 	app_body.add_child(console)
 
 	var cv := VBoxContainer.new()
-	cv.add_theme_constant_override("separation", 8)
+	cv.add_theme_constant_override("separation", 6)
 	console.add_child(cv)
 
 	cv.add_child(_lbl("> " + String(coding_gig["ticket"]), 8, COL_CYAN))
+	if cay_active:
+		cv.add_child(_lbl("☕ Hot Çay Buff active (+focus!)", 7, COL_GOLD))
 
 	term_code_lbl = RichTextLabel.new()
 	term_code_lbl.bbcode_enabled = true
 	term_code_lbl.fit_content = false
 	term_code_lbl.scroll_active = false
-	term_code_lbl.custom_minimum_size = Vector2(TERM_BAR_W, 56)
+	term_code_lbl.custom_minimum_size = Vector2(TERM_BAR_W, 52)
 	term_code_lbl.add_theme_font_size_override("normal_font_size", 11)
 	cv.add_child(term_code_lbl)
 
@@ -907,8 +1027,8 @@ func _start_term_sprint(activity: ActivityRes) -> void:
 	cv.add_child(term_bar_wrap)
 
 	var bg := ColorRect.new(); bg.size = Vector2(TERM_BAR_W, 24); bg.color = Color("#18122d"); term_bar_wrap.add_child(bg)
-	var cw: float = clampf(coding_cyan_w, 0.14, 0.48) * TERM_BAR_W
-	var gw: float = clampf(coding_gold_w, 0.04, 0.18) * TERM_BAR_W
+	var cw: float = clampf(coding_cyan_w, 0.14, 0.52) * TERM_BAR_W
+	var gw: float = clampf(coding_gold_w, 0.04, 0.20) * TERM_BAR_W
 	term_cyan_zone = ColorRect.new(); term_cyan_zone.position = Vector2((TERM_BAR_W - cw) * 0.5, 0); term_cyan_zone.size = Vector2(cw, 24); term_cyan_zone.color = Color(0.27, 0.94, 1.0, 0.45); term_bar_wrap.add_child(term_cyan_zone)
 	term_gold_zone = ColorRect.new(); term_gold_zone.position = Vector2((TERM_BAR_W - gw) * 0.5, 0); term_gold_zone.size = Vector2(gw, 24); term_gold_zone.color = Color(1.0, 0.85, 0.35, 0.88); term_bar_wrap.add_child(term_gold_zone)
 	term_cursor = ColorRect.new(); term_cursor.size = Vector2(6, 24); term_cursor.color = COL_PINK; term_bar_wrap.add_child(term_cursor)
@@ -985,6 +1105,10 @@ func _submit_term_commit() -> void:
 	else:
 		failed = true
 		verdict = "HOTFIX / FAIL! Pushed to main. 35% kill-fee only."
+
+	if has_node("/root/SfxManager"):
+		var sfx: Node = get_node("/root/SfxManager")
+		sfx.call("play", "fail" if failed else "beat")
 
 	var exact_b: int = 0
 	if not failed and not coding_any_key and coding_activity != null:
@@ -1600,25 +1724,28 @@ func _update_photo_preview() -> void:
 
 
 # ---------------------------------------------------------------------------
-# APP 3: BROWSER — https://neon-market.ist (Bags / Snacks / Cameras!)
+# APP 3: BROWSER — https://neon-market.ist (Bags / Snacks / Cameras / Furniture / Homes!)
 # ---------------------------------------------------------------------------
 
 func _open_shop() -> void:
 	_open_app("BROWSER // neon-market.ist", "BROWSER")
 	# Fake URL bar
+	var url_paths: Array[String] = ["shop/bags", "shop/snacks", "shop/cameras", "shop/furniture", "real-estate/homes"]
+	var url_suffix: String = url_paths[clampi(shop_tab, 0, url_paths.size() - 1)]
 	var url_bar := PanelContainer.new()
 	url_bar.add_theme_stylebox_override("panel", _box(Color("#120d26"), COL_CYAN, 1, 6, 3))
-	url_bar.add_child(_lbl("←  →  ↻    https://neon-market.ist/shop", 7, COL_CYAN))
+	url_bar.add_child(_lbl("←  →  ↻    https://neon-market.ist/%s" % url_suffix, 7, COL_CYAN))
 	app_body.add_child(url_bar)
 
 	var tabs := HBoxContainer.new()
-	tabs.add_theme_constant_override("separation", 4)
+	tabs.add_theme_constant_override("separation", 3)
 	app_body.add_child(tabs)
-	for i: int in range(3):
+	var tab_names: Array[String] = ["Bags", "Snacks", "Cameras", "Furniture", "Homes"]
+	for i: int in range(tab_names.size()):
 		var tb := Button.new()
-		tb.text = ["Bags", "Snacks & Items", "Cameras"][i]
+		tb.text = tab_names[i]
 		tb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		tb.add_theme_font_size_override("font_size", 8)
+		tb.add_theme_font_size_override("font_size", 7)
 		_style_btn(tb, COL_PINK if i == shop_tab else COL_CARD, COL_GOLD if i == shop_tab else COL_VIOLET, COL_DESK if i == shop_tab else COL_TEXT, 1)
 		var ti: int = i
 		tb.pressed.connect(func() -> void:
@@ -1671,7 +1798,7 @@ func _open_shop() -> void:
 					EventBus.toast_requested.emit("Delivered %s to Bag!" % String(def["name"]), COL_CYAN)
 			)
 			app_body.add_child(b)
-	else:
+	elif shop_tab == 2:
 		for cid: String in GameState.CAMERA_CATALOG.keys():
 			var cam := load(String(GameState.CAMERA_CATALOG[cid])) as CameraRes
 			if cam == null:
@@ -1693,6 +1820,130 @@ func _open_shop() -> void:
 				_open_shop()
 			)
 			app_body.add_child(cb)
+	elif shop_tab == 3:
+		var note := _lbl("Bought items go to Storage — press [B] then [T] in your room to place!", 6, COL_SAKURA)
+		note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		app_body.add_child(note)
+
+		var scroll := ScrollContainer.new()
+		scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		scroll.custom_minimum_size = Vector2(0, 152)
+		scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+		app_body.add_child(scroll)
+
+		var list := VBoxContainer.new()
+		list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		list.add_theme_constant_override("separation", 4)
+		scroll.add_child(list)
+
+		for item: Dictionary in GameState.FURNITURE_SHOP_CATALOG:
+			var fid: String = String(item.get("id", ""))
+			var fname: String = String(item.get("name", fid))
+			var price: int = int(item.get("price", 0))
+			var fp: Array = item.get("fp", [1, 1]) as Array
+			var fp_w: int = int(fp[0]) if fp.size() >= 1 else 1
+			var fp_h: int = int(fp[1]) if fp.size() >= 2 else 1
+			var desc: String = String(item.get("desc", ""))
+			var owned: bool = GameState.owned_furniture_ids.has(fid)
+
+			var card := PanelContainer.new()
+			card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			card.add_theme_stylebox_override("panel", _box(COL_CARD, COL_MINT if owned else COL_VIOLET, 1, 6, 4))
+			var row := HBoxContainer.new()
+			row.add_theme_constant_override("separation", 6)
+
+			var info := VBoxContainer.new()
+			info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			info.add_theme_constant_override("separation", 1)
+			info.add_child(_lbl("%s  (%dx%d)" % [fname, fp_w, fp_h], 7, COL_GOLD if not owned else COL_MINT))
+			var dl := _lbl(desc, 6, COL_MUTED)
+			dl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			info.add_child(dl)
+			row.add_child(info)
+
+			var fb := Button.new()
+			fb.custom_minimum_size = Vector2(74, 24)
+			fb.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+			fb.add_theme_font_size_override("font_size", 7)
+			if owned:
+				fb.text = "OWNED ✓"
+				fb.disabled = true
+				_style_btn(fb, Color("#17332a"), COL_MINT, COL_MINT, 1)
+			else:
+				fb.text = "BUY ($%d)" % price
+				_style_btn(fb, Color("#3a245e"), COL_GOLD, COL_GOLD, 1)
+				var buy_fid: String = fid
+				fb.pressed.connect(func() -> void:
+					GameState.buy_furniture(buy_fid)
+				)
+			row.add_child(fb)
+			card.add_child(row)
+			list.add_child(card)
+	else:
+		var scroll := ScrollContainer.new()
+		scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		scroll.custom_minimum_size = Vector2(0, 168)
+		scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+		app_body.add_child(scroll)
+
+		var list := VBoxContainer.new()
+		list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		list.add_theme_constant_override("separation", 5)
+		scroll.add_child(list)
+
+		for apt: Dictionary in GameState.APARTMENT_CATALOG:
+			var aid: String = String(apt.get("id", ""))
+			var aname: String = String(apt.get("name", aid))
+			var price: int = int(apt.get("price", 0))
+			var cols: int = int(apt.get("map_cols", 22))
+			var rows: int = int(apt.get("map_rows", 12))
+			var en_bonus: int = int(apt.get("max_energy_bonus", 0))
+			var desc: String = String(apt.get("desc", ""))
+			var is_active: bool = (GameState.current_apartment_id == aid)
+			var is_owned: bool = GameState.owned_apartments.has(aid)
+
+			var card := PanelContainer.new()
+			card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			card.add_theme_stylebox_override("panel", _box(COL_CARD, COL_MINT if is_active else (COL_CYAN if is_owned else COL_GOLD), 1, 6, 5))
+			var row := HBoxContainer.new()
+			row.add_theme_constant_override("separation", 6)
+
+			var info := VBoxContainer.new()
+			info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			info.add_theme_constant_override("separation", 1)
+			info.add_child(_lbl(aname, 8, COL_MINT if is_active else COL_GOLD))
+			var perk_s: String = ("+%d Max EN" % en_bonus) if en_bonus > 0 else "Base Max EN"
+			info.add_child(_lbl("%dx%d tiles  •  %s" % [cols, rows, perk_s], 6, COL_CYAN))
+			var dl := _lbl(desc, 6, COL_TEXT)
+			dl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			info.add_child(dl)
+			row.add_child(info)
+
+			var ab := Button.new()
+			ab.custom_minimum_size = Vector2(82, 26)
+			ab.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+			ab.add_theme_font_size_override("font_size", 7)
+			if is_active:
+				ab.text = "ACTIVE ✓"
+				ab.disabled = true
+				_style_btn(ab, Color("#17332a"), COL_MINT, COL_MINT, 1)
+			elif is_owned:
+				ab.text = "MOVE IN"
+				_style_btn(ab, Color("#1d324d"), COL_CYAN, COL_CYAN, 1)
+				var move_aid: String = aid
+				ab.pressed.connect(func() -> void:
+					GameState.buy_or_switch_apartment(move_aid)
+				)
+			else:
+				ab.text = "BUY ($%d)" % price
+				_style_btn(ab, Color("#3f2a66"), COL_GOLD, COL_GOLD, 1)
+				var buy_aid: String = aid
+				ab.pressed.connect(func() -> void:
+					GameState.buy_or_switch_apartment(buy_aid)
+				)
+			row.add_child(ab)
+			card.add_child(row)
+			list.add_child(card)
 
 
 # ---------------------------------------------------------------------------

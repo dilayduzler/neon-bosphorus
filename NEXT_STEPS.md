@@ -2,7 +2,7 @@
 
 > **Living handoff doc** updated with each milestone so both contributors (**Dilay** & **Murat**) and both AI coding agents stay aligned without stepping on each other's toes.
 >
-> **Last updated:** 2026-12-26 (`main` @ `bae8d9d` · **PR #31 merged**, verified by Dilay on macOS)
+> **Last updated:** 2026-12-26 (`main` @ `d552780` · **PR #33 merged** + **Jan 10 Domestic Milestone** branch `feat/domestic-milestone-housing-hobbies-career`)
 > **Full Game Plan:** [`docs/design/MASTER_PLAN.md`](docs/design/MASTER_PLAN.md)
 
 ---
@@ -84,9 +84,19 @@
 - [ ] **Paper-Doll v4 Remaining 11/36 Items (`#5`):** Once image-gen quota resets (expected ~21:24 CET Dec 26, 2026), generate the final **11/36** AI 3-view items + 2.5D room furniture sprites per [`docs/art/paper_doll_v4/NEXT_GENERATION_INSTRUCTIONS.md`](docs/art/paper_doll_v4/NEXT_GENERATION_INSTRUCTIONS.md).
 
 ### Murat + Agent Track
-- [ ] **Sync Notion `"Neon Bosphorus — Dev Hub"`:** Pull PR #24–#31 status and the TODOs above from this file into Notion; optionally help connect `Notion MCP` to the page so Dilay's agent can read/write directly next session.
+- [ ] **Sync Notion `"Neon Bosphorus — Dev Hub"`:** Pull PR #24–#33 + Jan 10 Domestic Milestone status and the TODOs above from this file into Notion; optionally help connect `Notion MCP` to the page so Dilay's agent can read/write directly next session.
 - [ ] **Çay Brewing (*Tavşan Kanı*) prototype (`#12`):** Next standalone HTML prototype + Godot porting spec (`Status: READY_FOR_DEV`).
 - [ ] **World Bible & District Specs (`#7`, `#13`, `#15`):** Beşiktaş, coffee shops, concert sneaking, and Paris/Tokyo hooks.
+
+### Jan 10 Domestic Milestone (`feat/domestic-milestone-housing-hobbies-career` — Sync to Notion)
+- **Milestone Goal (by Jan 10):** Ship a complete, deeply replayable **domestic life-sim** before expanding out into full Istanbul districts — 3 upgradeable apartments, a live furniture shop & room decorator, interactive household hobbies, 2 complete creative careers (Coding + Photography), cozy procedural SFX, and real financial progression toward `$1,000,000`.
+- **PR #33 (`d552780` — MERGED, `#4`, `#9`, `#11`, `#14`):** Beta playtest polish pass — `InputMode` safety guards, full **`WASD` menu navigation & selection** across Cyberpunk Phone & Bosphorus OS, repeatable photo gigs & economy tuning.
+- **Domestic Milestone PR (`feat/domestic-milestone-housing-hobbies-career` — In Progress / Wave 2):**
+  - **3 Apartment Tiers (`GameState.APARTMENT_CATALOG` + `RoomGridManager.configure_floor_plan`):** *Kadıköy Starter Loft* (`$0`), *Cihangir Artist Loft* (`$4,500`, `+10 Max EN`), and *Bosphorus Cyber Penthouse* (`$18,000`), with dynamic floor plans, live HUD short-name display (`Starter Loft` / `Cihangir Loft` / `Penthouse`), and Phone Map ownership readout (`Active: <name> (X/3 owned)`).
+  - **Furniture Shop & Decorator:** 6-piece `FURNITURE_SHOP_CATALOG`, buy/store/place persistence, and Stardew `32×32` grid placement integration.
+  - **Household Hobbies & Buffs:** Live **Çay (`Lv.0–10`)** and **Music (`Lv.0–10`)** skills (zero `WIP` cards remaining in Phone `Skills` tab!), 3 home-cooking recipes (`COOK_RECIPES`), hot Çay & Lofi buff timers (`-25%` hunger drain) with live HUD buff pill (`☕ Çay %dm` / `♪ Lofi %dm`), plant watering, and bookshelf study.
+  - **2 Full Creative Careers:** Photography career (viewfinder, `NEONLAB`, 6 portfolios, 12 gigs) + expanded Coding career with high-tier sprints (`saas_backend_sprint.tres` `$1,150`, `neon_architecture_retainer.tres` `$3,200`).
+  - **Cozy Procedural Audio (`SfxManager` autoload):** 16-bit `22050Hz` procedural `AudioStreamWAV` synth (`click`, `cash`, `shutter`, `purr`, `eat`, `cay`, `beat`, `fail`, `levelup`) auto-wired to `EventBus`.
 
 ---
 

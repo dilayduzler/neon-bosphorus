@@ -1,4 +1,4 @@
-[gd_scene load_steps=7 format=3]
+[gd_scene load_steps=8 format=3]
 
 [ext_resource type="Script" path="res://src/world/apartment.gd" id="1_apt_script"]
 [ext_resource type="PackedScene" path="res://scenes/player.tscn" id="2_player_scene"]
@@ -6,6 +6,7 @@
 [ext_resource type="Script" path="res://src/activities/photography_system.gd" id="4_photo_script"]
 [ext_resource type="Script" path="res://src/ui/hub_ui.gd" id="8_hub_script"]
 [ext_resource type="Script" path="res://src/ui/pc_desktop_ui.gd" id="9_pc_script"]
+[ext_resource type="Script" path="res://src/ui/hobby_minigames_ui.gd" id="10_hobby_script"]
 
 [node name="Apartment" type="Node2D"]
 script = ExtResource("1_apt_script")
@@ -28,3 +29,6 @@ script = ExtResource("8_hub_script")
 
 [node name="PCDesktopUI" type="CanvasLayer" parent="."]
 script = ExtResource("9_pc_script")
+
+[node name="HobbyMinigamesUI" type="CanvasLayer" parent="."]
+script = ExtResource("10_hobby_script")
