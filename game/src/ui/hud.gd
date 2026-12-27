@@ -30,6 +30,8 @@ var toast_layer: CanvasLayer
 var money_label: Label
 var goal_bar: ProgressBar
 var stats_label: Label
+var buff_pill: PanelContainer
+var buff_pill_label: Label
 var quest_label: Label
 var hotbar_row: HBoxContainer
 var held_pill: PanelContainer
@@ -61,6 +63,8 @@ func _ready() -> void:
 	EventBus.hunger_changed.connect(_on_survival_changed)
 	EventBus.networking_changed.connect(_on_networking_changed)
 	EventBus.day_time_changed.connect(_on_day_time_changed)
+	EventBus.apartment_changed.connect(_on_apartment_changed)
+	EventBus.buffs_changed.connect(_update_stats_label)
 	EventBus.quest_accepted.connect(_on_quests_updated)
 	EventBus.quest_completed.connect(_on_quests_updated)
 	EventBus.photo_gigs_changed.connect(_refresh_quest_label)
@@ -179,6 +183,32 @@ func _build_hud() -> void:
 	stats_label.add_theme_font_size_override("font_size", 9)
 	stats_label.add_theme_color_override("font_color", Color("#fff4fc"))
 	stats_panel.add_child(stats_label)
+
+	# Compact buff pill right below stats_panel (right-aligned to x=630, clear of toast_panel)
+	buff_pill = PanelContainer.new()
+	var bps := StyleBoxFlat.new()
+	bps.bg_color = Color(0.08, 0.06, 0.19, 0.90)
+	bps.border_color = Color("#ffd166")
+	bps.set_border_width_all(1)
+	bps.set_corner_radius_all(3)
+	bps.content_margin_left = 6
+	bps.content_margin_right = 6
+	bps.content_margin_top = 1
+	bps.content_margin_bottom = 1
+	buff_pill.add_theme_stylebox_override("panel", bps)
+	buff_pill.position = Vector2(476, 42)
+	buff_pill.custom_minimum_size = Vector2(154, 15)
+	buff_pill.size = Vector2(154, 15)
+	buff_pill.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	buff_pill.visible = false
+	hud_chrome.add_child(buff_pill)
+
+	buff_pill_label = Label.new()
+	buff_pill_label.add_theme_font_size_override("font_size", 7)
+	buff_pill_label.add_theme_color_override("font_color", Color("#ffd166"))
+	buff_pill_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	buff_pill_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	buff_pill.add_child(buff_pill_label)
 
 	# Subtle bottom-left quest / gig note (clipped cleanly left of hotbar)
 	quest_label = Label.new()
@@ -479,8 +509,26 @@ func _on_day_time_changed(_d: int, _h: int, _m: int) -> void:
 	_update_stats_label()
 
 
+func _on_apartment_changed(_apt_id: String) -> void:
+	_update_stats_label()
+
+
+func _get_active_apartment_short_name() -> String:
+	var apt_def: Dictionary = GameState.get_active_apartment_def()
+	var apt_id: String = String(apt_def.get("id", "starter_lofi"))
+	match apt_id:
+		"starter_lofi":
+			return "Starter Loft"
+		"cihangir_loft":
+			return "Cihangir Loft"
+		"bosphorus_penthouse":
+			return "Penthouse"
+		_:
+			return String(apt_def.get("name", "Starter Loft"))
+
+
 func _update_stats_label() -> void:
-	var zone_name: String = "Lofi Apt"
+	var zone_name: String = _get_active_apartment_short_name()
 	var cur_scene: Node = get_tree().current_scene if get_tree() != null else null
 	if cur_scene == null and get_parent() != null:
 		cur_scene = get_parent()
@@ -491,7 +539,7 @@ func _update_stats_label() -> void:
 		elif lower_name.contains("main") or lower_name.contains("karakoy"):
 			zone_name = "Karakoy"
 		else:
-			zone_name = "Lofi Apt"
+			zone_name = _get_active_apartment_short_name()
 	stats_label.text = "%s  Day %d  %02d:%02d  Net T%d\nHP %d  Food %d  EN %d  Bag %d/%d" % [
 		zone_name,
 		GameState.day,
@@ -504,6 +552,17 @@ func _update_stats_label() -> void:
 		GameState.inventory.size(),
 		GameState.bag_slots,
 	]
+	if buff_pill != null and buff_pill_label != null:
+		var tags: PackedStringArray = PackedStringArray()
+		if GameState.cay_buff_mins > 0:
+			tags.append("☕ Çay %dm" % GameState.cay_buff_mins)
+		if GameState.lofi_buff_mins > 0:
+			tags.append("♪ Lofi %dm" % GameState.lofi_buff_mins)
+		if tags.is_empty():
+			buff_pill.visible = false
+		else:
+			buff_pill_label.text = "  •  ".join(tags)
+			buff_pill.visible = true
 
 
 func _on_quests_updated(_a: Variant = null, _b: Variant = null) -> void:

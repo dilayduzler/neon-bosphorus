@@ -27,6 +27,14 @@ const PROTECTED_CELLS: Array[Vector2i] = [
 	Vector2i(16, 5),  # Kitchen doorway kitchen side (bottom)
 ]
 
+## Modular floor-plan instance state (defaults match starter apartment constants).
+var floor_rects: Array[Rect2i] = [MAIN_FLOOR_RECT, KITCHEN_FLOOR_RECT]
+var protected_cells: Array[Vector2i] = PROTECTED_CELLS.duplicate()
+var shared_wall_x: int = 15
+var doorway_rows: Array[int] = [4, 5]
+var map_cols: int = MAP_COLS
+var map_rows: int = MAP_ROWS
+
 ## layer (int) -> Dictionary[Vector2i, String (instance_id)]
 var occupancy: Dictionary = {
 	FurnitureRes.PlacementLayer.FLOOR_SOLID: {},
@@ -37,6 +45,81 @@ var occupancy: Dictionary = {
 
 ## instance_id -> {res, origin, rot}
 var placed: Dictionary = {}
+
+
+static func _parse_rect2i(raw: Variant) -> Rect2i:
+	if raw is Rect2i:
+		return raw as Rect2i
+	if raw is Array and (raw as Array).size() >= 4:
+		var a: Array = raw as Array
+		return Rect2i(int(a[0]), int(a[1]), int(a[2]), int(a[3]))
+	return Rect2i()
+
+
+static func _parse_vec2i(raw: Variant) -> Vector2i:
+	if raw is Vector2i:
+		return raw as Vector2i
+	if raw is Array and (raw as Array).size() >= 2:
+		var a: Array = raw as Array
+		return Vector2i(int(a[0]), int(a[1]))
+	return Vector2i.ZERO
+
+
+func configure_floor_plan(plan: Dictionary) -> void:
+	var new_rects: Array[Rect2i] = []
+	if plan.has("floor_rects") and plan["floor_rects"] is Array:
+		for rv: Variant in (plan["floor_rects"] as Array):
+			var r: Rect2i = _parse_rect2i(rv)
+			if r.size.x > 0 and r.size.y > 0:
+				new_rects.append(r)
+	else:
+		if plan.has("main_rect"):
+			var mr: Rect2i = _parse_rect2i(plan["main_rect"])
+			if mr.size.x > 0 and mr.size.y > 0:
+				new_rects.append(mr)
+		if plan.has("kitchen_rect"):
+			var kr: Rect2i = _parse_rect2i(plan["kitchen_rect"])
+			if kr.size.x > 0 and kr.size.y > 0:
+				new_rects.append(kr)
+	if new_rects.is_empty():
+		new_rects = [MAIN_FLOOR_RECT, KITCHEN_FLOOR_RECT]
+	floor_rects = new_rects
+
+	map_cols = maxi(1, int(plan.get("map_cols", MAP_COLS)))
+	map_rows = maxi(1, int(plan.get("map_rows", MAP_ROWS)))
+	shared_wall_x = int(plan.get("shared_wall_x", 15))
+
+	var new_door_rows: Array[int] = []
+	if plan.has("doorway_rows") and plan["doorway_rows"] is Array:
+		for dr: Variant in (plan["doorway_rows"] as Array):
+			new_door_rows.append(int(dr))
+	else:
+		new_door_rows = [4, 5]
+	doorway_rows = new_door_rows
+
+	var new_protected: Array[Vector2i] = []
+	if plan.has("protected_cells") and plan["protected_cells"] is Array:
+		for pv: Variant in (plan["protected_cells"] as Array):
+			var pc: Vector2i = _parse_vec2i(pv)
+			if not new_protected.has(pc):
+				new_protected.append(pc)
+	else:
+		var main_r: Rect2i = floor_rects[0]
+		var door_col: int = int(plan.get("door_col", 7))
+		var exit_row: int = main_r.end.y - 1
+		for c: Vector2i in [Vector2i(door_col, exit_row), Vector2i(door_col + 1, exit_row)]:
+			if not new_protected.has(c):
+				new_protected.append(c)
+		if shared_wall_x >= 0:
+			for dr: int in doorway_rows:
+				for c: Vector2i in [Vector2i(shared_wall_x, dr), Vector2i(shared_wall_x + 1, dr)]:
+					if not new_protected.has(c):
+						new_protected.append(c)
+	protected_cells = new_protected
+
+	for layer_key: Variant in occupancy.keys():
+		(occupancy[layer_key] as Dictionary).clear()
+	placed.clear()
 
 
 static func cell_to_world_center(cell: Vector2i) -> Vector2:
@@ -52,20 +135,24 @@ static func world_to_cell(world_pos: Vector2) -> Vector2i:
 
 
 func is_floor_cell(cell: Vector2i) -> bool:
-	return MAIN_FLOOR_RECT.has_point(cell) or KITCHEN_FLOOR_RECT.has_point(cell)
+	for r: Rect2i in floor_rects:
+		if r.has_point(cell):
+			return true
+	return false
 
 
 func is_protected(cell: Vector2i) -> bool:
-	return PROTECTED_CELLS.has(cell)
+	return protected_cells.has(cell)
 
 
 func can_step_between(a: Vector2i, b: Vector2i) -> bool:
 	if not is_floor_cell(a) or not is_floor_cell(b):
 		return false
-	# Shared wall between col 15 (main room) and col 16 (kitchen):
-	# ONLY open on doorway rows 4 and 5!
-	if (a.x == 15 and b.x == 16) or (a.x == 16 and b.x == 15):
-		return (a.y == 4 or a.y == 5) and (b.y == 4 or b.y == 5)
+	# Shared wall between shared_wall_x (main room) and shared_wall_x + 1 (kitchen):
+	# ONLY open on doorway_rows! (-1 = open-plan, no shared wall)
+	if shared_wall_x >= 0:
+		if (a.x == shared_wall_x and b.x == shared_wall_x + 1) or (a.x == shared_wall_x + 1 and b.x == shared_wall_x):
+			return doorway_rows.has(a.y) and doorway_rows.has(b.y)
 	return true
 
 
@@ -88,6 +175,13 @@ func get_solid_or_rug_at(cell: Vector2i) -> String:
 	return get_item_at(FurnitureRes.PlacementLayer.RUG, cell)
 
 
+func _floor_rect_index_of(cell: Vector2i) -> int:
+	for i: int in range(floor_rects.size()):
+		if floor_rects[i].has_point(cell):
+			return i
+	return -1
+
+
 func can_place(
 	res: Resource,
 	origin: Vector2i,
@@ -103,18 +197,20 @@ func can_place(
 	var blocks: bool = bool(res.get("blocks_walk"))
 	var layer_map: Dictionary = occupancy.get(layer, {})
 
-	var spans_main: bool = false
-	var spans_kitchen: bool = false
+	var first_rect_idx: int = -1
 
 	for dy: int in range(fp.y):
 		for dx: int in range(fp.x):
 			var cell: Vector2i = origin + Vector2i(dx, dy)
-			if not is_floor_cell(cell):
+			var rect_idx: int = _floor_rect_index_of(cell)
+			if rect_idx < 0:
 				return false
-			if MAIN_FLOOR_RECT.has_point(cell):
-				spans_main = true
-			if KITCHEN_FLOOR_RECT.has_point(cell):
-				spans_kitchen = true
+			# Never let one item straddle across two different floor_rects when a shared wall exists
+			if shared_wall_x >= 0:
+				if first_rect_idx < 0:
+					first_rect_idx = rect_idx
+				elif rect_idx != first_rect_idx:
+					return false
 			var existing: String = String(layer_map.get(cell, ""))
 			if not existing.is_empty() and existing != ignore_id:
 				return false
@@ -124,9 +220,6 @@ func can_place(
 				if cell == player_cell or cell == pet_cell:
 					return false
 
-	# Never let one item straddle the wall between main room and kitchen
-	if spans_main and spans_kitchen:
-		return false
 	return true
 
 
@@ -183,7 +276,7 @@ func serialize_layout() -> Array[Dictionary]:
 
 func get_walkable_cells() -> Array[Vector2i]:
 	var out: Array[Vector2i] = []
-	for r: Rect2i in [MAIN_FLOOR_RECT, KITCHEN_FLOOR_RECT]:
+	for r: Rect2i in floor_rects:
 		for y: int in range(r.position.y, r.end.y):
 			for x: int in range(r.position.x, r.end.x):
 				var c := Vector2i(x, y)

@@ -1,14 +1,12 @@
 extends Node2D
-## Starter Apartment — True-Scale Placeholder Blockout + Stardew-Style Grid Physics
-## Main room: 16x12 tiles (32px/tile = 512x384)
-## Kitchen:    6x7  tiles (32px/tile = 192x224)
-## Shared wall gap (doorway): rows 4..5 between col 15 and col 16
+## Modular Apartment Engine — 3-Tier Floor Plans + Stardew-Style Grid Physics
+## Supports Starter Loft (22x12), Cihangir Artist Loft (24x13), and Bosphorus Penthouse (28x14)
 ##
 ## Features:
-## - Every object is a labeled placeholder matching its EXACT tile footprint
+## - Data-driven modular architecture rebuilt cleanly on _ready() and EventBus.apartment_changed
 ## - Solid StaticBody2D covers 100% of every FLOOR_SOLID footprint (cannot stand on tables!)
 ## - [B] Arrange / Carry Mode: pick up ([E]/Click), carry ghost, [R] rotate,
-##   green/red tile validation, [ESC]/Right-click cancel, autosaves room_layouts
+##   [T] take from / return to furniture storage, green/red tile validation, autosaves per apartment
 ## - Facing-tile [E] interaction parented to each furniture object (moves with it!)
 ## - Autonomous wandering Mochi cat (BFS pathing around moved furniture + solid collision)
 
@@ -23,8 +21,8 @@ const SKYLINE_QUEST: QuestRes = preload("res://data/quests/apartment_skyline_pho
 const LIGHT_TEXTURE: Texture2D = preload("res://assets/textures/light_radial.png")
 
 const TILE: int = 32
-const WORLD_W: int = 22 * TILE # 704px
-const WORLD_H: int = 12 * TILE # 384px
+var WORLD_W: int = 22 * TILE # Dynamic per apartment
+var WORLD_H: int = 12 * TILE # Dynamic per apartment
 
 const PHOTO_SUBJECT_DEFS: Dictionary = {
 	"drums": {
@@ -45,6 +43,24 @@ const PHOTO_SUBJECT_DEFS: Dictionary = {
 		"subject_tag": &"lofi_desk",
 		"photo_tags": ["cozy", "editorial"],
 	},
+	"neon_cat_tree": {
+		"subject_id": "apt_cat_tree",
+		"subject_label": "Neon Cat Tree",
+		"subject_tag": &"neon_cat_tree",
+		"photo_tags": ["cozy"],
+	},
+	"studio_ring_light": {
+		"subject_id": "apt_ring_light",
+		"subject_label": "Studio Ring Light",
+		"subject_tag": &"studio_ring_light",
+		"photo_tags": ["editorial", "portrait"],
+	},
+	"arcade_cabinet": {
+		"subject_id": "apt_arcade",
+		"subject_label": "Midnight Arcade Cab",
+		"subject_tag": &"arcade_cabinet",
+		"photo_tags": ["event", "street"],
+	},
 }
 
 @onready var photography_system: CanvasLayer = $PhotographySystem
@@ -52,6 +68,7 @@ const PHOTO_SUBJECT_DEFS: Dictionary = {
 @onready var cam: Camera2D = $Camera2D
 
 var grid: RefCounted
+var arch_root: Node2D
 var room_sort: Node2D
 var rug_layer: Node2D
 var overlay_node: Node2D
@@ -65,6 +82,7 @@ var lamp_on: bool = true
 ## Carry / Arrange Mode state
 var build_mode: bool = false
 var carrying_id: String = ""
+var carrying_from_storage: bool = false
 var carry_origin_prev: Vector2i = Vector2i.ZERO
 var carry_rot_prev: int = 0
 var carry_rot: int = 0
@@ -78,22 +96,77 @@ func _ready() -> void:
 	GameState.set_input_mode(GameState.InputMode.EXPLORE)
 
 	_build_catalog()
-	_build_static_architecture()
-	_build_camera_and_lights()
-	_load_or_init_layout()
+	_build_layers_and_lights()
 	_spawn_mochi()
 	_setup_player()
 	_build_overlay()
-	_register_skyline_photo_subject()
+	_rebuild_apartment(true)
+
+	EventBus.apartment_changed.connect(_on_apartment_changed)
+
+
+func _on_apartment_changed(_apartment_id: String) -> void:
+	if build_mode:
+		_exit_build_mode(true)
+	_rebuild_apartment(false)
+
+
+func _rebuild_apartment(allow_pending_spawn: bool) -> void:
+	var apt_def: Dictionary = GameState.get_active_apartment_def()
+	grid.call("configure_floor_plan", apt_def)
+	WORLD_W = int(grid.get("map_cols")) * TILE
+	WORLD_H = int(grid.get("map_rows")) * TILE
+
+	# Clear existing furniture nodes
+	for iid_var: Variant in furniture_nodes.keys():
+		var fn: Node = furniture_nodes[iid_var] as Node
+		if is_instance_valid(fn):
+			fn.queue_free()
+	furniture_nodes.clear()
+
+	# Rebuild static room architecture + skyline subject
+	if arch_root != null and is_instance_valid(arch_root):
+		arch_root.queue_free()
+	arch_root = Node2D.new()
+	arch_root.name = "ApartmentArchitecture"
+	add_child(arch_root)
+	move_child(arch_root, 0)
+
+	_build_static_architecture(apt_def)
+	_register_skyline_photo_subject(apt_def)
+	_load_or_init_layout(apt_def)
+
+	# Reposition Mochi & Player to the active apartment's spawn cells
+	var spawn_arr: Array = Array(apt_def.get("spawn_cell", [7, 6]))
+	var spawn_cell := Vector2i(int(spawn_arr[0]), int(spawn_arr[1])) if spawn_arr.size() >= 2 else Vector2i(7, 6)
+	var mochi_arr: Array = Array(apt_def.get("mochi_cell", [8, 7]))
+	var mochi_cell := Vector2i(int(mochi_arr[0]), int(mochi_arr[1])) if mochi_arr.size() >= 2 else Vector2i(8, 7)
+
+	if mochi != null and is_instance_valid(mochi):
+		mochi.call("setup", grid, mochi_cell)
+
+	if player != null:
+		if allow_pending_spawn and GameState.has_pending_spawn:
+			player.position = GameState.pending_spawn_pos
+			GameState.has_pending_spawn = false
+		else:
+			player.position = RoomGridScript.cell_to_world_center(spawn_cell)
+
+	if cam != null and player != null:
+		var half_w: float = 320.0
+		var half_h: float = 180.0
+		var cx: float = clampf(player.global_position.x, half_w, maxf(half_w, float(WORLD_W) - half_w))
+		var cy: float = clampf(player.global_position.y - 16.0, half_h, maxf(half_h, float(WORLD_H) - half_h))
+		cam.position = Vector2(cx, cy)
 
 
 func _process(_delta: float) -> void:
 	if cam != null and player != null and not bool(cam.get_meta("photo_override", false)):
-		# Smoothly clamp camera within the 22x12 tile apartment bounds
+		# Smoothly clamp camera within the active apartment bounds
 		var half_w: float = 320.0
 		var half_h: float = 180.0
-		var target_x: float = clampf(player.global_position.x, half_w, float(WORLD_W) - half_w)
-		var target_y: float = clampf(player.global_position.y - 16.0, half_h, float(WORLD_H) - half_h)
+		var target_x: float = clampf(player.global_position.x, half_w, maxf(half_w, float(WORLD_W) - half_w))
+		var target_y: float = clampf(player.global_position.y - 16.0, half_h, maxf(half_h, float(WORLD_H) - half_h))
 		cam.position = cam.position.lerp(Vector2(target_x, target_y), 0.14)
 	if overlay_node != null:
 		overlay_node.queue_redraw()
@@ -118,6 +191,11 @@ func _unhandled_input(event: InputEvent) -> void:
 		hover_cell = RoomGridScript.world_to_cell(world_m)
 		use_mouse_cursor = true
 	elif event is InputEventKey and event.pressed:
+		var kev := event as InputEventKey
+		if not kev.echo and (kev.physical_keycode == KEY_T or kev.keycode == KEY_T):
+			_handle_build_storage_toggle()
+			get_viewport().set_input_as_handled()
+			return
 		if event.is_action_pressed("move_left") or event.is_action_pressed("move_right") or event.is_action_pressed("move_up") or event.is_action_pressed("move_down"):
 			use_mouse_cursor = false
 
@@ -154,7 +232,7 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 # ---------------------------------------------------------------------------
-# Catalog & Starter Room Layout (Exact match to floor plan sketch!)
+# Catalog & Per-Apartment Default Layout
 # ---------------------------------------------------------------------------
 
 func _make_item(
@@ -198,28 +276,28 @@ func _build_catalog() -> void:
 	var SOLID: int = FurnitureRes.PlacementLayer.FLOOR_SOLID
 	var RUG: int = FurnitureRes.PlacementLayer.RUG
 
-	# Main Room (16x12)
+	# Main Room starter items
 	_make_item("pc_desk", "PC desk", Vector2i(3, 1), SOLID,
 		Color("#6b4938"), Color("#2c1d18"), true, true,
 		"coding", "[E] Open PC Desktop", "", false, false, Color("#24d2f5"), 16)
 	_make_item("speaker", "Speaker", Vector2i(1, 2), SOLID,
 		Color("#2e3148"), Color("#181928"), true, true,
-		"wip", "[E] Lo-Fi Speaker (WIP)", "Music player minigame coming soon! (WIP)", false, false, Color("#606890"), 14)
+		"music", "[E] Lofi Beat Jam", "", false, false, Color("#606890"), 14)
 	_make_item("vinyl", "Vinyl", Vector2i(2, 1), SOLID,
 		Color("#282d44"), Color("#161826"), true, true,
-		"wip", "[E] Vinyl Turntable (WIP)", "Vinyl records & lofi playlist coming soon! (WIP)", false, false, Color("#c84eff"), 10)
+		"music", "[E] Lofi Beat Jam", "", false, false, Color("#c84eff"), 10)
 	_make_item("plant", "Plant", Vector2i(1, 1), SOLID,
 		Color("#3f7b62"), Color("#1e4033"), false, true,
-		"wip", "[E] Water Plant (WIP)", "Plant care coming soon! (WIP)", true, false, Color("#6cc99b"), 14)
+		"plant", "[E] Water Plant", "", true, false, Color("#6cc99b"), 14)
 	_make_item("books", "Books", Vector2i(2, 1), SOLID,
 		Color("#694632"), Color("#2b1c14"), true, true,
-		"wip", "[E] Bookshelf (WIP)", "Lore & skill books coming soon! (WIP)", false, false, Color("#b88a62"), 22)
+		"books", "[E] Study Skill Book", "", false, false, Color("#b88a62"), 22)
 	_make_item("wardrobe", "Wardrobe", Vector2i(1, 2), SOLID,
 		Color("#644434"), Color("#2b1c16"), true, true,
 		"wardrobe", "[E] Open Wardrobe", "", false, false, Color("#d49a6a"), 18)
 	_make_item("drums", "Drums", Vector2i(3, 3), SOLID,
 		Color("#8d3c65"), Color("#3e182d"), false, true,
-		"wip", "[E] Play Drums (WIP)", "Rhythm drum minigame coming soon! (WIP)", true, false, Color("#d98bb3"), 10)
+		"music", "[E] Lofi Beat Jam", "", true, false, Color("#d98bb3"), 10)
 	_make_item("rug", "Rug + spawn", Vector2i(5, 4), RUG,
 		Color("#40315a"), Color("#b88ab3"), true, false,
 		"", "", "", false, false, Color(0, 0, 0, 0), 0)
@@ -230,22 +308,64 @@ func _build_catalog() -> void:
 		Color("#7c5784"), Color("#33213a"), true, true,
 		"sleep", "[E] Sleep & Save", "", false, true, Color("#d69cb2"), 12)
 
-	# Kitchen (6x7)
+	# Kitchen starter items
 	_make_item("fridge", "Fridge", Vector2i(1, 1), SOLID,
 		Color("#54968f"), Color("#234240"), false, true,
 		"fridge", "[E] Grab Snack ($16)", "", false, false, Color("#98e0d8"), 20)
 	_make_item("stove", "Stove", Vector2i(1, 1), SOLID,
 		Color("#90546e"), Color("#3e202e"), false, true,
-		"wip", "[E] Cook Meal (WIP)", "Cooking & recipes coming soon! (WIP)", false, false, Color("#f2a6c4"), 12)
+		"cook", "[E] Cook Meal", "", false, false, Color("#f2a6c4"), 12)
 	_make_item("sink_cay", "Sink, çay", Vector2i(3, 1), SOLID,
 		Color("#8a4e67"), Color("#3d1f2d"), true, true,
-		"wip", "[E] Brew Çay (WIP)", "Çay Brewing (Tavşan Kanı) minigame coming soon! (WIP)", false, false, Color("#ff7070"), 12)
+		"cay", "[E] Brew Çay (Tavşan Kanı)", "", false, false, Color("#ff7070"), 12)
 	_make_item("table", "Table", Vector2i(2, 1), SOLID,
 		Color("#664336"), Color("#2d1c16"), true, true,
-		"wip", "[E] Kitchen Table (WIP)", "Eat & invite friends over! (WIP)", false, false, Color("#966854"), 6)
+		"table", "[E] Sit & Eat Bonus", "", false, false, Color("#966854"), 6)
+
+	# Buyable Furniture Shop items (from GameState.FURNITURE_SHOP_CATALOG)
+	for shop_item: Dictionary in GameState.FURNITURE_SHOP_CATALOG:
+		var sid: String = String(shop_item.get("id", ""))
+		if sid.is_empty():
+			continue
+		var fp_arr: Array = Array(shop_item.get("fp", [1, 1]))
+		var fp_vec := Vector2i(int(fp_arr[0]), int(fp_arr[1])) if fp_arr.size() >= 2 else Vector2i(1, 1)
+		var s_layer: int = int(shop_item.get("layer", SOLID))
+		var s_blocks: bool = bool(shop_item.get("blocks", s_layer == SOLID))
+		var s_fill := Color(String(shop_item.get("fill", "#5a3d7a")))
+		var s_border := Color(String(shop_item.get("border", "#241438")))
+		var s_accent := Color(String(shop_item.get("accent", "#45f0ff")))
+		var s_overhang: int = int(shop_item.get("overhang", 12))
+		var s_ik: String = String(shop_item.get("interaction_kind", ""))
+		var s_prompt: String = String(shop_item.get("prompt", ""))
+		_make_item(
+			sid,
+			String(shop_item.get("name", sid)),
+			fp_vec,
+			s_layer,
+			s_fill,
+			s_border,
+			fp_vec.x != fp_vec.y,
+			s_blocks,
+			s_ik,
+			s_prompt,
+			"",
+			false,
+			false,
+			s_accent,
+			s_overhang
+		)
 
 
-func _default_layout() -> Array[Dictionary]:
+func _parse_rect(arr_var: Variant, fallback: Rect2i) -> Rect2i:
+	if arr_var is Array and (arr_var as Array).size() >= 4:
+		var a: Array = arr_var as Array
+		return Rect2i(int(a[0]), int(a[1]), int(a[2]), int(a[3]))
+	return fallback
+
+
+func _default_layout_for_apartment(apt_def: Dictionary) -> Array[Dictionary]:
+	var kitch_r: Rect2i = _parse_rect(apt_def.get("kitchen_rect", null), RoomGridScript.KITCHEN_FLOOR_RECT)
+	var kx: int = kitch_r.position.x
 	return [
 		{"id": "pc_desk", "cell": [0, 3], "rot": 0},
 		{"id": "speaker", "cell": [3, 3], "rot": 0},
@@ -257,16 +377,20 @@ func _default_layout() -> Array[Dictionary]:
 		{"id": "rug", "cell": [5, 5], "rot": 0},
 		{"id": "lamp", "cell": [11, 7], "rot": 0},
 		{"id": "bed", "cell": [12, 7], "rot": 0},
-		{"id": "fridge", "cell": [16, 3], "rot": 0},
-		{"id": "stove", "cell": [17, 3], "rot": 0},
-		{"id": "sink_cay", "cell": [18, 3], "rot": 0},
-		{"id": "table", "cell": [18, 5], "rot": 0},
+		{"id": "fridge", "cell": [kx, 3], "rot": 0},
+		{"id": "stove", "cell": [kx + 1, 3], "rot": 0},
+		{"id": "sink_cay", "cell": [kx + 2, 3], "rot": 0},
+		{"id": "table", "cell": [kx + 2, 5], "rot": 0},
 	]
 
 
-func _load_or_init_layout() -> void:
-	var saved_var: Variant = GameState.room_layouts.get("apartment", null)
-	var layout: Array = saved_var if (saved_var is Array and not (saved_var as Array).is_empty()) else _default_layout()
+func _load_or_init_layout(apt_def: Dictionary) -> void:
+	var apt_id: String = GameState.current_apartment_id
+	var saved_var: Variant = GameState.room_layouts.get(apt_id, null)
+	if (not (saved_var is Array) or (saved_var as Array).is_empty()) and apt_id == "starter_lofi":
+		saved_var = GameState.room_layouts.get("apartment", null)
+	var def_layout: Array[Dictionary] = _default_layout_for_apartment(apt_def)
+	var layout: Array = saved_var if (saved_var is Array and not (saved_var as Array).is_empty()) else def_layout
 
 	for entry_var: Variant in layout:
 		if not (entry_var is Dictionary):
@@ -287,8 +411,8 @@ func _load_or_init_layout() -> void:
 		else:
 			push_warning("Skipped invalid saved furniture placement: %s at %s" % [iid, str(origin)])
 
-	# Ensure any newly added catalog item gets placed at its default slot if missing
-	for def_entry: Dictionary in _default_layout():
+	# Ensure any newly added starter catalog item gets placed at its default slot if missing
+	for def_entry: Dictionary in def_layout:
 		var did: String = String(def_entry["id"])
 		if not grid.placed.has(did) and catalog.has(did):
 			var dorig := Vector2i(int(def_entry["cell"][0]), int(def_entry["cell"][1]))
@@ -299,131 +423,10 @@ func _load_or_init_layout() -> void:
 
 
 # ---------------------------------------------------------------------------
-# Static Room Architecture (Main 16x12 + Kitchen 6x7 + Window + Shared Doorway)
+# Modular Static Room Architecture (Data-Driven from APARTMENT_CATALOG)
 # ---------------------------------------------------------------------------
 
-func _build_static_architecture() -> void:
-	# Dark outer backdrop for empty space below kitchen (cols 16..21, rows 7..11)
-	var bg := ColorRect.new()
-	bg.color = Color("#0c0c14")
-	bg.position = Vector2(-200, -100)
-	bg.size = Vector2(WORLD_W + 400, WORLD_H + 200)
-	bg.z_index = -50
-	add_child(bg)
-
-	# Back walls (rows 0..2)
-	_make_rect("MainWall", Rect2(0, 0, 16 * TILE, 3 * TILE), Color("#26223e"), -35)
-	_make_rect("KitchenWall", Rect2(16 * TILE, 0, 6 * TILE, 3 * TILE), Color("#23203b"), -35)
-
-	# Walkable floors
-	_make_rect("MainFloor", Rect2(0, 3 * TILE, 16 * TILE, 9 * TILE), Color("#4a3339"), -34)
-	_make_rect("KitchenFloor", Rect2(16 * TILE, 3 * TILE, 6 * TILE, 4 * TILE), Color("#4f3840"), -34)
-
-	# Panoramic Window: Istanbul skyline, moon, rain (cols 2..12, rows 0..2)
-	var win_rect := Rect2(2 * TILE, 14, 11 * TILE, 3 * TILE - 22)
-	var win_panel := _make_rect("IstanbulWindow", win_rect, Color("#604474"), -30)
-	var win_border := ReferenceRect.new()
-	win_border.position = win_rect.position
-	win_border.size = win_rect.size
-	win_border.border_color = Color("#8ee6f5")
-	win_border.border_width = 2.0
-	win_border.editor_only = false
-	win_border.z_index = -29
-	add_child(win_border)
-	win_panel.z_index = -30
-
-	var win_lbl := Label.new()
-	win_lbl.text = "Window: Istanbul skyline, moon, rain"
-	win_lbl.position = win_rect.position + Vector2(0, win_rect.size.y * 0.5 - 8)
-	win_lbl.size = Vector2(win_rect.size.x, 16)
-	win_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	win_lbl.add_theme_font_size_override("font_size", 10)
-	win_lbl.add_theme_color_override("font_color", Color(0.95, 0.94, 1.0))
-	win_lbl.z_index = -28
-	add_child(win_lbl)
-
-	# Rain streaks over window
-	var rain := CPUParticles2D.new()
-	rain.name = "WindowRain"
-	rain.position = win_rect.position + Vector2(win_rect.size.x * 0.5, 4)
-	rain.emission_shape = CPUParticles2D.EMISSION_SHAPE_RECTANGLE
-	rain.emission_rect_extents = Vector2(win_rect.size.x * 0.48, 4)
-	rain.direction = Vector2(-0.2, 1.0)
-	rain.spread = 2.0
-	rain.gravity = Vector2.ZERO
-	rain.initial_velocity_min = 95.0
-	rain.initial_velocity_max = 135.0
-	rain.lifetime = 0.55
-	rain.amount = 28
-	rain.color = Color(0.65, 0.94, 1.0, 0.35)
-	rain.z_index = -27
-	add_child(rain)
-
-	# Kitchen label (below top-right HUD card)
-	var k_lbl := Label.new()
-	k_lbl.text = "Kitchen"
-	k_lbl.position = Vector2(16 * TILE, 54)
-	k_lbl.size = Vector2(6 * TILE, 18)
-	k_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	k_lbl.add_theme_font_size_override("font_size", 11)
-	k_lbl.add_theme_color_override("font_color", Color(0.95, 0.92, 1.0))
-	k_lbl.z_index = -28
-	add_child(k_lbl)
-
-	# Front door visual (cols 7..8, bottom edge row 11)
-	var door_rect := Rect2(7 * TILE + 2, 12 * TILE - 10, 2 * TILE - 4, 10)
-	_make_rect("FrontDoor", door_rect, Color("#c79b5b"), -22)
-	var door_lbl := Label.new()
-	door_lbl.text = "Front door"
-	door_lbl.position = Vector2(6 * TILE, 12 * TILE - 38)
-	door_lbl.size = Vector2(4 * TILE, 14)
-	door_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	door_lbl.add_theme_font_size_override("font_size", 9)
-	door_lbl.add_theme_color_override("font_color", Color(0.96, 0.92, 0.85))
-	door_lbl.z_index = -21
-	add_child(door_lbl)
-
-	# Shared wall dividers visual (gap on rows 4..5!)
-	_make_rect("SharedWallTop", Rect2(16 * TILE - 4, 0, 8, 4 * TILE), Color("#141322"), -18)
-	_make_rect("SharedWallBot", Rect2(16 * TILE - 4, 6 * TILE, 8, 6 * TILE), Color("#141322"), -18)
-	# Subtle outer room walls visual
-	_make_rect("OuterBotKitchen", Rect2(16 * TILE, 7 * TILE, 6 * TILE, 8), Color("#141322"), -18)
-	_make_rect("OuterRightKitchen", Rect2(22 * TILE, 0, 8, 7 * TILE + 8), Color("#141322"), -18)
-	_make_rect("OuterLeftMain", Rect2(-8, 0, 8, 12 * TILE + 8), Color("#141322"), -18)
-	_make_rect("OuterBotMain", Rect2(0, 12 * TILE, 16 * TILE, 8), Color("#141322"), -18)
-
-	# Layer 1 (1) = world_walls StaticBody2D colliders matching EXACT grid walls
-	var walls := StaticBody2D.new()
-	walls.name = "RoomWalls"
-	walls.collision_layer = 1
-	walls.collision_mask = 0
-	add_child(walls)
-	_add_wall_rect(walls, Rect2(-16, -16, WORLD_W + 32, 3 * TILE + 16))      # Back wall (rows 0..2)
-	_add_wall_rect(walls, Rect2(-16, 0, 16, 12 * TILE + 16))                 # Left wall
-	_add_wall_rect(walls, Rect2(0, 12 * TILE, 16 * TILE, 16))                # Main room bottom wall
-	_add_wall_rect(walls, Rect2(16 * TILE, 7 * TILE, 6 * TILE + 16, 16))     # Kitchen bottom wall
-	_add_wall_rect(walls, Rect2(22 * TILE, 0, 16, 7 * TILE + 16))            # Kitchen right wall
-	# Shared wall with OPEN 2-tile doorway on rows 4..5!
-	_add_wall_rect(walls, Rect2(16 * TILE - 4, 3 * TILE, 8, TILE))           # Wall segment at row 3
-	_add_wall_rect(walls, Rect2(16 * TILE - 4, 6 * TILE, 8, 6 * TILE + 16))  # Wall segment rows 6..11
-
-	# Floor-grid decorative lines (always faint, brighter in BUILD mode!)
-	var floor_grid := Node2D.new()
-	floor_grid.name = "FloorGrid"
-	floor_grid.z_index = -26
-	floor_grid.draw.connect(func() -> void:
-		var line_col := Color(0.85, 0.80, 0.96, 0.08)
-		for x: int in range(0, 17):
-			floor_grid.draw_line(Vector2(x * TILE, 0), Vector2(x * TILE, 12 * TILE), line_col, 1.0)
-		for y: int in range(0, 13):
-			floor_grid.draw_line(Vector2(0, y * TILE), Vector2(16 * TILE, y * TILE), line_col, 1.0)
-		for x: int in range(16, 23):
-			floor_grid.draw_line(Vector2(x * TILE, 0), Vector2(x * TILE, 7 * TILE), line_col, 1.0)
-		for y: int in range(0, 8):
-			floor_grid.draw_line(Vector2(16 * TILE, y * TILE), Vector2(22 * TILE, y * TILE), line_col, 1.0)
-	)
-	add_child(floor_grid)
-
+func _build_layers_and_lights() -> void:
 	rug_layer = Node2D.new()
 	rug_layer.name = "RugLayer"
 	rug_layer.z_index = -20
@@ -434,28 +437,6 @@ func _build_static_architecture() -> void:
 	room_sort.y_sort_enabled = true
 	add_child(room_sort)
 
-
-func _make_rect(node_name: String, rect: Rect2, col: Color, z: int) -> ColorRect:
-	var cr := ColorRect.new()
-	cr.name = node_name
-	cr.position = rect.position
-	cr.size = rect.size
-	cr.color = col
-	cr.z_index = z
-	add_child(cr)
-	return cr
-
-
-func _add_wall_rect(parent_body: StaticBody2D, rect: Rect2) -> void:
-	var col := CollisionShape2D.new()
-	var box := RectangleShape2D.new()
-	box.size = rect.size
-	col.shape = box
-	col.position = rect.position + rect.size * 0.5
-	parent_body.add_child(col)
-
-
-func _build_camera_and_lights() -> void:
 	var mood := CanvasModulate.new()
 	mood.name = "MidnightMood"
 	mood.color = Color(0.95, 0.94, 1.0, 1.0)
@@ -474,6 +455,178 @@ func _build_camera_and_lights() -> void:
 		cam.zoom = Vector2.ONE
 
 
+func _build_static_architecture(apt_def: Dictionary) -> void:
+	var main_r: Rect2i = _parse_rect(apt_def.get("main_rect", null), RoomGridScript.MAIN_FLOOR_RECT)
+	var kitch_r: Rect2i = _parse_rect(apt_def.get("kitchen_rect", null), RoomGridScript.KITCHEN_FLOOR_RECT)
+	var shared_x: int = int(apt_def.get("shared_wall_x", 15))
+	var doorway_rows_raw: Array = Array(apt_def.get("doorway_rows", [4, 5]))
+	var doorway_rows: Array[int] = []
+	for dr: Variant in doorway_rows_raw:
+		doorway_rows.append(int(dr))
+	var door_col: int = int(apt_def.get("door_col", 7))
+	var win_cols_raw: Array = Array(apt_def.get("window_cols", [2, 11]))
+	var win_start_col: int = int(win_cols_raw[0]) if win_cols_raw.size() >= 2 else 2
+	var win_width_cols: int = int(win_cols_raw[1]) if win_cols_raw.size() >= 2 else 11
+	var wall_col := Color(String(apt_def.get("wall_color", "#26223e")))
+	var floor_col := Color(String(apt_def.get("floor_color", "#4a3339")))
+	var kitch_floor_col := Color(String(apt_def.get("kitchen_floor_color", "#4f3840")))
+	var win_text: String = String(apt_def.get("window_label", "Window: Istanbul skyline, moon, rain"))
+
+	# Dark outer backdrop
+	var bg := ColorRect.new()
+	bg.color = Color("#0c0c14")
+	bg.position = Vector2(-240, -140)
+	bg.size = Vector2(WORLD_W + 480, WORLD_H + 280)
+	bg.z_index = -50
+	arch_root.add_child(bg)
+
+	# Back walls (rows 0..main_r.position.y)
+	_make_rect("MainWall", Rect2(main_r.position.x * TILE, 0, main_r.size.x * TILE, main_r.position.y * TILE), wall_col, -35)
+	_make_rect("KitchenWall", Rect2(kitch_r.position.x * TILE, 0, kitch_r.size.x * TILE, kitch_r.position.y * TILE), wall_col.darkened(0.06), -35)
+
+	# Walkable floors
+	_make_rect("MainFloor", Rect2(main_r.position * TILE, main_r.size * TILE), floor_col, -34)
+	_make_rect("KitchenFloor", Rect2(kitch_r.position * TILE, kitch_r.size * TILE), kitch_floor_col, -34)
+
+	# Panoramic Window
+	var win_rect := Rect2(win_start_col * TILE, 14, win_width_cols * TILE, main_r.position.y * TILE - 22)
+	var win_panel := _make_rect("IstanbulWindow", win_rect, Color("#604474"), -30)
+	var win_border := ReferenceRect.new()
+	win_border.position = win_rect.position
+	win_border.size = win_rect.size
+	win_border.border_color = Color("#8ee6f5")
+	win_border.border_width = 2.0
+	win_border.editor_only = false
+	win_border.z_index = -29
+	arch_root.add_child(win_border)
+	win_panel.z_index = -30
+
+	var win_lbl := Label.new()
+	win_lbl.text = win_text
+	win_lbl.position = win_rect.position + Vector2(0, win_rect.size.y * 0.5 - 8)
+	win_lbl.size = Vector2(win_rect.size.x, 16)
+	win_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	win_lbl.add_theme_font_size_override("font_size", 10)
+	win_lbl.add_theme_color_override("font_color", Color(0.95, 0.94, 1.0))
+	win_lbl.z_index = -28
+	arch_root.add_child(win_lbl)
+
+	# Rain streaks over window
+	var rain := CPUParticles2D.new()
+	rain.name = "WindowRain"
+	rain.position = win_rect.position + Vector2(win_rect.size.x * 0.5, 4)
+	rain.emission_shape = CPUParticles2D.EMISSION_SHAPE_RECTANGLE
+	rain.emission_rect_extents = Vector2(win_rect.size.x * 0.48, 4)
+	rain.direction = Vector2(-0.2, 1.0)
+	rain.spread = 2.0
+	rain.gravity = Vector2.ZERO
+	rain.initial_velocity_min = 95.0
+	rain.initial_velocity_max = 135.0
+	rain.lifetime = 0.55
+	rain.amount = 28
+	rain.color = Color(0.65, 0.94, 1.0, 0.35)
+	rain.z_index = -27
+	arch_root.add_child(rain)
+
+	# Kitchen label
+	var k_lbl := Label.new()
+	k_lbl.text = "Kitchen"
+	k_lbl.position = Vector2(kitch_r.position.x * TILE, 54)
+	k_lbl.size = Vector2(kitch_r.size.x * TILE, 18)
+	k_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	k_lbl.add_theme_font_size_override("font_size", 11)
+	k_lbl.add_theme_color_override("font_color", Color(0.95, 0.92, 1.0))
+	k_lbl.z_index = -28
+	arch_root.add_child(k_lbl)
+
+	# Front door visual (door_col..door_col+1, bottom edge of main_r)
+	var door_rect := Rect2(door_col * TILE + 2, main_r.end.y * TILE - 10, 2 * TILE - 4, 10)
+	_make_rect("FrontDoor", door_rect, Color("#c79b5b"), -22)
+	var door_lbl := Label.new()
+	door_lbl.text = "Front door"
+	door_lbl.position = Vector2((door_col - 1) * TILE, main_r.end.y * TILE - 38)
+	door_lbl.size = Vector2(4 * TILE, 14)
+	door_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	door_lbl.add_theme_font_size_override("font_size", 9)
+	door_lbl.add_theme_color_override("font_color", Color(0.96, 0.92, 0.85))
+	door_lbl.z_index = -21
+	arch_root.add_child(door_lbl)
+
+	# Outer room walls visual
+	_make_rect("OuterBotKitchen", Rect2(kitch_r.position.x * TILE, kitch_r.end.y * TILE, kitch_r.size.x * TILE, 8), Color("#141322"), -18)
+	_make_rect("OuterRightKitchen", Rect2(kitch_r.end.x * TILE, 0, 8, kitch_r.end.y * TILE + 8), Color("#141322"), -18)
+	_make_rect("OuterLeftMain", Rect2(-8, 0, 8, main_r.end.y * TILE + 8), Color("#141322"), -18)
+	_make_rect("OuterBotMain", Rect2(main_r.position.x * TILE, main_r.end.y * TILE, main_r.size.x * TILE, 8), Color("#141322"), -18)
+
+	# Layer 1 (1) = world_walls StaticBody2D colliders matching EXACT grid walls
+	var walls := StaticBody2D.new()
+	walls.name = "RoomWalls"
+	walls.collision_layer = 1
+	walls.collision_mask = 0
+	arch_root.add_child(walls)
+	_add_wall_rect(walls, Rect2(-16, -16, WORLD_W + 32, main_r.position.y * TILE + 16))
+	_add_wall_rect(walls, Rect2(-16, 0, 16, main_r.end.y * TILE + 16))
+	_add_wall_rect(walls, Rect2(main_r.position.x * TILE, main_r.end.y * TILE, main_r.size.x * TILE, 16))
+	_add_wall_rect(walls, Rect2(kitch_r.position.x * TILE, kitch_r.end.y * TILE, kitch_r.size.x * TILE + 16, 16))
+	_add_wall_rect(walls, Rect2(kitch_r.end.x * TILE, 0, 16, kitch_r.end.y * TILE + 16))
+
+	# Shared wall segments (visual + colliders) respecting shared_wall_x & doorway_rows
+	if shared_x >= 0:
+		var div_x: float = float((shared_x + 1) * TILE)
+		var seg_start: int = -1
+		for r: int in range(0, main_r.end.y + 1):
+			var is_solid_row: bool = (r < main_r.end.y) and (not doorway_rows.has(r))
+			if is_solid_row and seg_start < 0:
+				seg_start = r
+			elif not is_solid_row and seg_start >= 0:
+				var seg_h_rows: int = r - seg_start
+				_make_rect("SharedWall_%d" % seg_start, Rect2(div_x - 4.0, float(seg_start * TILE), 8.0, float(seg_h_rows * TILE)), Color("#141322"), -18)
+				var col_top: int = maxi(seg_start, main_r.position.y)
+				if r > col_top:
+					var extra_bot: float = 16.0 if r == main_r.end.y else 0.0
+					_add_wall_rect(walls, Rect2(div_x - 4.0, float(col_top * TILE), 8.0, float((r - col_top) * TILE) + extra_bot))
+				seg_start = -1
+
+	# Floor-grid decorative lines
+	var floor_grid := Node2D.new()
+	floor_grid.name = "FloorGrid"
+	floor_grid.z_index = -26
+	var draw_main: Rect2i = main_r
+	var draw_kitch: Rect2i = kitch_r
+	floor_grid.draw.connect(func() -> void:
+		var line_col := Color(0.85, 0.80, 0.96, 0.08)
+		for x: int in range(draw_main.position.x, draw_main.end.x + 1):
+			floor_grid.draw_line(Vector2(x * TILE, 0), Vector2(x * TILE, draw_main.end.y * TILE), line_col, 1.0)
+		for y: int in range(0, draw_main.end.y + 1):
+			floor_grid.draw_line(Vector2(draw_main.position.x * TILE, y * TILE), Vector2(draw_main.end.x * TILE, y * TILE), line_col, 1.0)
+		for x: int in range(draw_kitch.position.x, draw_kitch.end.x + 1):
+			floor_grid.draw_line(Vector2(x * TILE, 0), Vector2(x * TILE, draw_kitch.end.y * TILE), line_col, 1.0)
+		for y: int in range(0, draw_kitch.end.y + 1):
+			floor_grid.draw_line(Vector2(draw_kitch.position.x * TILE, y * TILE), Vector2(draw_kitch.end.x * TILE, y * TILE), line_col, 1.0)
+	)
+	arch_root.add_child(floor_grid)
+
+
+func _make_rect(node_name: String, rect: Rect2, col: Color, z: int) -> ColorRect:
+	var cr := ColorRect.new()
+	cr.name = node_name
+	cr.position = rect.position
+	cr.size = rect.size
+	cr.color = col
+	cr.z_index = z
+	arch_root.add_child(cr)
+	return cr
+
+
+func _add_wall_rect(parent_body: StaticBody2D, rect: Rect2) -> void:
+	var col := CollisionShape2D.new()
+	var box := RectangleShape2D.new()
+	box.size = rect.size
+	col.shape = box
+	col.position = rect.position + rect.size * 0.5
+	parent_body.add_child(col)
+
+
 func _setup_player() -> void:
 	if player == null:
 		return
@@ -481,12 +634,6 @@ func _setup_player() -> void:
 		remove_child(player)
 		room_sort.add_child(player)
 	player.set("tile_handler", self)
-	if GameState.has_pending_spawn:
-		player.position = GameState.pending_spawn_pos
-		GameState.has_pending_spawn = false
-	else:
-		# Spawn right on the rug center: tile (7, 6)
-		player.position = RoomGridScript.cell_to_world_center(Vector2i(7, 6))
 
 
 func _spawn_mochi() -> void:
@@ -499,7 +646,6 @@ func _spawn_mochi() -> void:
 	mochi.set_meta("subject_label", "Mochi the Cat")
 	mochi.set_meta("photo_tags", ["cozy", "portrait"])
 	room_sort.add_child(mochi)
-	mochi.call("setup", grid, Vector2i(8, 7))
 	if photography_system != null and photography_system.has_method("register_subject"):
 		photography_system.register_subject(mochi, {
 			"subject_id": "mochi_cat",
@@ -509,15 +655,18 @@ func _spawn_mochi() -> void:
 		})
 
 
-func _register_skyline_photo_subject() -> void:
+func _register_skyline_photo_subject(apt_def: Dictionary) -> void:
+	var win_cols_raw: Array = Array(apt_def.get("window_cols", [2, 11]))
+	var win_start: float = float(int(win_cols_raw[0])) if win_cols_raw.size() >= 2 else 2.0
+	var win_w: float = float(int(win_cols_raw[1])) if win_cols_raw.size() >= 2 else 11.0
 	var skyline_marker := Node2D.new()
 	skyline_marker.name = "CyberSkylineSubject"
-	skyline_marker.position = Vector2(7.5 * TILE, 1.5 * TILE)
+	skyline_marker.position = Vector2((win_start + win_w * 0.5) * TILE, 1.5 * TILE)
 	skyline_marker.set_meta("subject_tag", &"cyber_skyline")
 	skyline_marker.set_meta("subject_id", "apt_skyline")
 	skyline_marker.set_meta("subject_label", "Istanbul Rain Skyline")
 	skyline_marker.set_meta("photo_tags", ["landscape", "street"])
-	add_child(skyline_marker)
+	arch_root.add_child(skyline_marker)
 	if photography_system != null and photography_system.has_method("register_subject"):
 		photography_system.register_subject(skyline_marker, {
 			"subject_id": "apt_skyline",
@@ -697,6 +846,34 @@ func try_facing_interact(facing_cell: Vector2i, player_cell: Vector2i) -> bool:
 				lamp_light.visible = lamp_on
 			EventBus.toast_requested.emit("Lamp %s" % ("ON" if lamp_on else "OFF"), Color(1.0, 0.80, 0.44))
 			return true
+		"cay":
+			EventBus.hobby_minigame_requested.emit("cay")
+			return true
+		"cook":
+			EventBus.hobby_minigame_requested.emit("cook")
+			return true
+		"music":
+			EventBus.hobby_minigame_requested.emit("music")
+			return true
+		"books":
+			EventBus.hobby_minigame_requested.emit("books")
+			return true
+		"plant":
+			var watered: bool = GameState.water_plant()
+			if watered and is_instance_valid(SfxManager):
+				SfxManager.play("cay")
+			return true
+		"table":
+			var held_def: Dictionary = GameState.get_held_item_def()
+			if not held_def.is_empty() and String(held_def.get("kind", "")) == "food":
+				if GameState.use_held_item():
+					GameState.restore_energy(8)
+					if is_instance_valid(SfxManager):
+						SfxManager.play("eat")
+					EventBus.toast_requested.emit("Cozy table meal! (+8 Bonus Energy)", Color(0.37, 0.95, 0.70))
+			else:
+				EventBus.toast_requested.emit("Hold food [1-8] and press [E] here for +8 bonus Energy!", Color(1.0, 0.77, 0.36))
+			return true
 		"wip":
 			EventBus.toast_requested.emit(String(res.get("wip_message")), Color(0.68, 0.85, 1.0))
 			return true
@@ -704,15 +881,17 @@ func try_facing_interact(facing_cell: Vector2i, player_cell: Vector2i) -> bool:
 
 
 # ---------------------------------------------------------------------------
-# Carry / Arrange Room Mode ([B] Toggle, [E]/Click Pick Up & Place, [R] Rotate)
+# Carry / Arrange Room Mode ([B] Toggle, [E]/Click Pick Up & Place, [R] Rotate, [T] Storage)
 # ---------------------------------------------------------------------------
 
 func _enter_build_mode() -> void:
 	build_mode = true
 	carrying_id = ""
+	carrying_from_storage = false
 	layout_dirty = false
 	GameState.set_input_mode(GameState.InputMode.BUILD)
-	EventBus.toast_requested.emit("Arrange Mode: [E]/Click Pick Up, [R] Rotate, [ESC]/[B] Done", Color(0.28, 0.96, 1.0))
+	var extra: String = " | [T] Place Stored (%d)" % GameState.stored_furniture_ids.size() if not GameState.stored_furniture_ids.is_empty() else ""
+	EventBus.toast_requested.emit("Arrange Mode: [E]/Click Pick Up, [R] Rotate%s, [ESC]/[B] Done" % extra, Color(0.28, 0.96, 1.0))
 
 
 func _exit_build_mode(save_now: bool) -> void:
@@ -731,11 +910,13 @@ func get_build_prompt_text() -> String:
 		var fp: Vector2i = res.get_rotated_footprint(carry_rot)
 		var ok: bool = _can_place_carried(cell)
 		var state_txt: String = "Place" if ok else "BLOCKED"
-		return "[E] %s (%dx%d) [R] Rot [ESC]" % [state_txt, fp.x, fp.y]
+		var store_hint: String = " [T] Store" if GameState.owned_furniture_ids.has(carrying_id) else ""
+		return "[E] %s (%dx%d) [R] Rot%s [ESC]" % [state_txt, fp.x, fp.y, store_hint]
+	var stored_hint: String = " | [T] Place Stored (%d)" % GameState.stored_furniture_ids.size() if GameState.stored_furniture_ids.size() > 0 else ""
 	var hit_id: String = String(grid.call("get_solid_or_rug_at", cell))
 	if not hit_id.is_empty() and catalog.has(hit_id):
-		return "[E] Move %s  [B] Done" % String(catalog[hit_id].get("display_name"))
-	return "Arrange Mode — face/click item  [B] Done"
+		return "[E] Move %s%s  [B] Done" % [String(catalog[hit_id].get("display_name")), stored_hint]
+	return "Arrange Mode — face/click item%s  [B] Done" % stored_hint
 
 
 func _active_build_cell() -> Vector2i:
@@ -755,6 +936,40 @@ func _can_place_carried(origin: Vector2i) -> bool:
 	return bool(grid.call("can_place", res, origin, carry_rot, carrying_id, pcell, mcell))
 
 
+func _handle_build_storage_toggle() -> void:
+	if carrying_id.is_empty():
+		if GameState.stored_furniture_ids.is_empty():
+			EventBus.toast_requested.emit("No stored furniture! Buy items in PC Browser -> Home Shop.", Color(1.0, 0.77, 0.36))
+			return
+		var next_id: String = GameState.stored_furniture_ids[0]
+		if not catalog.has(next_id):
+			return
+		carrying_id = next_id
+		carrying_from_storage = true
+		carry_rot = 0
+		carry_rot_prev = 0
+		carry_origin_prev = Vector2i(-1, -1)
+		EventBus.toast_requested.emit("Carrying %s from storage! [E]/Click to place." % String(catalog[next_id].get("display_name")), Color(0.28, 0.96, 1.0))
+	else:
+		if GameState.owned_furniture_ids.has(carrying_id):
+			var stored_name: String = String(catalog[carrying_id].get("display_name")) if catalog.has(carrying_id) else carrying_id
+			if furniture_nodes.has(carrying_id):
+				var old_n: Node = furniture_nodes[carrying_id] as Node
+				if is_instance_valid(old_n):
+					old_n.queue_free()
+				furniture_nodes.erase(carrying_id)
+			GameState.mark_furniture_stored(carrying_id)
+			carrying_id = ""
+			carrying_from_storage = false
+			layout_dirty = true
+			_save_layout()
+			if mochi != null:
+				mochi.call("notify_layout_changed")
+			EventBus.toast_requested.emit("Stored %s back in inventory!" % stored_name, Color(1.0, 0.77, 0.36))
+		else:
+			EventBus.toast_requested.emit("Starter furniture stays in the room (move it anywhere!).", Color(1.0, 0.77, 0.36))
+
+
 func _handle_build_confirm() -> void:
 	var cell: Vector2i = _active_build_cell()
 	if carrying_id.is_empty():
@@ -763,6 +978,7 @@ func _handle_build_confirm() -> void:
 			return
 		var entry: Dictionary = grid.placed[hit_id]
 		carrying_id = hit_id
+		carrying_from_storage = false
 		carry_origin_prev = entry["origin"]
 		carry_rot_prev = int(entry["rot"])
 		carry_rot = carry_rot_prev
@@ -776,9 +992,14 @@ func _handle_build_confirm() -> void:
 			var fp: Vector2i = res.get_rotated_footprint(carry_rot)
 			EventBus.toast_requested.emit("Need %dx%d free tiles!" % [fp.x, fp.y], Color(1.0, 0.42, 0.45))
 			return
+		var placed_id: String = carrying_id
+		var was_from_storage: bool = carrying_from_storage
 		grid.call("place_item", res, cell, carry_rot)
 		_spawn_furniture_node(res, cell, carry_rot)
 		carrying_id = ""
+		carrying_from_storage = false
+		if was_from_storage:
+			GameState.mark_furniture_placed(placed_id)
 		if mochi != null:
 			mochi.call("notify_layout_changed")
 		layout_dirty = true
@@ -789,6 +1010,11 @@ func _handle_build_confirm() -> void:
 func _cancel_carry() -> void:
 	if carrying_id.is_empty():
 		return
+	if carrying_from_storage:
+		carrying_id = ""
+		carrying_from_storage = false
+		EventBus.toast_requested.emit("Returned item to storage", Color(1.0, 0.77, 0.36))
+		return
 	var res: Resource = catalog[carrying_id] as Resource
 	grid.call("place_item", res, carry_origin_prev, carry_rot_prev)
 	_spawn_furniture_node(res, carry_origin_prev, carry_rot_prev)
@@ -797,7 +1023,11 @@ func _cancel_carry() -> void:
 
 
 func _save_layout() -> void:
-	GameState.room_layouts["apartment"] = grid.call("serialize_layout")
+	var serialized: Array = grid.call("serialize_layout")
+	var apt_id: String = GameState.current_apartment_id
+	GameState.room_layouts[apt_id] = serialized
+	if apt_id == "starter_lofi":
+		GameState.room_layouts["apartment"] = serialized
 	GameState.save_game()
 	layout_dirty = false
 
@@ -827,9 +1057,11 @@ func _draw_overlay() -> void:
 	if GameState.input_mode != GameState.InputMode.BUILD:
 		return
 
-	# Brighter build grid overlay + red-tinted protected doorway tiles
+	# Brighter build grid overlay + protected doorway tiles (dynamic from active floor plan)
 	var gc := Color(0.45, 0.90, 1.0, 0.22)
-	for r_rect: Rect2i in [RoomGridScript.MAIN_FLOOR_RECT, RoomGridScript.KITCHEN_FLOOR_RECT]:
+	var active_rects: Array = grid.get("floor_rects") as Array
+	for r_var: Variant in active_rects:
+		var r_rect: Rect2i = r_var as Rect2i
 		for x: int in range(r_rect.position.x, r_rect.end.x + 1):
 			overlay_node.draw_line(
 				Vector2(x * TILE, r_rect.position.y * TILE),
@@ -841,7 +1073,9 @@ func _draw_overlay() -> void:
 				Vector2(r_rect.end.x * TILE, y * TILE), gc, 1.0
 			)
 
-	for pc: Vector2i in RoomGridScript.PROTECTED_CELLS:
+	var active_protected: Array = grid.get("protected_cells") as Array
+	for pc_var: Variant in active_protected:
+		var pc: Vector2i = pc_var as Vector2i
 		overlay_node.draw_rect(Rect2(Vector2(pc * TILE), Vector2(TILE, TILE)), Color(1.0, 0.78, 0.30, 0.16), true)
 
 	var cell: Vector2i = _active_build_cell()

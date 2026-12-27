@@ -144,6 +144,8 @@ func _ready() -> void:
 	EventBus.portfolio_changed.connect(func(_cat: String) -> void: _refresh_if_open())
 	EventBus.photo_gigs_changed.connect(_refresh_if_open)
 	EventBus.skills_changed.connect(_refresh_if_open)
+	EventBus.apartment_changed.connect(func(_apt_id: String) -> void: _refresh_if_open())
+	EventBus.buffs_changed.connect(_refresh_if_open)
 	EventBus.quest_accepted.connect(func(_a: Variant, _b: Variant) -> void: _refresh_if_open())
 	EventBus.quest_completed.connect(func(_a: Variant, _b: Variant) -> void: _refresh_if_open())
 	EventBus.player_fainted.connect(func(_fee: int) -> void: _set_open(false))
@@ -1018,13 +1020,15 @@ func _build_skills_tab() -> void:
 	var coding_prog: Dictionary = GameState.get_coding_skill_progress()
 	var photo_prog: Dictionary = GameState.get_skill_progress(GameState.photo_skill_xp)
 	var edit_prog: Dictionary = GameState.get_skill_progress(GameState.editing_skill_xp)
+	var music_prog: Dictionary = GameState.get_skill_progress(GameState.music_skill_xp)
+	var cay_prog: Dictionary = GameState.get_skill_progress(GameState.cay_skill_xp)
 	var entries: Array[Dictionary] = [
 		{"name": "Coding", "icon": "stat_code", "lvl": int(coding_prog["level"]), "xp": int(coding_prog["cur_xp"]), "max": maxi(1, int(coding_prog["next_xp"])), "is_max": bool(coding_prog["is_max"]), "col": COL_CYAN, "perk": "+8% pay/lv"},
 		{"name": "Photo", "icon": "stat_photo", "lvl": int(photo_prog["level"]), "xp": int(photo_prog["cur_xp"]), "max": maxi(1, int(photo_prog["next_xp"])), "is_max": bool(photo_prog["is_max"]), "col": COL_PINK, "perk": "-6% sway/lv"},
 		{"name": "Editing", "icon": "album", "lvl": int(edit_prog["level"]), "xp": int(edit_prog["cur_xp"]), "max": maxi(1, int(edit_prog["next_xp"])), "is_max": bool(edit_prog["is_max"]), "col": Color("#b896ff"), "perk": "+edit boost/lv"},
 		{"name": "Network", "icon": "stat_net", "lvl": GameState.get_networking_tier(), "xp": mini(GameState.networking, 100), "max": 100, "is_max": false, "col": COL_GOLD, "perk": "x%.2f mult" % GameState.get_networking_payout_multiplier()},
-		{"name": "Drums", "icon": "skills", "lvl": 0, "xp": 0, "max": 100, "is_max": false, "col": Color("#6d5b8c"), "perk": "WIP"},
-		{"name": "Çay", "icon": "skills", "lvl": 0, "xp": 0, "max": 100, "is_max": false, "col": Color("#6d5b8c"), "perk": "WIP"},
+		{"name": "Music", "icon": "skills", "lvl": int(music_prog["level"]), "xp": int(music_prog["cur_xp"]), "max": maxi(1, int(music_prog["next_xp"])), "is_max": bool(music_prog["is_max"]), "col": COL_MINT, "perk": "+$15/lv • Lofi"},
+		{"name": "Çay", "icon": "skills", "lvl": int(cay_prog["level"]), "xp": int(cay_prog["cur_xp"]), "max": maxi(1, int(cay_prog["next_xp"])), "is_max": bool(cay_prog["is_max"]), "col": Color("#ff7b6b"), "perk": "Hot Çay buff"},
 	]
 	for e: Dictionary in entries:
 		var is_wip: bool = String(e["perk"]) == "WIP"
@@ -1975,8 +1979,13 @@ class MetroMapCanvas extends Control:
 		draw_line(Vector2(168, 174), Vector2(168, 228), Color("#ffd166", 0.45), 2.0)
 
 func _build_map_tab() -> void:
+	var active_apt: Dictionary = GameState.get_active_apartment_def()
+	var apt_name: String = String(active_apt.get("name", "Kadıköy Starter Loft"))
+	var owned_cnt: int = GameState.owned_apartments.size()
+	var total_apts: int = GameState.APARTMENT_CATALOG.size()
+	var apt_desc: String = "Active: %s (%d/%d owned)" % [apt_name, owned_cnt, total_apts]
 	var locs: Array[Dictionary] = [
-		{"pos": Vector2(14, 38), "name": "Lofi Apt", "tag": "HERE", "col": COL_CYAN, "desc": "Starter apartment.", "wip": false},
+		{"pos": Vector2(14, 38), "name": "Lofi Apt", "tag": "HERE", "col": COL_CYAN, "desc": apt_desc, "wip": false},
 		{"pos": Vector2(118, 50), "name": "Galata", "tag": "ROOFTOP", "col": COL_PINK, "desc": "Kaan's sunset spot.", "wip": false},
 		{"pos": Vector2(220, 38), "name": "Karaköy", "tag": "PIER", "col": COL_VIOLET_LT, "desc": "Cafés & Barista.", "wip": false},
 		{"pos": Vector2(24, 160), "name": "Beşiktaş", "tag": "WIP", "col": Color("#554678"), "desc": "WIP street quests.", "wip": true},

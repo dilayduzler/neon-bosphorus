@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="ActivityResource" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://src/resources/activity_resource.gd" id="1_act"]
+
+[resource]
+script = ExtResource("1_act")
+id = &"saas_backend_sprint"
+display_name = "SaaS Backend Sprint"
+category = 1
+description = "Refactor a chaotic Turkish fintech API before investors wake up."
+energy_cost = 25
+duration_minutes = 75
+base_payout = 1150
+reputation_reward = 15

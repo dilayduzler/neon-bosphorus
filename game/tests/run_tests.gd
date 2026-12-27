@@ -45,6 +45,7 @@ func _run_all() -> void:
 	_test_apartment_bugfixes_and_api()
 	_test_save_and_load_roundtrip()
 	_test_polish_a_b_d_fixes()
+	_test_domestic_milestone_systems()
 
 	print("=== Summary: %d passed, %d failed ===" % [_passed, _failures])
 	quit(1 if _failures > 0 else 0)
@@ -890,4 +891,199 @@ func _test_polish_a_b_d_fixes() -> void:
 		"Save/load persists daily_gifts_given, mochi_petted_today, and pitched_rejected_today"
 	)
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(tmp_spam_save))
+
+
+func _test_domestic_milestone_systems() -> void:
+	var gs: Node = root.get_node("/root/GameState")
+	var GridScript := load("res://src/world/room_grid_manager.gd") as GDScript
+
+	# 1. Modular RoomGridManager across all 3 APARTMENT_CATALOG definitions
+	_assert_true(gs.APARTMENT_CATALOG.size() == 3, "APARTMENT_CATALOG defines all 3 apartment tiers")
+	var expected_walkable: Dictionary = {
+		"starter_lofi": 168,
+		"cihangir_loft": 216,
+		"bosphorus_penthouse": 276,
+	}
+	for apt_def: Dictionary in gs.APARTMENT_CATALOG:
+		var aid: String = String(apt_def["id"])
+		var g: RefCounted = GridScript.new()
+		g.call("configure_floor_plan", apt_def)
+		var walk_cells: Array = g.call("get_walkable_cells")
+		_assert_true(walk_cells.size() == int(expected_walkable[aid]), "RoomGridManager(%s) has %d walkable cells (got %d)" % [aid, int(expected_walkable[aid]), walk_cells.size()])
+		var swx: int = int(apt_def["shared_wall_x"])
+		var d_rows: Array = apt_def["doorway_rows"] as Array
+		var open_row: int = int(d_rows[0])
+		_assert_true(g.call("can_step_between", Vector2i(swx, open_row), Vector2i(swx + 1, open_row)), "RoomGridManager(%s) doorway open at row %d" % [aid, open_row])
+		_assert_true(not g.call("can_step_between", Vector2i(swx, 3), Vector2i(swx + 1, 3)), "RoomGridManager(%s) shared wall blocks row 3" % aid)
+		var door_col: int = int(apt_def["door_col"])
+		var main_r: Array = apt_def["main_rect"] as Array
+		var exit_row: int = int(main_r[1]) + int(main_r[3]) - 1
+		_assert_true(g.call("is_protected", Vector2i(door_col, exit_row)), "RoomGridManager(%s) protects front door cell" % aid)
+
+	# 2. Apartments (buy_or_switch_apartment)
+	gs.owned_apartments.clear()
+	gs.owned_apartments.append("starter_lofi")
+	gs.current_apartment_id = "starter_lofi"
+	gs.max_energy = 100
+	gs.energy = 100
+	gs.money = 1000
+	_assert_true(not gs.buy_or_switch_apartment("cihangir_loft"), "Cannot buy cihangir_loft without $4,500")
+	_assert_true(gs.current_apartment_id == "starter_lofi" and gs.money == 1000, "Failed apartment buy leaves state and wallet unchanged")
+	gs.money = 5000
+	_assert_true(gs.buy_or_switch_apartment("cihangir_loft"), "Buys cihangir_loft when affordable")
+	_assert_true(gs.money == 500 and gs.current_apartment_id == "cihangir_loft", "Buying cihangir_loft deducts $4,500 and switches active apartment")
+	_assert_true(gs.max_energy == 110 and gs.owned_apartments.has("cihangir_loft"), "Cihangir Loft grants +10 max_energy (110) and records ownership")
+	_assert_true(gs.buy_or_switch_apartment("starter_lofi") and gs.money == 500 and gs.current_apartment_id == "starter_lofi" and gs.max_energy == 100, "Switching back to starter_lofi is free and sets max_energy 100")
+	_assert_true(gs.buy_or_switch_apartment("cihangir_loft") and gs.money == 500 and gs.current_apartment_id == "cihangir_loft" and gs.max_energy == 110, "Switching back to owned cihangir_loft is free and restores max_energy 110")
+
+	# 3. Furniture Shop & Storage
+	gs.owned_furniture_ids.clear()
+	gs.stored_furniture_ids.clear()
+	gs.money = 100
+	_assert_true(not gs.buy_furniture("neon_cat_tree"), "Cannot buy neon_cat_tree without $220")
+	gs.money = 500
+	_assert_true(gs.buy_furniture("neon_cat_tree"), "buy_furniture('neon_cat_tree') succeeds with $500")
+	_assert_true(gs.money == 280 and gs.owned_furniture_ids.has("neon_cat_tree") and gs.stored_furniture_ids.has("neon_cat_tree"), "Buying neon_cat_tree deducts $220 and adds to owned + stored")
+	_assert_true(not gs.buy_furniture("neon_cat_tree") and gs.money == 280, "Duplicate furniture purchase rejected without deducting cash")
+	gs.mark_furniture_placed("neon_cat_tree")
+	_assert_true(not gs.stored_furniture_ids.has("neon_cat_tree") and gs.owned_furniture_ids.has("neon_cat_tree"), "mark_furniture_placed removes from stored while keeping owned")
+	gs.mark_furniture_stored("neon_cat_tree")
+	_assert_true(gs.stored_furniture_ids.has("neon_cat_tree"), "mark_furniture_stored returns item to storage")
+
+	# 4. Household Hobbies & Buffs
+	gs.max_energy = 100
+	gs.energy = 30
+	gs.hunger = 50
+	gs.health = 80
+	gs.money = 100
+	gs.cay_buff_mins = 0
+	gs.cay_skill_xp = 0
+	var cay_crisp: Dictionary = gs.complete_cay_brew("CRISP")
+	_assert_true(bool(cay_crisp.get("ok", false)) and gs.energy == 80 and gs.cay_buff_mins == 120 and gs.cay_skill_xp == 25, "complete_cay_brew('CRISP') grants +50 EN, 120m cay_buff_mins, +25 cay_skill_xp")
+	var cay_fail: Dictionary = gs.complete_cay_brew("FAIL")
+	_assert_true(bool(cay_fail.get("ok", false)) and gs.money == 92 and gs.health == 75, "complete_cay_brew('FAIL') deducts $8 and -5 HP")
+
+	# Cook Menemen
+	gs.money = 50
+	gs.hunger = 20
+	gs.health = 50
+	gs.energy = 50
+	var pre_cay_xp: int = gs.cay_skill_xp
+	var cook_res: Dictionary = gs.cook_recipe("menemen")
+	_assert_true(bool(cook_res.get("ok", false)) and gs.money == 40, "cook_recipe('menemen') succeeds and deducts $10")
+	_assert_true(gs.hunger == 62 and gs.health == 62 and gs.energy == 60 and gs.cay_skill_xp == pre_cay_xp + 8, "cook_recipe('menemen') restores Food/HP/EN and grants cay_skill_xp")
+
+	# Lofi Session CRISP
+	gs.energy = 80
+	gs.money = 100
+	gs.lofi_buff_mins = 0
+	gs.music_skill_xp = 0
+	var lofi_res: Dictionary = gs.complete_lofi_session("CRISP")
+	var lofi_pay: int = int(lofi_res.get("payout", 0))
+	_assert_true(bool(lofi_res.get("ok", false)) and gs.energy == 65 and lofi_pay >= 175 and gs.money == 100 + lofi_pay, "complete_lofi_session('CRISP') costs 15 EN and pays $175+")
+	_assert_true(gs.lofi_buff_mins == 240 and gs.music_skill_xp == 28, "complete_lofi_session('CRISP') sets lofi_buff_mins=240 and grants music_skill_xp")
+
+	# Water plant (once per day)
+	gs.plant_watered_today = false
+	gs.energy = 50
+	gs.reputation = 10
+	_assert_true(gs.water_plant() and gs.energy == 55 and gs.reputation == 13 and gs.plant_watered_today, "water_plant() succeeds once/day (+5 EN, +3 Rep)")
+	_assert_true(not gs.water_plant() and gs.energy == 55 and gs.reputation == 13, "water_plant() returns false on repeat same day")
+
+	# Study bookshelf (once per day)
+	gs.books_studied_today = false
+	gs.energy = 50
+	gs.photo_skill_xp = 10
+	var study1: Dictionary = gs.study_bookshelf("photo")
+	_assert_true(bool(study1.get("ok", false)) and gs.energy == 40 and gs.photo_skill_xp == 32 and gs.books_studied_today, "study_bookshelf('photo') succeeds once/day (-10 EN, +22 photo_skill_xp)")
+	var study2: Dictionary = gs.study_bookshelf("photo")
+	_assert_true(not bool(study2.get("ok", true)) and gs.energy == 40 and gs.photo_skill_xp == 32, "study_bookshelf('photo') returns ok=false on repeat same day")
+
+	# Buff timer decrement & Lofi hunger drain reduction
+	gs.cay_buff_mins = 120
+	gs.lofi_buff_mins = 240
+	gs.advance_minutes(30)
+	_assert_true(gs.cay_buff_mins == 90 and gs.lofi_buff_mins == 210, "advance_minutes(30) decrements cay_buff_mins and lofi_buff_mins")
+
+	gs.lofi_buff_mins = 0
+	gs.hunger = 100
+	gs._hunger_accum = 0.0
+	gs.tick_simulation(100.0)
+	var hunger_no_buff: int = gs.hunger
+	gs.lofi_buff_mins = 240
+	gs.hunger = 100
+	gs._hunger_accum = 0.0
+	gs.tick_simulation(100.0)
+	var hunger_with_buff: int = gs.hunger
+	_assert_true(hunger_with_buff > hunger_no_buff, "lofi_buff_mins > 0 reduces hunger drain in tick_simulation() (%d > %d)" % [hunger_with_buff, hunger_no_buff])
+
+	# 5. Tier 2 & Tier 3 Coding .tres loads
+	var saas_gig := load("res://data/activities/saas_backend_sprint.tres") as ActivityRes
+	var retainer_gig := load("res://data/activities/neon_architecture_retainer.tres") as ActivityRes
+	_assert_true(saas_gig != null and saas_gig.base_payout == 1150, "Tier 2 saas_backend_sprint.tres loads with base_payout == 1150")
+	_assert_true(retainer_gig != null and retainer_gig.base_payout == 3200, "Tier 3 neon_architecture_retainer.tres loads with base_payout == 3200")
+
+	# 6. SfxManager autoload & HobbyMinigamesUI script
+	var sfx: Node = root.get_node_or_null("/root/SfxManager")
+	_assert_true(sfx != null and sfx.has_method("play"), "SfxManager autoload exists at /root/SfxManager")
+	if sfx != null:
+		sfx.call("play", "click")
+		sfx.call("play", "cay")
+	var hobby_script := load("res://src/ui/hobby_minigames_ui.gd") as GDScript
+	_assert_true(hobby_script != null and hobby_script.can_instantiate(), "hobby_minigames_ui.gd loads and compiles cleanly")
+
+	# 7. Save/Load roundtrip for domestic milestone fields
+	var tmp_dom_save: String = "user://test_domestic_save.json"
+	gs.current_apartment_id = "cihangir_loft"
+	gs.owned_apartments.clear()
+	gs.owned_apartments.append("starter_lofi")
+	gs.owned_apartments.append("cihangir_loft")
+	gs.owned_furniture_ids.clear()
+	gs.owned_furniture_ids.append("neon_cat_tree")
+	gs.owned_furniture_ids.append("cyber_sofa")
+	gs.stored_furniture_ids.clear()
+	gs.stored_furniture_ids.append("cyber_sofa")
+	gs.cay_skill_xp = 88
+	gs.music_skill_xp = 135
+	gs.cay_buff_mins = 75
+	gs.lofi_buff_mins = 190
+	gs.plant_watered_today = true
+	gs.books_studied_today = true
+
+	_assert_true(gs.save_game(tmp_dom_save) == OK, "Domestic milestone save writes cleanly")
+
+	gs.current_apartment_id = "starter_lofi"
+	gs.owned_apartments.clear()
+	gs.owned_apartments.append("starter_lofi")
+	gs.owned_furniture_ids.clear()
+	gs.stored_furniture_ids.clear()
+	gs.cay_skill_xp = 0
+	gs.music_skill_xp = 0
+	gs.cay_buff_mins = 0
+	gs.lofi_buff_mins = 0
+	gs.plant_watered_today = false
+	gs.books_studied_today = false
+
+	_assert_true(gs.load_game(tmp_dom_save), "Domestic milestone save loads cleanly")
+	_assert_true(
+		gs.current_apartment_id == "cihangir_loft"
+		and gs.owned_apartments.has("starter_lofi")
+		and gs.owned_apartments.has("cihangir_loft")
+		and gs.owned_furniture_ids.has("neon_cat_tree")
+		and gs.owned_furniture_ids.has("cyber_sofa")
+		and gs.stored_furniture_ids.size() == 1
+		and gs.stored_furniture_ids.has("cyber_sofa"),
+		"Save/load preserves apartment & furniture ownership/storage"
+	)
+	_assert_true(
+		gs.cay_skill_xp == 88
+		and gs.music_skill_xp == 135
+		and gs.cay_buff_mins == 75
+		and gs.lofi_buff_mins == 190
+		and gs.plant_watered_today
+		and gs.books_studied_today,
+		"Save/load preserves hobby XP, buff timers, and daily flags"
+	)
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(tmp_dom_save))
+
 
